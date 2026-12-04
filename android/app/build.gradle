@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+/* SAHA APK (2026-12-04'ten beri kendi deposunda; önceden futbol-ligi'de Puan Tablosu ve Admin ile aynı derlemedeydi).
+   Sayfa APK'ya gömülür (bkz. Sayfa.java); ortak dosyalar (bağlantı, oyuncu modelleri, sesler) futbol-ligi/test/ortak/ adresinden gelir.
+   Paket adı ve imza anahtarı aynı kaldı: telefondaki SAHA silinmeden üstüne güncellenir. */
+def KOK = 'https://azataslan065-png.github.io/saha/test/'
+def damga = { -> def m = (file('../../test/saha.html').getText('UTF-8') =~ /window\.APP_BUILD='([^']+)'/); m.find() ? m.group(1) : 'test' }
+def d = file('build/sayfa/saha'); d.mkdirs(); new File(d, 'sayfa.html').bytes = file('../../test/saha.html').bytes
+android {
+    namespace 'com.azat.saha'
+    compileSdk 35
+    defaultConfig {
+        minSdk 24
+        targetSdk 34      // 35 kenardan kenara zorlar; sayfalar sistem çubuklarının altına kayardı
+        // futbol-ligi'deki son SAHA derlemesi ~110'du; yeni depo 1'den sayar. Telefondaki sürümün altına düşmemek için 1000 eklenir
+        // (Android daha küçük sürüm koduyla güncellemeyi reddeder). surum.json'daki "kod" da aynı hesapla yazılır (bkz. apk.yml).
+        versionCode(1000 + ((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int))
+    }
+    signingConfigs {
+        imza {
+            storeFile file(System.getenv('KS_YOL') ?: 'yok.jks')
+            storePassword System.getenv('KS_SIFRE') ?: ''
+            keyAlias 'saha'
+            keyPassword System.getenv('KS_SIFRE') ?: ''
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.imza } }
+    flavorDimensions = ['uyg']
+    productFlavors {
+        saha { dimension 'uyg'; versionName damga(); buildConfigField 'boolean', 'GOMULU', 'true'; applicationId 'com.azat.saha'; resValue 'string', 'app_name', 'Saha Test'; buildConfigField 'String', 'ADRES', "\"${KOK}saha.html\""; buildConfigField 'boolean', 'YATAY', 'true' }
+    }
+    sourceSets { saha.assets.srcDirs = ['build/sayfa/saha'] }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

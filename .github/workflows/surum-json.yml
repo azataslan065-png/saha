@@ -1,0 +1,19 @@
+# test/saha.html içindeki APP_BUILD'i okuyup yanına test/surum.json yazar (oyun yeni sürümü buradan anlar, bkz. futbol-ligi ortak.js).
+name: Surum dosyasi
+on:
+  push:
+    branches: [main]
+    paths: [test/saha.html]
+permissions:
+  contents: write
+jobs:
+  yaz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          D=$(grep -o "window.APP_BUILD='[^']*'" test/saha.html | head -1 | cut -d"'" -f2)
+          printf '{\n "saha": "%s"\n}\n' "$D" > test/surum.json
+          if git diff --quiet; then echo "zaten guncel"; exit 0; fi
+          git config user.name github-actions; git config user.email actions@github.com
+          git add test/surum.json && git commit -qm "Sürüm dosyası güncellendi [skip ci]" && git push -q

@@ -1,0 +1,61 @@
+# SAHA APK'sı. Sayfa (test/saha.html) APK'ya gömülüdür: her sayfa ya da kabuk (android/) yüklemesi yeni APK derler, "apk" sürümüne koyar.
+# Kullanıcıya güncelleme yalnızca Uygulama Merkezi'nde onaylanınca gider (bkz. android Guncelle/Magaza); GitHub'a çıkması tek başına yetmez.
+# İmza anahtarı Firebase'de (_apkImza, yalnızca hizmet hesabı okur): futbol-ligi'deki derlemelerle AYNI anahtar, telefondaki SAHA üstüne güncellenir.
+name: APK
+on:
+  push:
+    branches: [main]
+    paths: [android/**, .github/workflows/apk.yml, .github/apk/**, test/saha.html]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Imza anahtari
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::FIREBASE_SERVICE_ACCOUNT gizli degeri yok (Settings > Secrets and variables > Actions)."; exit 1; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          node .github/scripts/anahtar-onar.js "$RUNNER_TEMP/sa.json" >/dev/null 2>&1 || true
+          mkdir -p /tmp/k && cd /tmp/k && npm init -y >/dev/null && npm i --silent google-auth-library@9 >/dev/null 2>&1
+          cp "$GITHUB_WORKSPACE/.github/apk/anahtar.js" . && node anahtar.js
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Derle
+        working-directory: android
+        run: gradle assembleRelease --no-daemon -q 2>&1 | tail -40
+      - name: Yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/saha/release/*.apk out/SAHA.apk
+          U="https://github.com/${{ github.repository }}/releases/download/apk"; N=$((1000 + GITHUB_RUN_NUMBER)); T=$(date +%s000)
+          D=$(grep -o "window.APP_BUILD='[^']*'" test/saha.html | head -1 | cut -d"'" -f2)
+          printf '{"saha":{"kod":%s,"ad":"%s","url":"%s/SAHA.apk","boyut":%s,"tarih":%s,"not":"Test sürümü","zorunlu":true}}\n' "$N" "$D" "$U" "$(stat -c%s out/SAHA.apk)" "$T" > out/surum.json
+          node -e 'JSON.parse(require("fs").readFileSync("out/surum.json","utf8"))' && cat out/surum.json
+          gh release delete apk -y --cleanup-tag 2>/dev/null || true
+          sleep 5
+          gh release create apk out/SAHA.apk out/surum.json --title "SAHA APK (derleme $GITHUB_RUN_NUMBER)" --notes "Telefona Uygulama Merkezi'nden kurulur; yeni sürüm eskisinin üstüne kurulur." --latest
+          rm -f "$KS_YOL"
+      # Sürüm silinip hemen aynı etiketle yeniden oluşturulunca GitHub sürümü bazen "taslak" bırakır (APK 404 verir): taslak düzeltilir.
+      - name: Taslak surumleri duzelt
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          sleep 5
+          gh api "repos/$R/releases?per_page=100" --jq '.[] | select(.draft) | [(.id|tostring), .tag_name] | @tsv' | while IFS=$'\t' read -r id tag; do
+            if gh api "repos/$R/releases/tags/$tag" >/dev/null 2>&1; then gh api -X DELETE "repos/$R/releases/$id" && echo "fazla taslak silindi: $tag"
+            else gh api -X PATCH "repos/$R/releases/$id" -F draft=false -f tag_name="$tag" -f make_latest=true >/dev/null && echo "taslak yayımlandı: $tag"; fi
+          done

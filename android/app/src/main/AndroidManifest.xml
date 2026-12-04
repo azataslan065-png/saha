@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <!-- (2026-11-15-M) yönetici panelinde parmak izi ile giriş (bkz. Ana.biyometrikDogrula) -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+  <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <!-- Uygulama Merkezi kurulu mu (güncelleme yalnızca oradan) -->
+    <queries>
+        <package android:name="com.azat.uygulamamerkezi" />
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="uygulamamerkezi" /></intent>
+    </queries>
+  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Tema"
+      android:hardwareAccelerated="true" android:usesCleartextTraffic="false" android:largeHeap="true" android:allowBackup="false">
+    <activity android:name=".Ana" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+        android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true" android:resizeableActivity="true">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <!-- (2026-11-15-F) Google ile giriş dönüşü: tarayıcıdaki giriş sayfası kimlik belgesini bu adrese gönderir (bkz. Ana.googleDonus) -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="${applicationId}" android:host="google"/></intent-filter>
+    </activity>
+    <service android:name=".Arka" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+    <provider android:name=".Dosya" android:authorities="${applicationId}.dosya" android:exported="false" android:grantUriPermissions="true"/>
+  </application>
+</manifest>
