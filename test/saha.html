@@ -2309,6 +2309,7 @@ html,body{background:#070c0a}
 <div class="panel" id="p-shell">
   <div id="oyunArkaplan" class="bos"></div>
   <script>/* Önbellekteki arka plan, ana betik yüklenmeden HEMEN uygulanır (bkz. sahaArkaplanDinle). */try{(function(){var v=JSON.parse(localStorage.getItem('saha_arkaplan_v1')||'null'),u=v&&v.oyun;if(u&&/^(data:image\/|https?:\/\/)/.test(u)){var e=document.getElementById('oyunArkaplan');e.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")';e.classList.remove('bos');}})();}catch(e){self.__ds&&self.__ds(1444,e)}</script>
+  <style id="sahaGizliSekme">#shellMenu .sh-tab[data-gizli]{display:none !important}</style>
   <div id="shellKap">
     <!-- MAÇ DURAKLIYKEN: kabuk maçın üstünde açılır; bu çubuk maça geri döndürür.
          Normalde gizli (bkz. macIcindeKadroAc / macaDon). -->
@@ -2320,9 +2321,9 @@ html,body{background:#070c0a}
       <!-- PROFİL: Puan Tablosu'ndaki fotoğraf ve ad. Fotoğraf yoksa adın baş harfi. -->
       <div id="shellProfil" title="Profilin"></div>
       <nav id="shellMenu">
-        <button class="sh-tab on" type="button" data-s="lig" aria-label="Lig"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5v1.5A2.5 2.5 0 0 0 7.5 10H8"/><path d="M16 6h3v1.5a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M12 13v3.5"/><path d="M8.5 20.5h7l-.8-3.5h-5.4z"/></svg></span><span class="sh-et">Lig</span></button>
-        <button class="sh-tab" type="button" data-s="arkadas" aria-label="Arkadaş maçı"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.8 14.6c2.6 0 4.5 1.7 5 4.4"/></svg></span><span class="sh-et">Arkadaş maçı</span></button>
-        <button class="sh-tab" type="button" data-s="takim" aria-label="Takım"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5 4 6l1.6 4 1.9-.9V20.5h9V9.1l1.9.9L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0z"/></svg></span><span class="sh-et">Takım</span></button>
+        <button class="sh-tab" type="button" data-s="lig" aria-label="Lig" data-gizli="1" hidden><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5v1.5A2.5 2.5 0 0 0 7.5 10H8"/><path d="M16 6h3v1.5a2.5 2.5 0 0 1-2.5 2.5H16"/><path d="M12 13v3.5"/><path d="M8.5 20.5h7l-.8-3.5h-5.4z"/></svg></span><span class="sh-et">Lig</span></button>
+        <button class="sh-tab" type="button" data-s="arkadas" aria-label="Arkadaş maçı" data-gizli="1" hidden><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.8 14.6c2.6 0 4.5 1.7 5 4.4"/></svg></span><span class="sh-et">Arkadaş maçı</span></button>
+        <button class="sh-tab on" type="button" data-s="takim" aria-label="Takım"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5 4 6l1.6 4 1.9-.9V20.5h9V9.1l1.9.9L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0z"/></svg></span><span class="sh-et">Takım</span></button>
         <button class="sh-tab" type="button" data-s="antrenman" aria-label="Antrenman"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2 15 10.4l-1.1 3.5h-3.8L9 10.4z"/><path d="M12 8.2V3.6M15 10.4l4.4-1.4M13.9 13.9l2.7 3.8M10.1 13.9l-2.7 3.8M9 10.4 4.6 9"/></svg></span><span class="sh-et">Antrenman</span></button>
         <button class="sh-tab" type="button" data-s="ayar" aria-label="Ayarlar"><span class="sh-ik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></span><span class="sh-et">Ayarlar</span></button>
       </nav>
@@ -2336,9 +2337,9 @@ html,body{background:#070c0a}
          değiştikçe kayboluyordu. -->
     <div id="shellDurum"></div>
     <main id="shellIcerik">
-      <section class="sh-say on" id="say-lig"></section>
+      <section class="sh-say" id="say-lig"></section>
       <section class="sh-say" id="say-arkadas"></section>
-      <section class="sh-say" id="say-takim"></section>
+      <section class="sh-say on" id="say-takim"></section>
       <section class="sh-say" id="say-antrenman"></section>
       <section class="sh-say" id="say-ayar"></section>
     </main>
@@ -15919,9 +15920,16 @@ function ligMacHavasiGeriAl(){
   AYAR.hava = window._ligHavaOnceki; window._ligHavaOnceki = null;
   try{ havaUygula(); }catch(e){}
 }
-var _shellSayfa = 'lig';
+/* GİZLİ SEKMELER (2026-12-04-B, kullanıcı: "Lig ve arkadaş maçlarının olduğu butonları gizle, kaldırma; bu özellikler daha sonra
+   tekrar erişime açılacak"). Kod ve veriler duruyor; yeniden açmak için ilgili satırı false yapın ve menüdeki düğmeden
+   data-gizli/hidden kaldırın. Gizli sekmeye giden her yol (geri tuşu, maç sonu, davet) Takım sekmesine düşer. */
+var SAHA_GIZLI_SAYFA = { lig:true, arkadas:true };
+function sahaSayfaGizli(ad){ return !!SAHA_GIZLI_SAYFA[ad]; }
+function sahaAnaSayfa(){ return sahaSayfaGizli('lig') ? 'takim' : 'lig'; }
+var _shellSayfa = sahaAnaSayfa();
 function sahaSayfaAc(ad){
   try{
+    if(sahaSayfaGizli(ad)) ad = sahaAnaSayfa();
     _shellSayfa = ad;
     try{ if(!_macSuruyor()){ ligMacHavasiGeriAl(); if(HRK.aktif) hrkTemizle(); } }catch(e){}
     var t = document.querySelectorAll('#shellMenu .sh-tab');
@@ -19676,6 +19684,7 @@ function davetGeldi(from, v){
 function davetGoster(){
   try{
     var d = _davetBekleyen; if(!d) return;
+    if(sahaSayfaGizli(d.lig ? 'lig' : 'arkadas')) return;   // (2026-12-04-B) sekme gizliyken davet gösterilmez
     if(_macSuruyor()){ setTimeout(davetGoster, 2000); return; }
     var el = document.getElementById('davetSerit');
     if(!el){ el = document.createElement('div'); el.id = 'davetSerit';
@@ -19723,6 +19732,7 @@ function davetLinkIsle(){
   setTimeout(function(){
     try{
       if(running) return;
+      if(sahaSayfaGizli('arkadas')){ sahaBildir('Arkadaş maçı şu an kapalı'); return; }   // (2026-12-04-B)
       if(L.turnuva){ sahaSayfaAc('arkadas'); turnuvaKatil(L.turnuva); return; }
       if(L.oda){ if(_odaKod) return; sahaSayfaAc('arkadas'); var k = String(L.oda); if(/^\d{4}$/.test(k)) k = 'Saha-' + k; odayaGir(k); sahaBildir('Davet bağlantısıyla odaya giriliyor…'); }
     }catch(e){ _sessiz(e, 'davetLinkIsle', 'saha_ag'); }
@@ -22063,7 +22073,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-04-A';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-04-B';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
@@ -33627,7 +33637,7 @@ window.__appGeri = function(){
     if (kat.id === 'p-shell'){
       const md = document.getElementById('shellMacaDon');
       if (md && _kolGorunur(md)){ macaDon(); return true; }
-      if (typeof _shellSayfa !== 'undefined' && _shellSayfa !== 'lig'){ sahaSayfaAc('lig'); return true; }
+      if (typeof _shellSayfa !== 'undefined' && _shellSayfa !== sahaAnaSayfa()){ sahaSayfaAc(sahaAnaSayfa()); return true; }
       return false;
     }
     if (kat.id === 'p-start') return false;
@@ -34741,7 +34751,7 @@ function macOncesiGoster(m, gir){
     document.getElementById('moAyar').onclick = function(){ try{ ayarAc(); }catch(e){} };
     var gb = document.getElementById('moGeri');
     if(gb) gb.onclick = function(){ kapat(); try{ _sahaHudGeri(); }catch(e){} try{ window._sahaAktifFikstur = null; ligMacHavasiGeriAl(); }catch(e){}
-      try{ document.getElementById('p-shell').classList.add('on'); sahaSayfaAc(_shellSayfa || 'lig'); }catch(e){} };
+      try{ document.getElementById('p-shell').classList.add('on'); sahaSayfaAc(_shellSayfa || sahaAnaSayfa()); }catch(e){} };
     if(oda){ var n = 15, b = document.getElementById('moGir'); clearInterval(el._t);
       el._t = setInterval(function(){ n--; if(b) b.innerHTML = 'Maça Gir <small>' + n + '</small> <b>›</b>'; if(n <= 0){ clearInterval(el._t); if(window._macOncesi) b.click(); } }, 1000); }
     window._moAci = 0;
