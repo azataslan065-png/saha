@@ -3,7 +3,7 @@ name: Surum dosyasi
 on:
   push:
     branches: [main]
-    paths: [test/saha.html]
+    paths: [test/saha.html, saha.html]
 permissions:
   contents: write
 jobs:
@@ -12,8 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          D=$(grep -o "window.APP_BUILD='[^']*'" test/saha.html | head -1 | cut -d"'" -f2)
-          printf '{\n "saha": "%s"\n}\n' "$D" > test/surum.json
+          for K in test .; do
+            [ -f "$K/saha.html" ] || continue
+            D=$(grep -o "window.APP_BUILD='[^']*'" "$K/saha.html" | head -1 | cut -d"'" -f2)
+            printf '{\n "saha": "%s"\n}\n' "$D" > "$K/surum.json"
+          done
           if git diff --quiet; then echo "zaten guncel"; exit 0; fi
           git config user.name github-actions; git config user.email actions@github.com
-          git add test/surum.json && git commit -qm "Sürüm dosyası güncellendi [skip ci]" && git push -q
+          git add test/surum.json surum.json && git commit -qm "Sürüm dosyası güncellendi [skip ci]" && git push -q

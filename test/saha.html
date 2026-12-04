@@ -398,10 +398,10 @@
    iki kopya aynı sitede olduğu için ayarlar, hatırlanan giriş adı, kol tuşları ve yerel önbellek
    ORTAKTI - testte yapılan bir ayar kökte görünüyordu. Şimdi test kopyası cihaz kayıtlarını
    'test:' önekiyle ayrı tutar; ekranın üstünde TEST şeridi ve sekme başlığında "TEST" görünür.
-   Test sayılması için adres '/test/' içermeli ya da dosya adı saha-test.html olmalı. */
+   Test sayılması için adres '/test/' veya '/saha-test/' içermeli ya da dosya adı saha-test.html olmalı. */
 (function(){
   try{
-    var test = (location.pathname.indexOf('/test/') !== -1) || /saha[-_]test\.html$/i.test(location.pathname);
+    var test = /\/(saha-)?test\//.test(location.pathname) || /saha[-_]test\.html$/i.test(location.pathname);   // (2026-12-04-B) ayrı saha-test deposu da test sayılır
     window._sahaTestKopya = test;
     if(!test) return;
     document.title = ' TEST · ' + document.title;
@@ -14152,7 +14152,7 @@ try{
   // '.info/...' yollari KOKTEN ayridir, onek eklenirse Firebase "invalid path" der.
   // ══════════════════════════════════════════════════════════════════════════════════════
   try{
-    var _testMi = !!window._sahaTestKopya || (location.pathname.indexOf('/test/') !== -1);
+    var _testMi = !!window._sahaTestKopya || /\/(saha-)?test\//.test(location.pathname);
     var _orjRef = fbDb.ref.bind(fbDb);
     window._sahaTestOrtami = _testMi;
 
