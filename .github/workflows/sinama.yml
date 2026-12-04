@@ -1,0 +1,30 @@
+# Elle: gerçek sitede SAHA'yı açar, ekran görüntülerini "sinama" dalına koyar (eski adresin yönlendirmesi ve Puan Tablosu çerçevesi dahil).
+name: Sinama
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir s && cd s && npm init -y >/dev/null && npm i --silent playwright@1.49.1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+          cat > t.js <<'JS'
+          const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
+          const c=await b.newContext({viewport:{width:915,height:412},deviceScaleFactor:2,locale:'tr-TR'});const p=await c.newPage();const er=[],nf=[];
+          p.on('pageerror',e=>er.push(e.message));p.on('response',r=>{if(r.status()>=400)nf.push(r.status()+' '+r.url())});
+          await p.goto('https://azataslan065-png.github.io/futbol-ligi/test/saha.html?t='+Date.now());await p.waitForTimeout(12000);
+          console.log('ADRES',p.url());console.log('SURUM',await p.evaluate(()=>window.APP_BUILD));
+          await p.screenshot({path:'../saha-1.png'});await p.mouse.click(457,206);await p.waitForTimeout(6000);await p.screenshot({path:'../saha-2.png'});
+          console.log('ORTAK_TABAN',await p.evaluate(()=>window.ORTAK_TABAN));
+          console.log('404',JSON.stringify(nf.slice(0,15)));console.log('HATA',JSON.stringify(er.slice(0,10)));
+          const q=await c.newPage();q.on('pageerror',e=>console.log('PT HATA',e.message));await q.setViewportSize({width:412,height:915});
+          await q.goto('https://azataslan065-png.github.io/futbol-ligi/test/index.html?t='+Date.now());await q.waitForTimeout(8000);
+          console.log('PT SURUM',await q.evaluate(()=>window.APP_BUILD));await q.screenshot({path:'../puan.png'});await b.close()})();
+          JS
+          node t.js
+      - uses: actions/checkout@v4
+        with: { path: repo }
+      - run: |
+          cd repo && git config user.name github-actions && git config user.email actions@github.com
+          git checkout --orphan sinama && git rm -rqf . && cp ../*.png . && git add *.png && git commit -qm "Sinama ekran goruntuleri" && git push -qf origin sinama
