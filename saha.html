@@ -19282,8 +19282,7 @@ function sayAyarCiz(){
   h += '<div class="sh-kart"><div class="sh-kart-bas">Destek</div>'
     + '<div class="sh-ayar"><div class="et">Geri bildirim gönder' + (window._sahaGbYeniYanit ? ' <span class="sh-yeni-rozet">' + window._sahaGbYeniYanit + ' yeni yanıt</span>' : '') + '<small>Hata ya da öneri; fotoğraf/video eklenebilir. Gönderdiklerin ve yanıtlar da burada</small></div>'
       + '<button type="button" onclick="sahaSorunBildir()">Aç</button></div>'
-    + '<div class="sh-ayar"><div class="et">Yenilikler' + (sahaYenilikYeniMi() ? ' <span class="sh-yeni-rozet">Yeni</span>' : '') + '<small>' + ((_sahaSurumler && _sahaSurumler[0]) ? 'Güncel: ' + esc(_sahaSurumler[0].v) : 'Sürüm notları') + ' · yüklü ' + esc(window.sahaSurumYazi ? sahaSurumYazi() : (window.APP_BUILD || '')) + '</small></div>'
-      + '<button type="button" onclick="sahaYenilikler(true)">Göster</button></div>'
+    /* (2026-12-05) Yenilikler satırı kaldırıldı: güncelleme notları artık Uygulama Merkezi'nde girilir ve orada görünür. */
     + '</div>';
 
   h += '<div class="sh-kart"><div class="sh-kart-bas">Görüntü</div>'
@@ -22130,7 +22129,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-05-F';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-05-H';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
