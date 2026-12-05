@@ -14471,7 +14471,7 @@ function _sahaBakimUygula(){
       + '<div class="saha-logo-bakim" aria-label="SAHA"></div><div class="pu-baslik">Bakım Çalışması</div>'
       + '<div class="pu-mesaj">' + String(mesaj).replace(/</g,'&lt;') + '</div>'
       + (zaman ? '<div style="font-size:12.5px;color:#8fd0b0;font-weight:800;margin-top:10px">' + zaman + '</div>' : '')
-      + '<div style="font-size:12.5px;opacity:.72;margin-top:12px">Giriş: <b>' + String(window._sahaGirisAd || '').replace(/</g,'&lt;') + '</b></div>'
+      /* (2026-12-05-D, kullanıcı: "Giriş AZAT ASLAN yazısını kaldır") bakım ekranında giriş adı gösterilmez */
       + '<div class="pu-dug"><button type="button" class="pu-b" onclick="sahaBakimTekrarDene()">Tekrar dene</button>'
       + '<button type="button" class="pu-b" onclick="sahaBakimdanDon()">← Giriş ekranına dön</button></div></div>';
     el.style.display = 'flex';
@@ -22130,7 +22130,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-05-C';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-05-D';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
