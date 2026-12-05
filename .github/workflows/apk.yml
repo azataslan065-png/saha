@@ -1,11 +1,11 @@
-# SAHA APK'sı. Sayfa (test/saha.html) APK'ya gömülüdür: her sayfa ya da kabuk (android/) yüklemesi yeni APK derler, "apk" sürümüne koyar.
+# SAHA APK'sı. Sayfa (kök saha.html; 2026-12-05'e kadar test/saha.html) APK'ya gömülüdür: her sayfa ya da kabuk (android/) yüklemesi yeni APK derler, "apk" sürümüne koyar.
 # Kullanıcıya güncelleme yalnızca Uygulama Merkezi'nde onaylanınca gider (bkz. android Guncelle/Magaza); GitHub'a çıkması tek başına yetmez.
 # İmza anahtarı Firebase'de (_apkImza, yalnızca hizmet hesabı okur): futbol-ligi'deki derlemelerle AYNI anahtar, telefondaki SAHA üstüne güncellenir.
 name: APK
 on:
   push:
     branches: [main]
-    paths: [android/**, .github/workflows/apk.yml, .github/apk/**, test/saha.html]
+    paths: [android/**, .github/workflows/apk.yml, .github/apk/**, saha.html]
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,8 +44,8 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/saha/release/*.apk out/SAHA.apk
           U="https://github.com/${{ github.repository }}/releases/download/apk"; N=$((1000 + GITHUB_RUN_NUMBER)); T=$(date +%s000)
-          D=$(grep -o "window.APP_BUILD='[^']*'" test/saha.html | head -1 | cut -d"'" -f2)
-          printf '{"saha":{"kod":%s,"ad":"%s","url":"%s/SAHA.apk","boyut":%s,"tarih":%s,"not":"Test sürümü","zorunlu":true}}\n' "$N" "$D" "$U" "$(stat -c%s out/SAHA.apk)" "$T" > out/surum.json
+          D=$(grep -o "window.APP_BUILD='[^']*'" saha.html | head -1 | cut -d"'" -f2)
+          printf '{"saha":{"kod":%s,"ad":"%s","url":"%s/SAHA.apk","boyut":%s,"tarih":%s,"not":"SAHA","zorunlu":true}}\n' "$N" "$D" "$U" "$(stat -c%s out/SAHA.apk)" "$T" > out/surum.json
           node -e 'JSON.parse(require("fs").readFileSync("out/surum.json","utf8"))' && cat out/surum.json
           gh release delete apk -y --cleanup-tag 2>/dev/null || true
           sleep 5

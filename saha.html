@@ -175,10 +175,10 @@
 })();
 </script>
 <meta charset="utf-8">
-<link rel="preload" href="/futbol-ligi/test/ortak/saha-ikon.ttf?v=48919b70" as="font" type="font/ttf" crossorigin>
-<script src="/futbol-ligi/test/ortak/ortak.js?v=08436cf8"></script>
-<script src="/futbol-ligi/test/ortak/stadyum-ses.js?v=84cc1cad"></script>
-<style id="sahaIkonStil">@font-face{font-family:"SahaIkon";src:url("/futbol-ligi/test/ortak/saha-ikon.ttf?v=48919b70") format("truetype");font-display:block}saha-ik{font-family:"SahaIkon"!important;font-style:normal!important;font-weight:400!important;font-variant:normal;text-transform:none;letter-spacing:0;line-height:1;display:inline-block;vertical-align:-.1em;text-decoration:none;text-shadow:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+<link rel="preload" href="/futbol-ligi/ortak/saha-ikon.ttf?v=48919b70" as="font" type="font/ttf" crossorigin>
+<script src="/futbol-ligi/ortak/ortak.js?v=08436cf8"></script>
+<script src="/futbol-ligi/ortak/stadyum-ses.js?v=84cc1cad"></script>
+<style id="sahaIkonStil">@font-face{font-family:"SahaIkon";src:url("/futbol-ligi/ortak/saha-ikon.ttf?v=48919b70") format("truetype");font-display:block}saha-ik{font-family:"SahaIkon"!important;font-style:normal!important;font-weight:400!important;font-variant:normal;text-transform:none;letter-spacing:0;line-height:1;display:inline-block;vertical-align:-.1em;text-decoration:none;text-shadow:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 /* KADRO ANONSU EKRANI (2026-11-08) - yumuşak açılış/kapanış */
 #kadroAnons{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;pointer-events:none;padding:54px 12px 10px;--kr:#3f8a45}
 #kadroAnons::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,.25),rgba(0,0,0,.62));opacity:0;transition:opacity .5s ease}
@@ -9973,12 +9973,12 @@ function _aktifModel(){
        service-worker.js VARLIK), sonraki açılışlarda ağdan hiç inmez. Sürüm (?v=) dosya içeriğinin özetidir: model değişmedikçe
        uygulama güncellense bile yeniden indirilmez. */
     _modelAdim('hafif', 'indiriliyor');
-    yukleyici.load('/futbol-ligi/test/ortak/saha_futbolcu.glb?v=18cbb543', hazirOl('hafif'), undefined, function(err){
+    yukleyici.load('/futbol-ligi/ortak/saha_futbolcu.glb?v=18cbb543', hazirOl('hafif'), undefined, function(err){
       _modelAdim('hafif', 'hata: ' + String((err && err.message) || err || 'dosya yok').slice(0, 80)); window._sahaModelDurum = 'dosya-yok'; });
     try{
       _modelAdim('detayli', 'indiriliyor');
       var _detayliHazir = hazirOl('detayli');
-      new THREE.GLTFLoader().load('/futbol-ligi/test/ortak/saha_oyuncu.glb?v=1f10b954', function(g){ _lodSoz.then(function(v){ window._LODV = v; _detayliHazir(g); }); }, undefined, function(err){
+      new THREE.GLTFLoader().load('/futbol-ligi/ortak/saha_oyuncu.glb?v=1f10b954', function(g){ _lodSoz.then(function(v){ window._LODV = v; _detayliHazir(g); }); }, undefined, function(err){
         _modelAdim('detayli', 'hata: ' + String((err && err.message) || err || 'dosya yok').slice(0, 80));
         try{ DiagSaha('detayliModel', err instanceof Error ? err : new Error(String(err)), { tur:'uyari', anlami:'Detaylı oyuncu modeli indirilemedi; hafif model kullanılıyor.' }); }catch(e){} });
     }catch(e){ _modelAdim('detayli', 'hata: ' + String(e && e.message || e).slice(0, 80)); _sessiz(e, 'detayliModel', 'saha_oyun'); }
@@ -10124,7 +10124,7 @@ var _lodSoz = (function(){
     return new Promise(function(coz){
       var oldu = false, bit = function(v){ if(!oldu){ oldu = true; coz(v); } };
       setTimeout(function(){ bit(null); }, 8000);                     // dosya gelmezse model beklemez, seyreltme olmadan açılır
-      fetch('/futbol-ligi/test/ortak/saha_oyuncu_lod.bin?v=e987c050').then(function(r){ return r.ok ? r.arrayBuffer() : null; }).then(function(b){
+      fetch('/futbol-ligi/ortak/saha_oyuncu_lod.bin?v=e987c050').then(function(r){ return r.ok ? r.arrayBuffer() : null; }).then(function(b){
         if(!b) return bit(null);
         var n = new DataView(b).getUint32(0, true), bas = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
         var ix = new Uint16Array(b, 4 + n), parca = {};
@@ -10200,11 +10200,11 @@ function _lodSec(camera, eh, pxEsik){
 var _OZEL = { soz:null, M:null, V:null, LOD:null, B0:null, FS:null };
 function _ozelHazir(){
   if(_OZEL.soz) return _OZEL.soz;
-  _OZEL.soz = new Promise(function(ok, no){ var s = document.createElement('script'); s.src = '/futbol-ligi/test/ortak/futbolcu-sistem.js?v=a8b46fcb'; s.onload = ok; s.onerror = function(){ no(new Error('futbolcu-sistem.js indirilemedi')); }; document.head.appendChild(s); })
+  _OZEL.soz = new Promise(function(ok, no){ var s = document.createElement('script'); s.src = '/futbol-ligi/ortak/futbolcu-sistem.js?v=a8b46fcb'; s.onload = ok; s.onerror = function(){ no(new Error('futbolcu-sistem.js indirilemedi')); }; document.head.appendChild(s); })
   .then(function(){
     var FS = _OZEL.FS = window.FutbolcuSistem;
-    return Promise.all([FS.veri(), new Promise(function(ok, no){ new THREE.GLTFLoader().load('/futbol-ligi/test/ortak/saha_ozel.glb?v=' + FS.GLBV, ok, undefined, no); }),
-      fetch('/futbol-ligi/test/ortak/saha_ozel_lod.bin?v=' + FS.LODV).then(function(r){ return r.ok ? r.arrayBuffer() : null; }).catch(function(){ return null; })]);
+    return Promise.all([FS.veri(), new Promise(function(ok, no){ new THREE.GLTFLoader().load('/futbol-ligi/ortak/saha_ozel.glb?v=' + FS.GLBV, ok, undefined, no); }),
+      fetch('/futbol-ligi/ortak/saha_ozel_lod.bin?v=' + FS.LODV).then(function(r){ return r.ok ? r.arrayBuffer() : null; }).catch(function(){ return null; })]);
   }).then(function(r){
     _OZEL.V = r[0];
     var M = _OZEL.M = _modelHazirla(r[1], 'ozel');
@@ -12207,7 +12207,7 @@ function spkHeyecan(tur, metin, rol){ try{ if(tur && SPK_HEYECAN[tur] != null) r
 try{ SahaSes.baglamVer(function(){ if(ac && ac.state === 'running') return ac; var c = _sahaSesCtx(); if(c && c.state === 'running') return c; return ac || c; }); }catch(e){}
 function spkDogalOnbellekte(){
   try{ if(!window.caches || !window.SahaSes) return Promise.resolve(false);
-    var u = new URL('/futbol-ligi/test/ortak/ses/tr_TR-' + SahaSes.rolSesi('spiker') + '-medium.int8.onnx', location.href).href;
+    var u = new URL('/futbol-ligi/ortak/ses/tr_TR-' + SahaSes.rolSesi('spiker') + '-medium.int8.onnx', location.href).href;
     return caches.open('saha-ses-v1').then(function(c){ return c.match(u); }).then(function(x){ return !!x; }).catch(function(){ return false; });
   }catch(e){ return Promise.resolve(false); }
 }
@@ -14398,24 +14398,48 @@ function _sahaBakimIzinliMi(mt){
     var adaylar = [eposta, eposta.split('@')[0], norm(u.displayName),
                    norm(benimKayit && benimKayit.ad), norm(window._sahaProfil && window._sahaProfil.ad), norm(window._sahaGirisAd)]
                    .filter(function(x){ return !!x; });
-    if(!adaylar.length) return false;
-    return (mt.allowedUsers || []).some(function(x){
-      return adaylar.indexOf(norm(x)) >= 0;
+    /* (2026-12-05-A, kullanıcı: "admin panelinde ilgili kullanıcıya izin veriliyor fakat giriş yapamıyor"). Liste yalnızca yazılı ad
+       üzerinden eşleşiyordu: (1) Firebase listeyi sırası bozulduğunda dizi değil NESNE olarak verebilir - .some() hata verip catch'e
+       düşüyor, listedeki HERKES reddediliyordu; (2) addaki fazladan boşluk/işaret farkı (ör. "Azat  Aslan", "Azat-Aslan") eşleşmeyi
+       bozuyordu. Artık liste her biçimde okunur ve her ad, giriş hesabının kimliğine de (Puan Tablosu hesap kimliği: visitorId)
+       çevrilip karşılaştırılır - SAHA girişi de hesabı bu kimlikle buluyor. */
+    var _liste = mt.allowedUsers || [];
+    if(!Array.isArray(_liste)) _liste = (typeof _liste === 'object') ? Object.keys(_liste).map(function(k){ return _liste[k]; }) : [_liste];
+    return _liste.some(function(x){
+      try{
+        if(x == null || x === '') return false;
+        if(adaylar.indexOf(norm(x)) >= 0) return true;
+        return !!benimUid && typeof visitorIdFromNameSaha === 'function' && visitorIdFromNameSaha(String(x).trim().replace(/\s+/g, ' ')) === benimUid;
+      }catch(_e){ return false; }
     });
-  }catch(e){ return false; }
+  }catch(e){ _sessiz(e, '_sahaBakimIzinliMi', 'saha_ag'); return false; }
+}
+/* KİŞİSEL BAKIM İZNİ DİNLEYİCİSİ (2026-12-05-A). KÖK SEBEP: dinleyici iki ayrı yerde kuruluyordu ve okuma bir kez reddedilince
+   (bağlantı kimliği o an değişiyorsa: giriş / çıkış / anonim oturum) izin "yok" sayılıp dinleyici KALICI kapanıyordu; bayrak "kuruldu"
+   kaldığı için bir daha kurulmuyordu. Yönetici sonradan izin verse de kullanıcı bakım ekranında kalıyordu. Artık tek yerde kurulur,
+   hata olursa artan aralıkla yeniden kurulur; dinlenen hesap değişirse (başka kullanıcıyla giriş) eskisi kapatılıp yenisi açılır. */
+function _sahaBakimIzinDinle(){
+  try{
+    if(!fbHazir || !fbDb || !benimUid) return;
+    if(window._bakimIzinDinleniyor && window._bakimIzinUid === benimUid) return;
+    try{ if(window._bakimIzinRef) window._bakimIzinRef.off(); }catch(e){}
+    var uid = benimUid;
+    window._bakimIzinDinleniyor = true; window._bakimIzinUid = uid; window._bakimSahaIzinliBen = false;
+    (window._bakimIzinRef = fbDb.ref('bakimSahaIzinli/' + uid)).on('value', function(sn){
+      if(benimUid !== uid) return;
+      window._bakimIzinDeneme = 0;
+      window._bakimSahaIzinliBen = (sn.val() === true);
+      _sahaBakimUygula();          // izin verilir verilmez bakım ekranı kalkar
+    }, function(err){
+      window._bakimIzinDinleniyor = false; window._bakimIzinRef = null;
+      var n = window._bakimIzinDeneme = (window._bakimIzinDeneme || 0) + 1;
+      try{ if(n === 1 && window.DiagSaha) DiagSaha('bakimIzinOkuma', err, { anlami:'Kişisel bakım izni okunamadı; yeniden deneniyor.' }); }catch(e){}
+      if(n <= 40) setTimeout(function(){ if(benimUid === uid) _sahaBakimIzinDinle(); }, Math.min(15000, 1000 * n));
+    });
+  }catch(e){ window._bakimIzinDinleniyor = false; _sessiz(e, '_sahaBakimIzinDinle', 'saha_ag'); }
 }
 function _sahaBakimUygula(){
-  try{
-    // Giris bakim dinleyicisinden SONRA yapildiysa izin dinleyicisi henuz kurulmamistir.
-    // Bu islev dakikada bir calistigi icin kurulum burada garanti altina alinir.
-    if(fbHazir && benimUid && !window._bakimIzinDinleniyor){
-      window._bakimIzinDinleniyor = true;
-      (window._bakimIzinRef = fbDb.ref('bakimSahaIzinli/' + benimUid)).on('value', function(sn){
-        window._bakimSahaIzinliBen = (sn.val() === true);
-        _sahaBakimUygula();
-      }, function(){ window._bakimSahaIzinliBen = false; });
-    }
-  }catch(e){_sessiz(e,'_sahaBakimUygula:1708','saha_ag');}
+  try{ _sahaBakimIzinDinle(); }catch(e){_sessiz(e,'_sahaBakimUygula:1708','saha_ag');}
   try{
     // GİRİŞTEN SONRA (2026-10-04-C, kullanıcı: "bakım ekranı isim ve şifre girildikten sonra görünmeli"): giriş
     // yapılmamışken giriş ekranı açık kalır; ad ve şifre doğrulanınca bakım varsa ve kişi izinli değilse ekran gelir.
@@ -14447,12 +14471,47 @@ function _sahaBakimUygula(){
       + '<div class="saha-logo-bakim" aria-label="SAHA"></div><div class="pu-baslik">Bakım Çalışması</div>'
       + '<div class="pu-mesaj">' + String(mesaj).replace(/</g,'&lt;') + '</div>'
       + (zaman ? '<div style="font-size:12.5px;color:#8fd0b0;font-weight:800;margin-top:10px">' + zaman + '</div>' : '')
-      + '<div class="pu-dug"><button type="button" class="pu-b" onclick="cikisYap()">← Giriş ekranına dön</button></div></div>';
+      /* (2026-12-05-D, kullanıcı: "Giriş AZAT ASLAN yazısını kaldır") bakım ekranında giriş adı gösterilmez */
+      + '<div class="pu-dug"><button type="button" class="pu-b" onclick="sahaBakimTekrarDene()">Tekrar dene</button>'
+      + '<button type="button" class="pu-b" onclick="sahaBakimdanDon()">← Giriş ekranına dön</button></div></div>';
     el.style.display = 'flex';
+    /* (2026-12-05-A) Takılan kullanıcının NEDEN takıldığı teşhise yazılır (ad yazılmaz): liste boyu ve biçimi, kişisel izin durumu. */
+    try{ if(window._sahaBakimTeshisUid !== benimUid){ window._sahaBakimTeshisUid = benimUid; var _L = _mt && _mt.allowedUsers;
+      if(window.DiagSaha) DiagSaha('bakimEkraniGosterildi', new Error('Bakım ekranı'), { tur:'bilgi', liste:_L ? Object.keys(_L).length : 0, listeDizi:Array.isArray(_L),
+        kisiselIzin:window._bakimSahaIzinliBen === true, izinDinleniyor:!!window._bakimIzinDinleniyor, kuresel:!!window._sahaKureselBakim,
+        anlami:'Giriş yapan kullanıcı bakım ekranında; izin listesinde ve kişisel izinde bulunamadı.' }); } }catch(_d){}
     // Bakim sirasinda devam eden mac varsa durdurulur: yarim mac sonucu Puan Tablosuna
     // yanlis veri yazar.
     try{ if(typeof running !== 'undefined' && running && typeof duraklat !== 'undefined') duraklat = true; }catch(e){_sessiz(e,'_sahaBakimUygula:1740','saha_ag');}
   }catch(e){_sessiz(e,'_sahaBakimUygula:1741','saha_ag');}
+}
+/* BAKIM EKRANI DÜĞMELERİ (2026-12-05-A). KÖK SEBEP: tek düğme "Giriş ekranına dön" tam çıkış yapıyordu (cikisYap): hesap oturumu
+   kapanıyor ve hatırlanan ad siliniyordu. "Bir kez gir, sonra dokun" düzeninde şifresini artık hatırlamayan kullanıcı, yönetici izin
+   verdikten sonra GİREMİYORDU. Artık dönüş oturumu ve hatırlanan adı korur (dokununca yeniden girilir); "Tekrar dene" izni sunucudan
+   yeniden okur. */
+function sahaBakimTekrarDene(){
+  try{
+    if(!fbHazir || !fbDb || !benimUid){ _sahaBakimUygula(); return; }
+    var uid = benimUid;
+    Promise.all([fbDb.ref('bakimSahaIzinli/' + uid).once('value'), fbDb.ref('globalConfig/maintenanceSaha').once('value')]).then(function(r){
+      if(benimUid !== uid) return;
+      window._bakimSahaIzinliBen = (r[0].val() === true);
+      window._sahaKureselBakim = r[1].val() || null;
+      _sahaBakimUygula();
+      if(window._sahaBakimEkranda) sahaBildir('Bakım sürüyor; bu hesaba henüz izin verilmemiş.', 3500);
+    }).catch(function(e){ sahaBildir('Bağlantı sorunu - tekrar dene.', 3000); _sessiz(e, 'sahaBakimTekrarDene', 'saha_ag'); });
+  }catch(e){ _sessiz(e, 'sahaBakimTekrarDene', 'saha_ag'); }
+}
+function sahaBakimdanDon(){
+  try{
+    try{ sahaAktifDurdur(); }catch(e){}
+    try{ if(window._bakimIzinRef){ window._bakimIzinRef.off(); window._bakimIzinRef = null; } }catch(e){}
+    window._bakimIzinDinleniyor = false; window._bakimIzinUid = null; window._bakimSahaIzinliBen = false; window._sahaBakimTeshisUid = null;
+    benimKayit = null; benimUid = null; _benimKayitYuklendi = false;
+    try{ window._sahaProfil = null; sahaAvatarCiz(); }catch(e){}
+    _sahaBakimUygula(); menuGoster();
+    try{ gsIpucuTazele(); }catch(e){}
+  }catch(e){ _sessiz(e, 'sahaBakimdanDon', 'saha_oyun'); try{ cikisYap(); }catch(_e){} }
 }
 /* Maç (ya da izleme) sürüyor mu: oyun döngüsü çalışıyor ve maç bitmediyse oyuncu sahadadır (bkz. sahaAktifYaz 'macta'). */
 function sahaMacSuruyorMu(){
@@ -14490,14 +14549,11 @@ function _sahaBakimDinle(){
       });
     }
     if(!sahaLigId) return;
-    // Kendi SAHA bakim iznimi dinle. Giris yapilmadiysa uid yok; o zaman izin de yok.
-    if(benimUid && !window._bakimIzinDinleniyor){
-      window._bakimIzinDinleniyor = true;
-      (window._bakimIzinRef = fbDb.ref('bakimSahaIzinli/' + benimUid)).on('value', function(sn){
-        window._bakimSahaIzinliBen = (sn.val() === true);
-        _sahaBakimUygula();          // izin verilir verilmez bakim ekrani kalkar
-      }, function(){ window._bakimSahaIzinliBen = false; });
-    }
+    // Kendi SAHA bakım iznimi dinle (bkz. _sahaBakimIzinDinle). Giriş yapılmadıysa uid yok; o zaman izin de yok.
+    _sahaBakimIzinDinle();
+    // (2026-12-05-A) Bu işlev bağlantı yeniden denendikçe tekrar çağrılıyor; sezon düğümü dinleyicisi her seferinde YENİDEN ekleniyordu.
+    if(window._sahaSezonBakimLig === sahaLigId) return;
+    window._sahaSezonBakimLig = sahaLigId;
     fbDb.ref('leagues/' + sahaLigId + '/maintenance').on('value', function(sn){
       _sahaBakim = null;                 // sezon kopyası Puan Tablosu'nun bakımıdır - SAHA için yok sayılır
       _sahaBakimUygula();
@@ -15701,7 +15757,7 @@ function cikisYap(){
   try{ if(window.SahaKimlik) SahaKimlik.cikis(); }catch(e){}   // kullanıcı hesabı kapanır, anonim bağlantıya dönülür
   try{ window._sahaProfil = null; sahaAvatarCiz(); }catch(e){self.__ds&&self.__ds(12960,e)}
   try{ if(window._bakimIzinRef){ window._bakimIzinRef.off(); window._bakimIzinRef = null; } }catch(e){self.__ds&&self.__ds(12961,e)}
-  window._bakimIzinDinleniyor = false; window._bakimSahaIzinliBen = false; window._sahaGirisAd = null;
+  window._bakimIzinDinleniyor = false; window._bakimIzinUid = null; window._bakimSahaIzinliBen = false; window._sahaGirisAd = null; window._sahaBakimTeshisUid = null;
   benimKayit = null; benimUid = null; _benimKayitYuklendi = false; _takimSecimErtelendi = false;
   try{ _sahaBakimUygula(); }catch(e){self.__ds&&self.__ds(12964,e)}
   try{ takimSecimKontrol(); }catch(e){_sessiz(e,'cikisYap:2089','saha_oyun');}
@@ -16624,7 +16680,8 @@ function _ligBasarimHtml(){
    maç kuralları · ekonomi. Anlatılan tuşlar oyunun gerçek atamalarıdır (bkz. keydown, tb-* düğmeleri, KOL_VARSAYILAN). */
 var REHBER = [
   { ik:'', bas:'SAHA\'ya hoş geldin', ic:'<p>Kendi kulübünü yönet: kadronu kur, ligdeki maçlarını oyna, kazandığın <b>Saha Lirası (SL)</b> ile daha güçlü oyuncular al.</p>'
-    + '<ul><li><b> Lig</b> - maçların ve görevlerin</li><li><b> Arkadaş maçı</b> - oda kur ya da koda katıl, canlı oyna</li>'
+    + '<ul>' + ((typeof sahaSayfaGizli === 'function' && sahaSayfaGizli('lig')) ? '' : '<li><b> Lig</b> - maçların ve görevlerin</li>')
+    + ((typeof sahaSayfaGizli === 'function' && sahaSayfaGizli('arkadas')) ? '' : '<li><b> Arkadaş maçı</b> - oda kur ya da koda katıl, canlı oyna</li>')
     + '<li><b> Takım</b> - kadro, diziliş, duran top atıcıları, transferler</li><li><b> Antrenman</b> - şut, pas, penaltı alıştırmaları ve rastgele maç</li><li><b> Ayarlar</b> - ses, grafik, kamera, kol</li></ul>' },
   { ik:'', bas:'Dokunmatik kontroller', ic:'<ul><li><b>Sol çubuk</b> - oyuncuyu hareket ettir</li><li><b>Koş</b> - basılı tut; halkadaki çubuk enerjiyi gösterir, bitince koşu biraz yavaşlar</li>'
     + '<li><b>Pas</b> - yakındaki arkadaşa pas</li><li><b>Şut</b> - basılı tut, güç dolsun, bırak; savunmadayken düğme <b>Baskı</b> olur</li>'
@@ -22073,7 +22130,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-04-B';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-05-F';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
@@ -29951,7 +30008,7 @@ function _ozetMesaj(ev){ try{ if(window.parent && window.parent !== window){ win
 function ozetKapat(){
   try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); try{ SahaSes.sustur(); }catch(_k){} }catch(e){self.__ds&&self.__ds(24840,e)}
   if(_ozetMesaj('sahaOzetKapat')) return;
-  try{ if(history.length > 1) history.back(); else location.href = '/futbol-ligi/test/index.html'; }catch(e){ location.href = '/futbol-ligi/test/index.html'; }
+  try{ if(history.length > 1) history.back(); else location.href = '/futbol-ligi/index.html'; }catch(e){ location.href = '/futbol-ligi/index.html'; }
 }
 /* ÖZETİ İNDİR (2026-10-12-J, kullanıcı: "TV sekmesine dokununca ilgili pozisyon kaydı, ilk pozisyonun başından son pozisyona
    kadar - VAR kararı sonrası dahil - görünecek ve sesler dahil indirilebilecek"). Özet BAŞTAN oynatılırken ekran ve sesler
@@ -35203,7 +35260,7 @@ function _sahaIzleUIHazirla(){
           if(ex)ex.call(document).catch(function(__e){self.__ds&&self.__ds(29674,__e)});
         }
       }catch(e){_sessiz(e,'_sahaIzleUIHazirla:6021','saha_oyun');}
-      location.href = '/futbol-ligi/test/index.html';
+      location.href = '/futbol-ligi/index.html';
     };
     document.body.appendChild(geri);
   }catch(e){_sessiz(e,'_sahaIzleUIHazirla:6025','saha_oyun');}
