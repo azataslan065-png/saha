@@ -791,6 +791,14 @@
   #girisArkaplan{position:fixed;inset:0;z-index:0;background:#0a120e center/cover no-repeat}
   #girisArkaplan::after{content:'';position:absolute;inset:0;
     background:radial-gradient(130% 90% at 50% 8%,rgba(12,26,19,.30),rgba(5,10,8,.93) 72%)}
+  /* GİRİŞ FOTOĞRAFI EKRANA SIĞAR (2026-12-10-A, kullanıcı: "daha önce tasarladığımız bu giriş ekran fotoğrafı ekrana tam sığmıyor,
+     yeniden tasarla"). KÖK SEBEP: fotoğraf "cover" ile ekranı dolduracak kadar büyütülüyordu; telefonun yatay ekranı (≈2.2:1) fotoğraftan
+     (≈16:9) geniş olduğu için üstü-altı ve yanları kesiliyor, fotoğraftaki SAHA FUTBOL yazısı ve oyuncu ekran dışında kalıyordu. Artık
+     fotoğrafın TAMAMI ortada görünür (contain); ekranın kalan kısmı aynı fotoğrafın bulanık, karartılmış hâliyle dolar, boş şerit kalmaz.
+     Fotoğraf --gimg değişkeniyle verilir (bkz. sahaArkaplanUygula ve üstteki erken betik). */
+  #girisArkaplan:not(.bos){background:#070c0a !important;overflow:hidden}
+  #girisArkaplan:not(.bos)::before{content:'';position:absolute;inset:-48px;background:var(--gimg,none) center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(1.1)}
+  #girisArkaplan:not(.bos)::after{background:radial-gradient(130% 90% at 50% 8%,rgba(12,26,19,.18),rgba(5,10,8,.55) 78%),var(--gimg,none) center/contain no-repeat}
   #girisArkaplan.bos{background:
     radial-gradient(90% 60% at 50% 0%,#16301f 0%,#0a120e 60%,#070c0a 100%)}
   #p-start.giris-modu{padding:0;background:#070c0a;backdrop-filter:none}
@@ -2124,7 +2132,7 @@ html,body{background:#070c0a}
   #p-start .gs-hatirla{font-size:12.5px !important;margin:2px 0 9px 2px !important}
   #p-start .gs-giris{padding:10px !important;font-size:14.5px !important;border-radius:11px !important}
   #p-start .gs-mesaj{margin-top:6px;font-size:12px !important;min-height:0}
-  #girisArkaplan::after{background:linear-gradient(90deg,rgba(5,10,8,0) 0%,rgba(5,10,8,.08) 45%,rgba(5,10,8,.55) 78%,rgba(5,10,8,.75) 100%) !important}
+  #girisArkaplan::after{background:linear-gradient(90deg,rgba(5,10,8,0) 0%,rgba(5,10,8,.08) 45%,rgba(5,10,8,.55) 78%,rgba(5,10,8,.75) 100%),var(--gimg,none) center/contain no-repeat !important}
   #surumRozet{left:auto !important;right:max(22px,env(safe-area-inset-right,0px)) !important;width:330px;max-width:40vw;bottom:8px !important;text-align:center}
 }
 </style>
@@ -2277,7 +2285,7 @@ html,body{background:#070c0a}
   <!-- Arka plan katmani: yoneticinin yukledigi fotograf (bkz. sahaArkaplanUygula).
        Fotograf yoksa 'bos' sinifi devreye girip koyu yesil gecis uygular. -->
   <div id="girisArkaplan" class="bos"></div>
-  <script>/* Önbellekteki arka plan, ana betik yüklenmeden HEMEN uygulanır (bkz. sahaArkaplanDinle). */try{(function(){var v=JSON.parse(localStorage.getItem('saha_arkaplan_v1')||'null'),u=v&&v.giris;if(u&&/^(data:image\/|https?:\/\/)/.test(u)){var e=document.getElementById('girisArkaplan');e.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")';e.classList.remove('bos');}})();}catch(e){self.__ds&&self.__ds(1381,e)}</script>
+  <script>/* Önbellekteki arka plan, ana betik yüklenmeden HEMEN uygulanır (bkz. sahaArkaplanDinle). */try{(function(){var v=JSON.parse(localStorage.getItem('saha_arkaplan_v1')||'null'),u=v&&v.giris;if(u&&/^(data:image\/|https?:\/\/)/.test(u)){var e=document.getElementById('girisArkaplan');e.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")';e.style.setProperty('--gimg','url("'+u.replace(/"/g,'%22')+'")');e.classList.remove('bos');}})();}catch(e){self.__ds&&self.__ds(1381,e)}</script>
   <div class="card">
     <h1>SAHA</h1>
 
@@ -14720,6 +14728,7 @@ function sahaArkaplanUygula(){
         if(!/^(data:image\/|https?:\/\/)/.test(u)){ u = ''; }
       }
       el.style.backgroundImage = u ? 'url("' + u.replace(/"/g, '%22') + '")' : '';
+      if(p[0] === 'giris'){ if(u) el.style.setProperty('--gimg', 'url("' + u.replace(/"/g, '%22') + '")'); else el.style.removeProperty('--gimg'); }   // (2026-12-10-A) ekrana sığan giriş fotoğrafı
       el.classList.toggle('bos', !u);
     });
   }catch(e){ _sessiz(e,'sahaArkaplanUygula','saha_grafik'); }
@@ -22168,7 +22177,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-08-A';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-11-A';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
@@ -26696,14 +26705,52 @@ function destekSec(list, kov, sahip, tk){
   /* KARŞI PRES (2026-11-03-B): top kaybedildikten sonraki 2,5 sn içinde, top 15 m içindeyse ikinci oyuncu da hemen kapatmaya gelir
      (gerçek takımlar kaybın hemen ardından topu geri kazanmaya çalışır; önceden yalnızca uzun taşımada ya da baskı taktiğinde). */
   const _lt = list[0] ? list[0].team : -1, _kp = !!(sahip && window._kayipAn && saat - (window._kayipAn[_lt] || -99) < 2.5);
-  if (!_uzun && !_kp && (!tk || !(tk.baski > 0))) return null;
-  let best = null, bd = Math.max((tk && tk.baski) || 0, _uzun ? 18 : 0, _kp ? 15 : 0);
+  /* (2026-12-10-A, kullanıcı: "tek oyuncuyla top defanstayken doğrudan gol atılabiliyor; rakip pres uygulamıyor, baskı kurmuyor").
+     Rakip bizim yarı sahamızda topu SÜRÜYORSA ikinci oyuncu her zaman (taktikten bağımsız, 20 m'ye kadar) kapatmaya gelir. */
+  const _bizYari = !!(sahip && topuSuruyor(sahip) && _kaleUz < HLX);
+  if (!_uzun && !_kp && !_bizYari && (!tk || !(tk.baski > 0))) return null;
+  let best = null, bd = Math.max((tk && tk.baski) || 0, _uzun ? 18 : 0, _kp ? 15 : 0, _bizYari ? 20 : 0);
   list.forEach(p => {
     if (p.gk || p.dis || p === kov) return;
     const d = p.obj.position.distanceTo(ball.position);
     if (d < bd){ bd = d; best = p; }
   });
   return best;
+}
+/* YOL KESME (2026-12-10-A, kullanıcı: "sadece bir oyuncu kontrol edilerek maç oynanabiliyor; top defanstayken doğrudan gol atılabiliyor.
+   Hiçbir rakip oyuncu çevrim içi ve çevrim dışı pres uygulamıyor, kurduğu baskı da genelde boşa gidiyor"). KÖK SEBEPLER:
+   (1) Topa yalnızca kovalayan + en çok 1 destek gidiyordu; geri kalan savunmacılar bloktaki yerinde kalıyor, sürücü kendi
+       bölgelerinden geçerken öne çıkmıyordu - tek oyuncu bütün savunmanın arasından koşup kaleye ulaşabiliyordu.
+   (2) Kovalayan, topun ŞU ANKİ yerine koşuyordu: sürücü ilerlediği için arkadan/yandan gelen oyuncu hep bir adım geride kalıyor,
+       top kapma mesafesine (1,05 m) çoğu zaman giremiyordu - baskı "boşa" gidiyordu.
+   ŞİMDİ: sürücü kalemize yaklaşırken (yarı sahamızda), onunla kalemiz arasında kalan, 15 m içindeki en yakın 1 savunmacı
+   (kaleye 35 m'den yakında 2) "yol kesici" olur: topa koşmaz, sürücünün önüne - kale yoluna - 2,5 m mesafede geçip bekler (oyalama);
+   sürücü üstüne gelince top kapma denenir. Kovalayan sürücünün gideceği yere (öngörüyle) ve arkadaysa kale tarafına koşar.
+   Yapay zekânın yönettiği her oyuncuya uygulanır: bilgisayara karşı maçta da, arkadaş maçında insanın takım arkadaşlarında da. */
+const _engelOyuncu = { 0:[], 1:[] };
+function engelSec(list, kov, destek, sahip){
+  if (!sahip || !list.length || list.indexOf(sahip) >= 0 || !topuSuruyor(sahip) || _gkTutan || duran) return [];
+  const gx = -list[0].dir * HLX, sx = sahip.obj.position.x, sz = sahip.obj.position.z, yk = Math.sign(gx - sx) || 1;
+  const dg = Math.hypot(gx - sx, sz * 0.6);
+  if (dg > HLX + 4) return [];                                       // rakip kendi yarısında: blok yerinde kalır
+  const adet = dg < 35 ? 2 : 1, A = [];
+  list.forEach(function(q){
+    if (q.gk || q.dis || q === kov || q === destek || insanOyuncu(0) === q || insanOyuncu(1) === q) return;
+    const dx = q.obj.position.x - sx, dz = q.obj.position.z - sz, d = Math.hypot(dx, dz);
+    if (d > 15 || dx * yk < -0.8 || Math.abs(dz) > 13) return;      // önde (kale tarafında) ya da aynı hizada olanlar
+    A.push({ q:q, d:d });
+  });
+  A.sort(function(a, b){ return a.d - b.d; });
+  return A.slice(0, adet).map(function(a){ return a.q; });
+}
+function engelHedef(p, sahip, sira){
+  const gx = -p.dir * HLX, sv = sahip.vel || { x:0, z:0 };
+  const bx = ball.position.x + sv.x * 0.3, bz = ball.position.z + sv.z * 0.3;
+  let ux = gx - bx, uz = (0 - bz) * 0.55; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+  const ara = Math.max(2.2, Math.min(4.5, p.obj.position.distanceTo(ball.position) * 0.3));
+  let tx = bx + ux * ara, tz = bz + uz * ara;
+  if (sira === 1){ const yan = (sv.z || bz) >= 0 ? 1 : -1; tx += -uz * 1.8 * yan; tz += ux * 1.8 * yan; }   // ikinci kesici sürücünün kaçtığı yanı kapatır
+  return new THREE.Vector3(Math.max(-HLX + 1.5, Math.min(HLX - 1.5, tx)), 0, Math.max(-HWZ + 1.5, Math.min(HWZ - 1.5, tz)));
 }
 function enYakin(list){
   let best = null, bd = 1e9;
@@ -27752,11 +27799,23 @@ function aiHedef(p, kovalayan){
       const hedefZ = Math.max(-HWZ+4, Math.min(HWZ-4, ball.position.z + zSap));
       return new THREE.Vector3(hedefX, 0, hedefZ);
     }
+    /* (2026-12-10-A) RAKİP TOPU SÜRÜYORSA: topun şu anki yerine değil, sürücünün gideceği yere koşar; sürücünün arkasında
+       kaldıysa kale tarafına (önüne) geçecek şekilde açı alır - arkadan kovalayıp hiç yetişememe biter (bkz. YOL KESME). */
+    { const _s = window._sahipAn;
+      if (_s && _s.team !== p.team && topuSuruyor(_s) && !p.gk){
+        const sv = _s.vel || { x:0, z:0 }, tl = Math.min(0.8, dSahip / 9);
+        let hx = ball.position.x + sv.x * tl, hz = ball.position.z + sv.z * tl;
+        const gx = -p.dir * HLX, yk = Math.sign(gx - _s.obj.position.x) || 1;
+        if ((p.obj.position.x - _s.obj.position.x) * yk < 0.5 && dSahip > 1.8){
+          let ux = gx - hx, uz = -hz * 0.4; const ul = Math.hypot(ux, uz) || 1; hx += ux / ul * 1.4; hz += uz / ul * 1.4; }
+        return new THREE.Vector3(Math.max(-HLX + 1, Math.min(HLX - 1, hx)), 0, Math.max(-HWZ + 1, Math.min(HWZ - 1, hz)));
+      } }
     // (2026-11-20-F) Kaçan/gelen topun şu anki yerine değil, ona EN ERKEN yetişebileceği noktaya koşar.
     if (Math.hypot(bVel.x, bVel.z) > 2 && !(dSahip < 1.6 && sonDokunanOyuncu === p)) return topYetismeNoktasi(p, 8.6);
     return ball.position.clone().setY(0);
   }
   const tk = p.team === 0 ? TAKTIK.a : TAKTIK.b;
+  { const _ei = (_engelOyuncu[p.team] || []).indexOf(p); if (_ei >= 0 && window._sahipAn) return engelHedef(p, window._sahipAn, _ei); }
   if (p === _destekOyuncu[p.team]){
     // Destek baskısı: topun 3.5 m kale tarafında, pas/şut açısını kapatır.
     const kale = new THREE.Vector3(-p.dir*HLX, 0, 0);
@@ -32138,6 +32197,8 @@ function update(dt){
   // Top kendi takımındayken baskı yapılmaz.
   _destekOyuncu[0] = destekSec(teamA, kovA, _sahipK, TAKTIK.a);
   _destekOyuncu[1] = destekSec(teamB, kovB, _sahipK, TAKTIK.b);
+  _engelOyuncu[0] = engelSec(teamA, kovA, _destekOyuncu[0], _sahipK);   // (2026-12-10-A) bkz. YOL KESME
+  _engelOyuncu[1] = engelSec(teamB, kovB, _destekOyuncu[1], _sahipK);
   players.forEach(p => {
     if (p.dis) return;
     p.cd  = Math.max(0, p.cd - dt);
@@ -32279,7 +32340,7 @@ function update(dt){
     // haksiz avantaj kazanirdi. Kaleci hariç: kalede kondisyon belirleyici degil.
     if(!p.gk){ p.hareket = uz > 0.6; kondisyonIsle(p, dt, kovaliyor); }
     const _rakipSurer = !!(_sahipK && _sahipK.team !== p.team && topuSuruyor(_sahipK));
-    const _destekBaski = _rakipSurer && p === _destekOyuncu[p.team];
+    const _destekBaski = _rakipSurer && (p === _destekOyuncu[p.team] || (_engelOyuncu[p.team] || []).indexOf(p) >= 0);
     let spd = p.gk ? (p.dalisT > 0 ? 9.5 : (p._gkAlarm ? 8.2 : 6.0)) * (0.9 + nit(p,'nKal',0.4)*0.2) : (kovaliyor ? (_rakipSurer ? 9.1 : 8.6) : (_destekBaski ? 8.0 : ((p._kosuBit || 0) > saat ? 8.4 : (uz > 10 ? 7.0 : 6.0)))) * kondCarpan(p) * nit(p, 'nHiz', 1) * havaFizik().hiz * topluHizCarpan(p);
       if (p.team === 1) spd *= zorKat();
       if (p.toparlan > 0 && !p.gk) spd *= 0.5;   // (2026-11-10-A) kaymadan/çalımdan kalkan yapay zekâ oyuncusu da (insan gibi) bir an yavaştır
