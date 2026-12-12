@@ -3,7 +3,7 @@ Repo: azataslan065-png/saha  Dal: wip/godot-saha  Başlangıç: 2026-12-13 00:35
 Kaynak: godot/ denemesi (2026-12-12). Model ve animasyonlar: futbol-ligi/ortak/saha_ozel.glb (SAHA'nın kendi modeli).
 APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm etiketi godot-deneme). saha.html/android/ dokunulmaz.
 ## Adımlar
-- [ ] 1. Gölgeler: kale direk/üst direk temaslı gölge, ağ alpha scissor ile gölge, PSSM 3 dilim + bias; ekran görüntüsü
+- [x] 1. Gölgeler: kale direk/üst direk temaslı gölge, ağ alpha scissor ile gölge, PSSM 3 dilim + bias; ekran görüntüsü
 - [ ] 2. Adım senkronu: animasyonların doğal hızını ölç, oynatma hızı = gerçek hız / doğal hız; yürüme klibi; BlendSpace1D (bekle-yürü-koş-depar); ayak kayması ölçümü
 - [ ] 3. Kamera: taç tarafında top ve oyuncular görünür; duran top kamerası
 - [ ] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
@@ -14,7 +14,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 9. Antrenman modları
 - [ ] 10. Performans (M51): LOD, gölge kalitesi, düşük performans modu
 ## Şu an
-Adım 1 başlıyor.
+Adım 2: adım senkronu. Ekran görüntüsü: /tmp/cek.sh <ad> <kare> --kam=kale|arka|yan (xvfb + gl_compatibility; vulkan yok).
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.
 - AZAT: "Yanında geliştir" — saha.html yayında kalır, Godot sürümü godot/ içinde büyür.

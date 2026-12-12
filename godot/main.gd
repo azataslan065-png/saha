@@ -32,6 +32,7 @@ var durum_sure := 0.0
 var duran_oyuncu = null
 var duran_tur := ""
 var demo := false
+var test_kam := ""   # --kam=kale | arka | yayin (ekran görüntüsü için sabit kamera)
 var _karar := {}                    # yapay zekâ karar zamanlayıcıları
 var _fps_t := 0.0
 var _kam_hedef := Vector3.ZERO
@@ -41,6 +42,8 @@ var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
 
 func _ready():
 	demo = OS.get_cmdline_user_args().has("--demo")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--kam="): test_kam = a.substr(6)
 	_dunya()
 	_saha()
 	_stadyum()
@@ -74,9 +77,17 @@ func _dunya():
 	gunes.rotation_degrees = Vector3(-52, -35, 0)
 	gunes.light_energy = 1.35; gunes.light_color = Color(1.0, 0.96, 0.9)
 	gunes.shadow_enabled = true
-	gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	gunes.directional_shadow_max_distance = 75.0
-	gunes.shadow_blur = 1.2
+	# Gölge (adım 1): 4 dilim, yakın dilim kameranın baktığı bölgeye; ince direklerin gölgesi kopmasın diye düşük bias.
+	gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	gunes.directional_shadow_max_distance = 95.0
+	gunes.directional_shadow_split_1 = 0.08
+	gunes.directional_shadow_split_2 = 0.2
+	gunes.directional_shadow_split_3 = 0.45
+	gunes.directional_shadow_blend_splits = true
+	gunes.directional_shadow_fade_start = 0.92
+	gunes.shadow_bias = 0.02
+	gunes.shadow_normal_bias = 0.6
+	gunes.shadow_blur = 0.8
 	add_child(gunes)
 
 func _saha():
@@ -160,19 +171,25 @@ func _stadyum():
 
 func _kaleler():
 	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
-	var ag := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-render_mode cull_disabled, unshaded;
-uniform float aralik = 0.12;
+	var ag_sh := Shader.new()
+	ag_sh.code = """shader_type spatial;
+// Kale ağı: alfa kesme (alpha scissor) → ağ deseninde GÖLGE verir. Göz aralığı metre cinsinden sabit (boyut uniform'u).
+render_mode cull_disabled, depth_draw_opaque;
+uniform vec2 boyut = vec2(7.32, 2.44);
+uniform float goz = 0.12;
 void fragment(){
-	vec2 g = abs(fract(UV * vec2(60.0, 20.0)) - 0.5);
-	float w = 0.08 + fwidth(UV.x * 60.0) * 0.8;
-	float a = 1.0 - min(smoothstep(0.5 - w, 0.5, g.x) + smoothstep(0.5 - w, 0.5, g.y), 1.0);
-	ALBEDO = vec3(0.95);
-	ALPHA = (1.0 - a) * 0.75;
+	vec2 m = UV * boyut / goz;
+	vec2 g = abs(fract(m) - 0.5);
+	vec2 fw = fwidth(m);
+	float w = 0.055;
+	float ip = max(1.0 - smoothstep(0.5 - w - fw.x, 0.5 - w, g.x), 0.0);
+	float ip2 = max(1.0 - smoothstep(0.5 - w - fw.y, 0.5 - w, g.y), 0.0);
+	float dolu = 1.0 - ip * ip2;        // ip çizgisi üstünde 1
+	ALBEDO = vec3(0.93);
+	ROUGHNESS = 0.9;
+	ALPHA = dolu;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }"""
-	ag.shader = sh
 	for sx in [-1.0, 1.0]:
 		var x: float = sx * SAHA_X
 		for sz in [-1.0, 1.0]:
@@ -190,8 +207,9 @@ void fragment(){
 		]
 		for pc in parcalar:
 			var n := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = pc[0]; n.mesh = q
+			var ag := ShaderMaterial.new(); ag.shader = ag_sh; ag.set_shader_parameter("boyut", pc[0])
 			n.material_override = ag; n.position = pc[1]; n.rotation_degrees = pc[2]
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			add_child(n)
 
 # ───────────────────────── TAKIMLAR ─────────────────────────
@@ -675,6 +693,10 @@ func _duran_ai(o, dt: float):
 
 # ───────────────────────── KAMERA ─────────────────────────
 func _kamera(dt: float):
+	match test_kam:
+		"kale": kamera.position = Vector3(43.0, 3.2, 10.5); kamera.look_at(Vector3(52.0, 0.8, 0.5)); return
+		"arka": kamera.position = Vector3(61.0, 3.4, 3.5); kamera.look_at(Vector3(48.0, 0.0, -1.0)); return
+		"yan": kamera.position = Vector3(52.5, 1.6, 9.0); kamera.look_at(Vector3(53.5, 0.6, 0.0)); return
 	var hedef := Vector3(clamp(top.position.x * 0.92, -44.0, 44.0), 0, top.position.z * 0.55)
 	_kam_hedef = _kam_hedef.lerp(hedef, clamp(2.6 * dt, 0.0, 1.0))
 	var yer := Vector3(_kam_hedef.x, 16.5, 31.0 + _kam_hedef.z * 0.3)
