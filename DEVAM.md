@@ -22,7 +22,12 @@ Kural: Eski godot/ denemesinden ve eski SAHA'dan kod, grafik, model ALINMAZ. Her
 - [ ] 13. CI: oyun-apk.yml → "oyun-test" sürümü
 
 ## Şu an
-Adım 5 (top fiziği) sıradaki. Mixamo klipleri gelince araclar/retarget.gd'ye Mixamo eşlemesi eklenecek.
+KARAR (12 Ara 22:03): oyuncu modeli şimdilik Mixamo "Ch38" (varliklar/mixamo/ch38_nonpbr.fbx). Quaternius gövdesi duruyor ama kullanılmıyor.
+Animasyon kütüphanesi: araclar/kutuphane.gd → varliklar/anim/futbolcu_anim.res (67 Mixamo + 3 UAL aktarımı: yuru/kos/depar).
+Forma renkleri: oyuncu/kumas.gdshader (Shirt/Shorts/Socks mesh'leri).
+SORUN: UAL'dan aktarılan depar ve yürüme Mixamo gövdesinde ayak kayma testini geçmiyor (depar 28 cm, yürüme tek adımda 8,7 cm);
+hafif koşu/koşu geçiyor. Çözüm: kullanıcıdan Mixamo "Walking", "Running", "Fast Run" (In Place) istendi.
+Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duruşu taşıyor → üst gövde maskesi gerekecek.
 
 ## Notlar / kararlar
 - Ekran görüntüleri her ilerlemede sohbete atılacak.

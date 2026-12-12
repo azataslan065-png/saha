@@ -1,0 +1,3 @@
+# Mixamo kaynak FBX dosyaları (deriliyle ~50 MB her biri) depoya girmez; animasyonlar oyun/varliklar/anim/futbolcu_anim.res içinde.
+# Kütüphaneyi yeniden üretmek için: dosyaları oyun/varliklar/mixamo/ altına kopyala → godot --headless --path oyun -s araclar/kutuphane.gd
+mixamo/

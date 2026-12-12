@@ -76,18 +76,18 @@ func _initialize():
 func _olc():
 	var sk := oyuncu.iskelet
 	var d := sk.global_transform
-	var bilek_y := float(Futbolcu._olcum["Idle"]["bilek_min"])
-	var parmak_y := float(Futbolcu._olcum["Idle"]["parmak_min"])
+	var bilek_y := float(Futbolcu._olcum["bekle"]["bilek_min"])
+	var parmak_y := float(Futbolcu._olcum["bekle"]["parmak_min"])
 	for yan in ["L", "R"]:
 		var A0 := 0
-		var A := d * sk.get_bone_global_pose(sk.find_bone("foot_" + yan.to_lower())).origin
-		var U := d * sk.get_bone_global_pose(sk.find_bone("ball_" + yan.to_lower())).origin
+		var A := d * sk.get_bone_global_pose(sk.find_bone("mixamorig5_%sFoot" % ("Left" if yan == "L" else "Right"))).origin
+		var U := d * sk.get_bone_global_pose(sk.find_bone("mixamorig5_%sToeBase" % ("Left" if yan == "L" else "Right"))).origin
 		var topuk := A.y - bilek_y < 0.015
 		var uc := U.y - parmak_y < 0.015
 		var iz: Dictionary = izler.get(yan, {"adim": false})
-		if OS.get_cmdline_user_args().has("--iz") and faz == "yurume":
+		if OS.get_cmdline_user_args().has("--iz") and faz == "depar" and yan == "L":
 			var bk = oyuncu.kilit.bacaklar[0 if yan == "L" else 1]
-			print(yan, " evre %d w%.2f kilit(%.3f %.3f) A(%.3f %.3f %.3f) U(%.3f %.3f %.3f) topuk%s uc%s" % [bk.evre, bk.agirlik, bk.kilit.x, bk.kilit.z, A.x, A.y, A.z, U.x, U.y, U.z, topuk, uc])
+			print("kalca %.3f " % (sk.global_transform * sk.get_bone_global_pose(0)).origin.y, yan, " evre %d w%.2f kilit(%.3f %.3f) A(%.3f %.3f %.3f) U(%.3f %.3f %.3f) topuk%s uc%s" % [bk.evre, bk.agirlik, bk.kilit.x, bk.kilit.z, A.x, A.y, A.z, U.x, U.y, U.z, topuk, uc])
 		if (topuk or uc) and not iz["adim"]:
 			iz = {"adim": true, "faz": faz + ("_ivme" if hizlaniyor else ""), "azami": 0.0, "t0": null, "u0": null}
 		if iz["adim"]:
