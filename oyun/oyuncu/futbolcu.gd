@@ -20,6 +20,7 @@ const FREN := 12.0
 static var _olcum := {}
 static var _kutuphane: AnimationLibrary
 static var _govde_mesh: ArrayMesh      # CUSTOM0 = dinlenme konumu eklenmiş gövde (tüm oyuncular paylaşır)
+static var _krampon_mesh: ArrayMesh    # ayak bölgesinden üretilen, gövdeyle aynı kemiklere bağlı krampon kabuğu
 
 var model: Node3D
 var iskelet: Skeleton3D
@@ -55,6 +56,7 @@ func kur():
 
 var forma_mat: ShaderMaterial
 var sac_rengi := Color(0.16, 0.1, 0.07)
+var krampon_mat: ShaderMaterial
 
 # Gövde mesh'ine dinlenme konumu (CUSTOM0) eklenir → forma bölgeleri kemik hareketinden bağımsız seçilir.
 func _govde_kur():
@@ -79,6 +81,100 @@ func _govde_kur():
 	forma_mat.set_shader_parameter("ten_normal", eski.normal_texture)
 	forma_mat.set_shader_parameter("ten_puruz", eski.roughness_texture)
 	govde.material_override = forma_mat
+	_krampon_kur(govde)
+
+# Krampon: ayağın dinlenme pozundaki köşe bulutundan dilim dilim zarf çıkarılır (genişlik, yükseklik) ve her dilime
+# yumuşak bir süper-elips halka oturtulur → parmak ayrıntısı olmayan, ayağı saran ayakkabı biçimi. Topuk kısmı ayak,
+# burun kısmı parmak (ball) kemiğine bağlıdır; ikisi arasında yumuşak geçiş → adımda burun bükülür.
+func _krampon_kur(govde: MeshInstance3D):
+	if _krampon_mesh == null:
+		var d := _govde_mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = d[Mesh.ARRAY_VERTEX]
+		var skin: Skin = govde.skin
+		var bag := {}
+		for i in skin.get_bind_count():
+			var ad := skin.get_bind_name(i)
+			if ad == "": ad = iskelet.get_bone_name(skin.get_bind_bone(i))
+			bag[ad] = i
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for yan in [1.0, -1.0]:
+			var ek := "_l" if yan > 0 else "_r"
+			var bilek := iskelet.get_bone_global_rest(iskelet.find_bone("foot" + ek)).origin
+			var top := iskelet.get_bone_global_rest(iskelet.find_bone("ball" + ek)).origin
+			var bulut := []
+			for p in v:
+				if p.y < 0.13 and p.x * yan > 0.02 and absf(p.x - bilek.x) < 0.12: bulut.append(p)
+			var zmin := 9.0; var zmax := -9.0
+			for p in bulut: zmin = minf(zmin, p.z); zmax = maxf(zmax, p.z)
+			zmin -= 0.008; zmax += 0.012
+			const N := 18
+			var dilim := []
+			for i in N:
+				var z := lerpf(zmin, zmax, float(i) / (N - 1))
+				var x0 := 9.0; var x1 := -9.0; var y1 := 0.0
+				for p in bulut:
+					if absf(p.z - z) < (zmax - zmin) / N:
+						x0 = minf(x0, p.x); x1 = maxf(x1, p.x); y1 = maxf(y1, p.y)
+				dilim.append([z, x0, x1, y1])
+			# boş uç dilimleri komşudan doldur, sonra zarfı yumuşat
+			for i in N:
+				if dilim[i][1] > 8.0:
+					var j := i + 1 if i < N / 2 else i - 1
+					while dilim[j][1] > 8.0: j += 1 if i < N / 2 else -1
+					dilim[i] = [dilim[i][0], dilim[j][1], dilim[j][2], dilim[j][3]]
+			for _t in 3:
+				var y := dilim.duplicate(true)
+				for i in range(1, N - 1):
+					for k in [1, 2, 3]: y[i][k] = (dilim[i - 1][k] + dilim[i][k] * 2.0 + dilim[i + 1][k]) * 0.25
+				dilim = y
+			const M := 20
+			var halkalar := []
+			for i in N:
+				var u := float(i) / (N - 1)
+				var z: float = dilim[i][0]
+				var cx: float = (dilim[i][1] + dilim[i][2]) * 0.5
+				var w: float = (dilim[i][2] - dilim[i][1]) * 0.5 + 0.007
+				var h: float = dilim[i][3] + 0.008
+				# burun ve topuk yuvarlatılır
+				var uc := sqrt(clampf(minf(u, 1.0 - u) * 7.0, 0.0, 1.0))
+				w *= lerpf(0.55, 1.0, uc); h *= lerpf(0.6, 1.0, uc)
+				var wb := smoothstep(top.z - 0.035, top.z + 0.015, z)
+				var halka := []
+				for m in M:
+					var a := TAU * m / M
+					var ca := cos(a); var sa := sin(a)
+					var px := cx + w * signf(ca) * pow(absf(ca), 0.7)
+					var py := maxf(h * 0.5 + h * 0.5 * signf(sa) * pow(absf(sa), 0.7), 0.0)
+					halka.append([Vector3(px, py, z), wb])
+				halkalar.append(halka)
+			var fi: int = bag["foot" + ek]; var bi: int = bag["ball" + ek]
+			var koy := func(q):
+				st.set_bones(PackedInt32Array([fi, bi, 0, 0])); st.set_weights(PackedFloat32Array([1.0 - q[1], q[1], 0, 0]))
+				st.add_vertex(q[0])
+			for i in N - 1:
+				for m in M:
+					var a = halkalar[i][m]; var b = halkalar[i][(m + 1) % M]; var c = halkalar[i + 1][m]; var e = halkalar[i + 1][(m + 1) % M]
+					for q in [a, c, b, b, c, e]: koy.call(q)
+			# uç kapakları
+			for uc_i in [0, N - 1]:
+				var orta := Vector3.ZERO
+				for q in halkalar[uc_i]: orta += q[0]
+				var oq := [orta / M, halkalar[uc_i][0][1]]
+				for m in M:
+					var a = halkalar[uc_i][m]; var b = halkalar[uc_i][(m + 1) % M]
+					for q in ([oq, a, b] if uc_i == N - 1 else [oq, b, a]): koy.call(q)
+		st.generate_normals()
+		_krampon_mesh = st.commit()
+		var mt := ShaderMaterial.new(); mt.shader = load("res://oyuncu/krampon.gdshader")
+		_krampon_mesh.surface_set_material(0, mt)
+	var k := MeshInstance3D.new(); k.name = "Krampon"
+	k.mesh = _krampon_mesh
+	k.skin = govde.skin
+	govde.get_parent().add_child(k)
+	k.transform = govde.transform
+	k.skeleton = k.get_path_to(iskelet)
+	krampon_mat = (_krampon_mesh.surface_get_material(0) as ShaderMaterial).duplicate()
+	k.material_override = krampon_mat
 
 func forma(renk: Color, ikinci: Color, sort: Color, tozluk: Color):
 	forma_mat.set_shader_parameter("forma_rengi", renk)

@@ -40,7 +40,9 @@ void fragment(){
 	c = mix(c, sort_rengi, sort);
 	float tozluk = step(0.105, p.y) * step(p.y, 0.5);
 	c = mix(c, tozluk_rengi * (0.95 + 0.05 * step(0.47, p.y)), tozluk);
-	float krampon = step(p.y, 0.105) * step(ax, 0.3);
+	// ayağın kendisi çizilmez: üstünü krampon kabuğu (futbolcu.gd → _krampon_kur) örter
+	if (p.y < 0.1 && ax < 0.3) { discard; }
+	float krampon = 0.0;
 	c = mix(c, krampon_rengi, krampon);
 	bez = max(max(forma, sort), tozluk);
 	ALBEDO = c * mix(1.0, kumas(p), bez);

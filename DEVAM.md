@@ -10,7 +10,9 @@ Kural: Eski godot/ denemesinden ve eski SAHA'dan kod, grafik, model ALINMAZ. Her
 - [x] 3. Model: Quaternius Universal Base Characters Standard (kullanıcı yükledi) → varliklar/karakter/ (erkek gövde, saç, kaş, sakal).
       Forma kodla: oyuncu/forma.gdshader (CUSTOM0 = dinlenme konumu; forma, yaka, kısa kol, şort, tozluk, krampon).
       Animasyon aktarımı: araclar/retarget.gd (UAL1 DEF- rig → UE rig, ortak A_TPose referansı) → varliklar/anim/futbolcu_anim.res
-      EKSİK: krampon ayrı mesh değil (ayak boyalı), forma numarası/isim, yüz/ten çeşitleri, Mixamo klipleri (kullanıcıya liste verildi)
+      Krampon: ayak köşe bulutundan dilim zarfı + süper-elips halkalar (foot/ball kemiklerine bağlı), çıplak ayak çizilmez.
+      Ham UAL klasörü (kadın manken dahil) depodan silindi; oyunda yalnız erkek gövde.
+      EKSİK: forma numarası/isim, yüz/ten çeşitleri, Mixamo klipleri (kullanıcıya liste verildi)
 - [x] 4. Hareket senkronu: ayak kayması testi GEÇTİ (araclar/raporlar/). Başsız ölçüm: yürüme ort 0,07 en çok 0,5 cm;
       hafif koşu/koşu/depar ≤0,03 cm; ivme ≤2,6 cm (sınır 6). Görüntülü koşuda depar en çok 3,4 cm (sınır 3, kare zamanlaması farkı).
       Düzeltmeler: kilidin topuk evresinde erken kopması (BIRAK 0,6 çarpanı kaldırıldı), parmak kilidi son pozdan başlar.
