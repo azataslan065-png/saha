@@ -26,6 +26,7 @@ func _initialize():
 	await process_frame
 	oyuncu = Futbolcu.new(); oyuncu.name = "Oyuncu"
 	ana.add_child(oyuncu); oyuncu.kur()
+	oyuncu.forma(Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1))
 	oyuncu.position = Vector3(-30, 0, 0); oyuncu.rotation.y = PI / 2   # +x yönüne
 	oyuncu.kilit.acik = not arg.has("--ik=kapali")
 	ana.oyuncular = [oyuncu]
@@ -79,8 +80,8 @@ func _olc():
 	var parmak_y := float(Futbolcu._olcum["Idle"]["parmak_min"])
 	for yan in ["L", "R"]:
 		var A0 := 0
-		var A := d * sk.get_bone_global_pose(sk.find_bone("DEF-foot." + yan)).origin
-		var U := d * sk.get_bone_global_pose(sk.find_bone("DEF-toe." + yan)).origin
+		var A := d * sk.get_bone_global_pose(sk.find_bone("foot_" + yan.to_lower())).origin
+		var U := d * sk.get_bone_global_pose(sk.find_bone("ball_" + yan.to_lower())).origin
 		var topuk := A.y - bilek_y < 0.015
 		var uc := U.y - parmak_y < 0.015
 		var iz: Dictionary = izler.get(yan, {"adim": false})

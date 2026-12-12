@@ -4,24 +4,26 @@
 # sol ayağın yere bastığı an (faz işareti, 0–1), kalça yüksekliği. Klip önce "yerinde" yapılır (kök/kalça yatay izi sıfır).
 extends SceneTree
 
-const KAYNAK := "res://varliklar/anim/ual1.glb"
+const KAYNAK := "res://varliklar/karakter/Superhero_Male_FullBody.gltf"
+const ANIM := "res://varliklar/anim/futbolcu_anim.res"
 const DONGULER := ["Idle", "Walk", "Jog_Fwd", "Sprint"]
-const SOL := "DEF-foot.L"
-const SAG := "DEF-foot.R"
-const UC := {"DEF-foot.L": "DEF-toe.L", "DEF-foot.R": "DEF-toe.R"}
+const SOL := "foot_l"
+const SAG := "foot_r"
+const UC := {"foot_l": "ball_l", "foot_r": "ball_r"}
 
 func _initialize():
 	create_timer(120).timeout.connect(func(): quit(1))
 	var n: Node3D = load(KAYNAK).instantiate()
 	root.add_child(n)
 	await process_frame
-	var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	var ap := AnimationPlayer.new(); n.add_child(ap); ap.root_node = ap.get_path_to(n)
+	ap.add_animation_library("", load(ANIM))
 	var sonuc := {}
 	var zemin_a := 0.0; var zemin_p := 0.0
 	for ad in DONGULER:
 		var a: Animation = ap.get_animation(ad)
-		Yerinde.yap(a, sk)
+		Yerinde.yap(a, sk, ["root", "pelvis"])
 		ap.play(ad); ap.speed_scale = 0.0
 		var T := a.length
 		var N := int(T * 240)
@@ -35,7 +37,7 @@ func _initialize():
 			for b in [SOL, SAG]:
 				ayak[b].append(sk.get_bone_global_pose(sk.find_bone(b)).origin)
 				parmak[b].append(sk.get_bone_global_pose(sk.find_bone(UC[b])).origin)
-			kalca += sk.get_bone_global_pose(sk.find_bone("DEF-hips")).origin.y
+			kalca += sk.get_bone_global_pose(sk.find_bone("pelvis")).origin.y
 		kalca /= N + 1
 		var bilek := minf(ayak[SOL].map(func(p): return p.y).min(), ayak[SAG].map(func(p): return p.y).min())
 		var uc := minf(parmak[SOL].map(func(p): return p.y).min(), parmak[SAG].map(func(p): return p.y).min())

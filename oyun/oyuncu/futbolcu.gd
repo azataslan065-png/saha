@@ -6,7 +6,9 @@
 class_name Futbolcu
 extends Node3D
 
-const MODEL := "res://varliklar/anim/ual1.glb"
+const MODEL := "res://varliklar/karakter/Superhero_Male_FullBody.gltf"   # Quaternius Universal Base Characters (CC0)
+const ANIM := "res://varliklar/anim/futbolcu_anim.res"                     # araclar/retarget.gd çıktısı
+const SAC := "res://varliklar/karakter/Hair_Buzzed.gltf"
 const OLCUM := "res://varliklar/anim/olcum.json"
 # hız ekseni: bekleme · yürüme · koşu · depar (adlar kaynak kütüphanedeki döngüler)
 const DONGU := [["Walk", "yuru"], ["Jog_Fwd", "kos"], ["Sprint", "depar"]]
@@ -16,6 +18,8 @@ const IVME := 7.5
 const FREN := 12.0
 
 static var _olcum := {}
+static var _kutuphane: AnimationLibrary
+static var _govde_mesh: ArrayMesh      # CUSTOM0 = dinlenme konumu eklenmiş gövde (tüm oyuncular paylaşır)
 
 var model: Node3D
 var iskelet: Skeleton3D
@@ -31,16 +35,70 @@ func kur():
 	model = load(MODEL).instantiate()
 	add_child(model)
 	iskelet = model.find_children("*", "Skeleton3D", true, false)[0]
-	oynatici = model.find_children("*", "AnimationPlayer", true, false)[0]
-	for ad in [BEKLE] + DONGU.map(func(d): return d[0]):
-		var a := oynatici.get_animation(ad)
-		Yerinde.yap(a, iskelet)
-		a.loop_mode = Animation.LOOP_LINEAR
+	if _kutuphane == null:
+		_kutuphane = load(ANIM)
+		for ad in _kutuphane.get_animation_list():
+			var a := _kutuphane.get_animation(ad)
+			Yerinde.yap(a, iskelet, ["root", "pelvis"])
+			a.loop_mode = Animation.LOOP_LINEAR
+	oynatici = AnimationPlayer.new(); oynatici.name = "Oynatici"
+	model.add_child(oynatici)
+	oynatici.root_node = oynatici.get_path_to(model)
+	oynatici.add_animation_library("", _kutuphane)
+	_govde_kur()
+	_sac_kur()
 	_agac_kur()
 	kilit = AyakKilidi.new(); kilit.name = "AyakKilidi"
 	iskelet.add_child(kilit)
-	kilit.kur(iskelet, ["DEF-thigh.L", "DEF-shin.L", "DEF-foot.L", "DEF-toe.L"], ["DEF-thigh.R", "DEF-shin.R", "DEF-foot.R", "DEF-toe.R"],
+	kilit.kur(iskelet, ["thigh_l", "calf_l", "foot_l", "ball_l"], ["thigh_r", "calf_r", "foot_r", "ball_r"],
 		float(_olcum[BEKLE]["bilek_min"]), float(_olcum[BEKLE]["parmak_min"]))
+
+var forma_mat: ShaderMaterial
+var sac_rengi := Color(0.16, 0.1, 0.07)
+
+# Gövde mesh'ine dinlenme konumu (CUSTOM0) eklenir → forma bölgeleri kemik hareketinden bağımsız seçilir.
+func _govde_kur():
+	var govde: MeshInstance3D = null
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh.get_aabb().size.y > 1.0: govde = m
+	if _govde_mesh == null:
+		var kaynak: Mesh = govde.mesh
+		var diziler := kaynak.surface_get_arrays(0)
+		var v: PackedVector3Array = diziler[Mesh.ARRAY_VERTEX]
+		var c := PackedFloat32Array(); c.resize(v.size() * 4)
+		for i in v.size():
+			c[i * 4] = v[i].x; c[i * 4 + 1] = v[i].y; c[i * 4 + 2] = v[i].z; c[i * 4 + 3] = 1.0
+		diziler[Mesh.ARRAY_CUSTOM0] = c
+		_govde_mesh = ArrayMesh.new()
+		var bicim := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		_govde_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, diziler, [], {}, bicim)
+	var eski: StandardMaterial3D = govde.mesh.surface_get_material(0)
+	govde.mesh = _govde_mesh
+	forma_mat = ShaderMaterial.new(); forma_mat.shader = load("res://oyuncu/forma.gdshader")
+	forma_mat.set_shader_parameter("ten", eski.albedo_texture)
+	forma_mat.set_shader_parameter("ten_normal", eski.normal_texture)
+	forma_mat.set_shader_parameter("ten_puruz", eski.roughness_texture)
+	govde.material_override = forma_mat
+
+func forma(renk: Color, ikinci: Color, sort: Color, tozluk: Color):
+	forma_mat.set_shader_parameter("forma_rengi", renk)
+	forma_mat.set_shader_parameter("forma_ikinci", ikinci)
+	forma_mat.set_shader_parameter("sort_rengi", sort)
+	forma_mat.set_shader_parameter("tozluk_rengi", tozluk)
+
+# Saç (iskeletsiz, "Origin at 0"): baş kemiğine bağlanır; dinlenme pozundaki yeri korunur.
+func _sac_kur():
+	var bag := BoneAttachment3D.new(); bag.bone_name = "Head"
+	iskelet.add_child(bag)
+	var sac: Node3D = load(SAC).instantiate()
+	bag.add_child(sac)
+	var bas := iskelet.get_bone_global_rest(iskelet.find_bone("Head"))
+	sac.transform = bas.affine_inverse()
+	# saç dokusu gri tonlu (renk kaynak sürümde gölgelendiriciyle veriliyor) → koyu kahve ile çarpılır
+	for m in sac.find_children("*", "MeshInstance3D", true, false):
+		var mt: StandardMaterial3D = m.mesh.surface_get_material(0).duplicate()
+		mt.albedo_color = sac_rengi
+		m.material_override = mt
 
 func _agac_kur():
 	var kok := AnimationNodeBlendTree.new()

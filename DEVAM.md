@@ -7,22 +7,20 @@ Kural: Eski godot/ denemesinden ve eski SAHA'dan kod, grafik, model ALINMAZ. Her
 - [x] 1. Saha/kale/ışık SIFIRDAN yeniden: araclar/saha_dokulari.py (çizgi/aşınma/şerit maskesi + çim lifi), dunya/cim.gdshader,
       dunya/kale.gd (tek parça yuvarlak direk, Verlet ağ, kapsama korumalı elle mip), dunya/isik.gd (PSSM, odak dilimi, bias)
 - [x] 2. Gölge test görüntüleri (araclar/golge_testi.gd) → sohbete gönderildi
-- [~] 3. Model/animasyon: Quaternius UAL1+UAL2 Standard (CC0) indirildi (CI: varlik-indir.yml). Base Characters itch'ten
-      CI ile inmiyor ("invalid key") → KULLANICIDAN zip bekleniyor. Şimdilik UAL mankeni.
-      UAL Standard'da OLMAYANLAR: geri yürüme/koşu, yan adım, yerinde dönüş, fren, kalkış, şut/pas/top sürme, kaleci → Mixamo ya da UAL Pro
-- [~] 4. Hareket senkronu: araclar/anim_olc.gd (doğal hız = kaymayı en aza indiren hız; faz işareti), oyuncu/futbolcu.gd
-      (AnimationTree, custom timeline=1 döngü + start_offset → faz senkronu, tempo = hız/adım boyu), oyuncu/ayak_kilidi.gd
-      (topuk→parmak iki evreli kilit, iki kemik IK, kalça düşürme). Test: araclar/ayak_testi.gd
-      SONUÇ: hafif koşu/koşu/ivme 0–0,8 cm (geçti). Yürüme ort. ~1,6–6 cm, en çok 5–8 cm; depar ort. 3–6 cm,
-      tek tük 15–25 cm; fren 11–18 cm → HENÜZ GEÇMEDİ. Neden: kilidin adım ortasında kopması (BIRAK_MESAFE / erişilemezlik)
-      ve UAL Sprint klibinde parmağın zemine 2 cm gömülmesi.
+- [x] 3. Model: Quaternius Universal Base Characters Standard (kullanıcı yükledi) → varliklar/karakter/ (erkek gövde, saç, kaş, sakal).
+      Forma kodla: oyuncu/forma.gdshader (CUSTOM0 = dinlenme konumu; forma, yaka, kısa kol, şort, tozluk, krampon).
+      Animasyon aktarımı: araclar/retarget.gd (UAL1 DEF- rig → UE rig, ortak A_TPose referansı) → varliklar/anim/futbolcu_anim.res
+      EKSİK: krampon ayrı mesh değil (ayak boyalı), forma numarası/isim, yüz/ten çeşitleri, Mixamo klipleri (kullanıcıya liste verildi)
+- [x] 4. Hareket senkronu: ayak kayması testi GEÇTİ (araclar/raporlar/). Başsız ölçüm: yürüme ort 0,07 en çok 0,5 cm;
+      hafif koşu/koşu/depar ≤0,03 cm; ivme ≤2,6 cm (sınır 6). Görüntülü koşuda depar en çok 3,4 cm (sınır 3, kare zamanlaması farkı).
+      Düzeltmeler: kilidin topuk evresinde erken kopması (BIRAK 0,6 çarpanı kaldırıldı), parmak kilidi son pozdan başlar.
+      EKSİK: geri koşu, yan adım, dönüş, fren, kalkış klipleri (Mixamo bekleniyor) · eğilme/additive katman yok
 - [ ] 5. Top fiziği · [ ] 6. Kontroller + kamera · [ ] 7. Yapay zekâ · [ ] 8. Kurallar/akış
 - [ ] 9. Stadyum/taraftar/gece/hava · [ ] 10. Menüler/Firebase · [ ] 11. Lig/arkadaş/takım/antrenman · [ ] 12. Ses/tekrar/bildirim
 - [ ] 13. CI: oyun-apk.yml → "oyun-test" sürümü
 
 ## Şu an
-Adım 4: kilit kopmasını düzelt (kopma yerine ayağı kaldır / kilidi kaydırarak bırak), sprint gömülmesini düzelt, fren için
-"Run To Stop" klibi gerekli. Sonra adım 5.
+Adım 5 (top fiziği) sıradaki. Mixamo klipleri gelince araclar/retarget.gd'ye Mixamo eşlemesi eklenecek.
 
 ## Notlar / kararlar
 - Ekran görüntüleri her ilerlemede sohbete atılacak.

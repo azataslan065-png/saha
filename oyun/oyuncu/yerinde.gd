@@ -4,7 +4,7 @@
 class_name Yerinde
 extends RefCounted
 
-static func yap(a: Animation, sk: Skeleton3D, kemikler := ["root", "DEF-hips"]):
+static func yap(a: Animation, sk: Skeleton3D, kemikler := ["root", "pelvis"]):
 	for i in a.get_track_count():
 		if a.track_get_type(i) != Animation.TYPE_POSITION_3D: continue
 		var kemik := str(a.track_get_path(i)).get_slice(":", 1)

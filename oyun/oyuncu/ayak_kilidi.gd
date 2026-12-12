@@ -76,7 +76,7 @@ func _process_modification_with_delta(dt: float):
 				b.evre = 1
 		elif uc:
 			if b.evre != 2:
-				b.kilit = Vector3(b.son_parmak.x, 0, b.son_parmak.z) if b.evre == 1 else Vector3(U.x, 0, U.z)
+				b.kilit = Vector3(b.son_parmak.x, 0, b.son_parmak.z) if b.agirlik > 0.0 else Vector3(U.x, 0, U.z)
 				b.evre = 2
 		else:
 			b.evre = 0
@@ -86,7 +86,7 @@ func _process_modification_with_delta(dt: float):
 		elif b.evre == 2:
 			var fark := A - U                          # parmak ucu çevresinde dönüş
 			hedef = Vector3(b.kilit.x + fark.x, A.y, b.kilit.z + fark.z)
-		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > BIRAK_MESAFE * (0.6 if b.evre == 1 else 1.0):
+		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > BIRAK_MESAFE:
 			b.evre = 0; hedef = A
 		b.agirlik = move_toward(b.agirlik, 1.0 if b.evre != 0 else 0.0, dt / (GIRIS if b.evre != 0 else CIKIS))
 		var w := smoothstep(0.0, 1.0, b.agirlik)
