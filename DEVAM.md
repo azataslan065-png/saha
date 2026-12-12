@@ -1,4 +1,4 @@
-# Görev: SAHA'ya Godot 4.6 sürümü (godot/ klasörü) — saha.html ve mevcut APK yayında kalır
+# Görev: SAHA'nın motoru Three.js → Godot 4.6 (godot/ klasörü). saha.html'deki özellikler taşınınca SAHA APK'sı Godot'ya geçer (önce test, kök onayla).
 Repo: azataslan065-png/saha  Dal: wip/godot-saha  Başlangıç: 2026-12-13 00:35
 Kaynak: godot/ denemesi (2026-12-12). Model ve animasyonlar: futbol-ligi/ortak/saha_ozel.glb (SAHA'nın kendi modeli).
 APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm etiketi godot-deneme). saha.html/android/ dokunulmaz.
@@ -7,18 +7,22 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 2. Adım senkronu: animasyonların doğal hızını ölç, oynatma hızı = gerçek hız / doğal hız; yürüme klibi; BlendSpace1D (bekle-yürü-koş-depar); ayak kayması ölçümü
 - [x] 3. Kamera: taç tarafında top ve oyuncular görünür; duran top kamerası
 - [x] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
-- [ ] 5. Giriş ekranı (SAHA giriş görseli, dokun-başla, hesap menüsü) + bakım ekranı
-- [ ] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, saha.html ile aynı)
-- [ ] 7. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma
-- [ ] 8. Ses: düdük, tribün, spiker/yorumcu kayıtları ve stat anonsu (SAHA veritabanındaki kayıtlar)
-- [ ] 9. Antrenman modları
-- [ ] 10. Performans (M51): LOD, gölge kalitesi, düşük performans modu
+- [ ] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) + zorunlu güncelleme
+- [ ] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
+- [ ] 7. Takım: kadro, diziliş (5), kaptan, forma (renk), transfer piyasası, SL
+- [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
+- [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
+- [ ] 10. Antrenman modları (saha.html'deki 16 mod)
+- [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
+- [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
+- [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
+- [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 5: giriş ekranı + bakım. (Adım 4: scripts/veri.gd; bu ortamdan Firebase'e erişim yok → yerel deneme --ornek ile araclar/ornek_veri.json; gerçek okuma telefonda doğrulanacak, tabela altındaki satır durumu gösterir.)
+Adım 5: giriş ekranı + bakım.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.
-- AZAT: "Yanında geliştir" — saha.html yayında kalır, Godot sürümü godot/ içinde büyür.
+- AZAT (13 Ara 01:00): "Değiştir dedim ya" → SAHA'nın motoru Godot'ya geçiyor. 01:02 "Önerileri yap": önce özellikler taşınır, sonra APK geçer (test → kök onayla). saha.html o güne kadar yayında.
 - Her ilerlemede ekran görüntüsü sohbete.
 - Adım 2 kök nedenleri: (a) Kosu animasyonunun doğal hızı 2,1 m/s, oyun 5,6–7,9 m/s istiyordu, tempo en çok 1,5x idi; (b) oynat() hızı hem play() hem speed_scale ile veriyordu → tempo hızın karesi.
 - Çözüm: evre bükme (ayak yerdeyken tempo = hız/doğal hız, uçuşta tempo hedef adım sıklığına göre). IK ile adım uzatma bacak boyuna takıldı (≥5 m/s'de kötüleştirdi) → kapalı, TwoBoneIK3D kurulu duruyor.
