@@ -36,6 +36,8 @@ var test_kam := ""   # --kam=kale | arka | yayin (ekran görüntüsü için sabi
 var _karar := {}                    # yapay zekâ karar zamanlayıcıları
 var _fps_t := 0.0
 var _kam_hedef := Vector3.ZERO
+var _kam_on := 0.0
+var _duran_kam := 0.0          # duran top vurulduktan sonra kameranın kısa süre daha duran açıda kalması
 var _baskici := {1: null, -1: null}
 var _engelci := {1: null, -1: null}
 var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
@@ -52,12 +54,13 @@ func _ready():
 	top.gol.connect(_gol_oldu)
 	top.out_oldu.connect(_out_oldu)
 	_takimlar()
-	kamera = Camera3D.new(); kamera.fov = 33.0; kamera.far = 600.0; add_child(kamera); kamera.current = true
+	kamera = Camera3D.new(); kamera.fov = 31.0; kamera.far = 600.0; add_child(kamera); kamera.current = true
 	var cl := CanvasLayer.new(); add_child(cl)
 	hud = Hud.new(); cl.add_child(hud)
 	_baslama_vurusu(-1)
-	_kam_hedef = Vector3(0, 0, 0)
-	kamera.position = Vector3(0, 24, 40); kamera.look_at(Vector3(0, 0, -3))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
+	kamera.position = Vector3(0, 18, 42); _kam_hedef = Vector3(0, 0, -2); kamera.look_at(_kam_hedef)
 
 # ───────────────────────── DÜNYA ─────────────────────────
 func _dunya():
@@ -116,7 +119,6 @@ func _stadyum():
 	# tribünler: 4 yan, eğimli
 	var yanlar := [
 		[Vector3(0, 0, -SAHA_Z - 7), 130.0, 0.0],
-		[Vector3(0, 0, SAHA_Z + 7), 130.0, 180.0],
 		[Vector3(-SAHA_X - 8, 0, 0), 82.0, 90.0],
 		[Vector3(SAHA_X + 8, 0, 0), 82.0, -90.0],
 	]
@@ -166,6 +168,9 @@ func _stadyum():
 			var kule := _kutu(Vector3(0.8, 34, 0.8), Vector3(sx * (SAHA_X + 14), 17, sz * (SAHA_Z + 16)), beton)
 			kule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_kutu(Vector3(5, 3, 0.6), Vector3(sx * (SAHA_X + 14), 34.5, sz * (SAHA_Z + 16)), _malzeme(Color(1, 0.98, 0.9), 0.3, 2.5), false)
+	# kamera tarafı: tribün yok (yayın kamerası burada); LED pano ve alçak duvar
+	var led_y := MeshInstance3D.new(); var bl := BoxMesh.new(); bl.size = Vector3(116.0, 0.9, 0.25); led_y.mesh = bl
+	led_y.material_override = _malzeme(Color(0.1, 0.35, 0.75), 0.4, 0.55); led_y.position = Vector3(0, 0.45, SAHA_Z + 4.5); led_y.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(led_y)
 	# saha kenarı koyu zemin
 	_kutu(Vector3(170, 0.1, 6), Vector3(0, -0.04, SAHA_Z + 6.5), _malzeme(Color(0.13, 0.3, 0.12), 1.0), false)
 
@@ -379,7 +384,7 @@ func _kullanici(dt: float):
 			if durum_sure <= 0.0 and (hud.pas_bas or hud.sut_birakti >= 0.0):
 				var g: float = hud.sut_birakti
 				hud.pas_bas = false; hud.sut_birakti = -1.0
-				durum = "oyun"
+				durum = "oyun"; _duran_kam = 1.2
 				if g >= 0.0: _sut(kontrol, g, yon)
 				else: _pas(kontrol, yon)
 		else:
@@ -678,7 +683,7 @@ func _duran_ai(o, dt: float):
 		o.hiz = Vector3.ZERO
 		o.bak(top.position + Vector3(o.takim * 10.0, 0, -sign(top.position.z) * 10.0), dt)
 		if durum_sure <= 0.0 and (o.takim == -1 or demo):
-			durum = "oyun"
+			durum = "oyun"; _duran_kam = 1.2
 			if duran_tur == "korner":
 				_pas(o, Vector3(0, 0, -sign(o.position.z)))
 			else:
@@ -704,8 +709,61 @@ func _kamera(dt: float):
 				kamera.look_at(hd.position + Vector3(0, 0.8, 0))
 			return
 		"yan": kamera.position = Vector3(52.5, 1.6, 9.0); kamera.look_at(Vector3(53.5, 0.6, 0.0)); return
-	var hedef := Vector3(clamp(top.position.x * 0.92, -44.0, 44.0), 0, top.position.z * 0.55)
-	_kam_hedef = _kam_hedef.lerp(hedef, clamp(2.6 * dt, 0.0, 1.0))
-	var yer := Vector3(_kam_hedef.x, 16.5, 31.0 + _kam_hedef.z * 0.3)
-	kamera.position = kamera.position.lerp(yer, clamp(3.0 * dt, 0.0, 1.0))
-	kamera.look_at(Vector3(_kam_hedef.x, 0.0, _kam_hedef.z - 3.0))
+	# Yayın kamerası (adım 3): tribünde (taç çizgisinin DIŞINDA, z≈46), topu yumuşak izler, hücum yönünde önden boşluk bırakır.
+	# Top yakın taç çizgisine (kameraya doğru) geldikçe kamera yükselir ve geri çekilir; top ve oyuncular kadrajda kalır.
+	var tp: Vector3 = top.position
+	var yon := 0.0
+	if top.sahip != null: yon = float(top.sahip.takim)
+	elif top.son_dokunan != null and top.hiz.length() > 3.0: yon = sign(top.hiz.x)
+	_kam_on = lerp(_kam_on, yon * 5.0, clamp(1.2 * dt, 0.0, 1.0))
+	var yakin: float = clamp((tp.z - 18.0) / 16.0, 0.0, 1.0)       # 0: orta, 1: yakın taç çizgisi
+	var hedef := Vector3(clamp(tp.x + _kam_on, -46.0, 46.0), 0, clamp(tp.z, -30.0, 34.0))
+	var yer := Vector3(hedef.x, 14.5 + yakin * 5.5, 39.0 + yakin * 5.0)
+	var bak := Vector3(hedef.x, 0.0, hedef.z * 0.8 - 2.0 + yakin * 2.0)
+	var fov := 29.0 + yakin * 3.0
+	if _duran_bekliyor() or (durum == "oyun" and _duran_kam > 0.0):
+		var dk := _duran_kamera()
+		if dk.size() > 0: yer = dk[0]; bak = dk[1]; fov = dk[2]
+	if durum == "oyun": _duran_kam = max(0.0, _duran_kam - dt)
+	_kam_hedef = _kam_hedef.lerp(bak, clamp(2.8 * dt, 0.0, 1.0))
+	kamera.position = kamera.position.lerp(yer, clamp(2.4 * dt, 0.0, 1.0))
+	kamera.fov = lerp(kamera.fov, fov, clamp(2.0 * dt, 0.0, 1.0))
+	if has_meta("kam_ani") and get_meta("kam_ani") > 0:   # test senaryosu: kamera yumuşatmasız yerine otursun
+		set_meta("kam_ani", get_meta("kam_ani") - 1); kamera.position = yer; _kam_hedef = bak; kamera.fov = fov; kamera.look_at(bak)
+	kamera.look_at(_kam_hedef)
+
+# Duran top kamerası: [konum, bakış noktası, fov] — boş dizi: yayın kamerası
+func _duran_kamera() -> Array:
+	var tp: Vector3 = top.position
+	match duran_tur:
+		"korner":
+			var kale := Vector3(sign(tp.x) * (SAHA_X - 6.0), 0, 0)
+			var dis := Vector3(tp.x - kale.x, 0, tp.z).normalized()
+			return [tp + dis * 9.0 + Vector3(0, 6.5, 0), kale + Vector3(0, 0, -sign(tp.z) * 2.0), 40.0]
+		"kale":
+			var x0: float = sign(tp.x) * SAHA_X
+			return [Vector3(x0 + sign(tp.x) * 10.0, 9.0, tp.z * 0.5), Vector3(tp.x - sign(tp.x) * 30.0, 0, 0), 48.0]
+		"tac":
+			if tp.z > 0:   # yakın taç: kameranın önü; daha yüksek ve geniş
+				return [Vector3(tp.x, 21.0, 46.0), Vector3(tp.x, 0, tp.z - 9.0), 36.0]
+			return [Vector3(tp.x, 15.0, 40.0), Vector3(tp.x, 0, tp.z + 6.0), 31.0]
+		"baslama":
+			return [Vector3(0, 18.0, 42.0), Vector3(0, 0, -2.0), 38.0]
+	return []
+
+# Ekran görüntüsü senaryoları (test)
+func _senaryo(ad: String):
+	match ad:
+		"yakin":   # top yakın taç çizgisinde, oyunda
+			durum = "oyun"
+			top.position = Vector3(12.0, Top.R, 32.5); top.hiz = Vector3(3.0, 0, 0.6)
+			ev[7].position = Vector3(9.0, 0, 30.0); dep[6].position = Vector3(15.0, 0, 29.0); ev[9].position = Vector3(18.0, 0, 26.0)
+		"tac":
+			durum = "oyun"
+			_out_oldu(Vector3(-8.0, Top.R, 34.8), dep[5])
+		"korner":
+			durum = "oyun"
+			_out_oldu(Vector3(53.2, Top.R, 12.0), dep[2])
+		"kale":
+			durum = "oyun"
+			_out_oldu(Vector3(-53.2, Top.R, 6.0), ev[9])
