@@ -19,7 +19,11 @@ var _id_token := ""
 var profil := ""               # saha.html benimUid: "v_" + ad (visitorIdFromNameSaha)
 var ad := ""
 var uid := ""
-var kullanici_oturumu := false # true: isim/şifreyle girilmiş hesap; false: anonim
+var kullanici_oturumu := false
+var takimlar := []             # son okunan lig takımları (_isle biçiminde)
+var lig_adi := ""
+var kayit := {}                # kullanicilar/<profil>: takimId, para (SL), kadro{ilk11,yedek}, dizilis
+var havuz := {}                # oyuncuHavuzu # true: isim/şifreyle girilmiş hesap; false: anonim
 
 func baslat(ornek_dosya := ""):
 	if ornek_dosya != "":
@@ -82,6 +86,7 @@ func _isle(ham: Dictionary, formalar: Dictionary, lig_adi: String):
 			"oyuncular": oyuncular,
 		})
 	liste.sort_custom(func(a, b): return a.ad.naturalnocasecmp_to(b.ad) < 0)
+	takimlar = liste; self.lig_adi = lig_adi
 	emit_signal("hazir", liste, lig_adi)
 
 func _renk(v, yedek: Color) -> Color:
@@ -232,3 +237,39 @@ func giris_gorseli() -> Texture2D:
 	var img := Image.new()
 	if img.load_jpg_from_buffer(veri_b) != OK and img.load_png_from_buffer(veri_b) != OK and img.load_webp_from_buffer(veri_b) != OK: return null
 	return ImageTexture.create_from_image(img)
+
+# ───────── KULLANICI KAYDI VE KADRO (adım 6) ─────────
+func kayit_oku() -> Dictionary:
+	if profil == "" or not await _oturum(): return {}
+	var k = await _oku("kullanicilar/" + profil)
+	kayit = k if k is Dictionary else {}
+	if kayit.has("kadro"):
+		var h = await _oku("oyuncuHavuzu")
+		havuz = h if h is Dictionary else {}
+	return kayit
+
+func benim_takim() -> Dictionary:
+	var tid := String(kayit.get("takimId", ""))
+	for t in takimlar:
+		if t.id == tid: return t
+	return {}
+
+# Kullanıcının SAHA kadrosu (oyuncuHavuzu'ndaki kendi oyuncuları); yoksa lig takımının kadrosu
+func benim_kadrom() -> Array:
+	var kd = kayit.get("kadro", {})
+	if kd is Dictionary and not havuz.is_empty():
+		var sonuc := []
+		for grup in ["ilk11", "yedek"]:
+			var g = kd.get(grup, [])
+			var dizi: Array = g.values() if g is Dictionary else (g if g is Array else [])
+			var i := 0
+			for id in dizi:
+				var o = havuz.get(String(id)) if id != null else null
+				if o is Dictionary:
+					sonuc.append({"ad": String(o.get("ad", "Oyuncu")), "no": String(o.get("no", "")), "mevki": String(o.get("mevki", "")),
+						"guc": int(o.get("guc", 40)), "hiz": float(o.get("hiz", 1.0)), "sut": float(o.get("sut", 1.0)), "pas": float(o.get("pas", 1.0)),
+						"ilk11": grup == "ilk11" and i < 11, "kaptan": o.get("kaptan", false) == true})
+				i += 1
+		if sonuc.size() > 0: return sonuc
+	var t := benim_takim()
+	return t.get("oyuncular", []) if not t.is_empty() else []

@@ -15,6 +15,7 @@ var savunma := false
 var skor := "EV  0 - 0  DEP"
 var dakika := "0'"
 var fps_metin := ""
+var fps_goster := true
 var oyuncu_metni := ""     # kontrol edilen oyuncu: "9 Ateş"
 var veri_metni := ""       # veri durumu (test veritabanı / örnek / çevrimdışı)
 var mesaj := ""
@@ -128,7 +129,7 @@ func _draw():
 		draw_rect(Rect2(orr.position, Vector2(4 * o, orr.size.y)), Color(1.0, 0.85, 0.15))
 		draw_string(_font, orr.position + Vector2(12 * o, 20 * o), oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os, Color(1, 1, 1))
 	# FPS
-	draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
+	if fps_goster: draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
 	# mesaj
 	if mesaj != "":
 		var ms := int(54 * o)

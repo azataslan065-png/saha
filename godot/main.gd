@@ -6,6 +6,8 @@ const Oyuncu = preload("res://scripts/oyuncu.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Veri = preload("res://scripts/veri.gd")
 const Giris = preload("res://scripts/giris.gd")
+const Menu = preload("res://scripts/menu.gd")
+const Ayarlar = preload("res://scripts/ayarlar.gd")
 
 const SAHA_X := 52.5
 const SAHA_Z := 34.0
@@ -45,12 +47,18 @@ var _engelci := {1: null, -1: null}
 var veri
 var oyun_acik := true      # giriş ekranı açıkken maç akmaz
 var giris_katman: CanvasLayer
+var menu_katman: CanvasLayer
+var menu
+var ayarlar
+var gunes: DirectionalLight3D
 var ev_ad := "EV"
 var dep_ad := "DEP"
 var _mat := {1: {}, -1: {}}     # takım → forma/şort/tozluk malzemeleri (renk sonradan değişir)
 var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
 
 func _ready():
+	ayarlar = Ayarlar.new(); ayarlar.name = "Ayarlar"; add_child(ayarlar)
+	ayarlar.degisti.connect(func(_k, _v): _ayar_uygula())
 	demo = OS.get_cmdline_user_args().has("--demo")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kam="): test_kam = a.substr(6)
@@ -77,6 +85,15 @@ func _ready():
 		giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
 		var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
 		g.girildi.connect(_giristen_sonra)
+	if args.has("--menu-goster"):   # ekran görüntüsü testi: girişi atla, menüyü örnek veriyle aç
+		veri.ad = "Azat Aslan"; veri.kayit = {"para": 12500, "takimId": "t1"}
+		if giris_katman: giris_katman.queue_free(); giris_katman = null
+		await get_tree().process_frame
+		_menu_goster()
+		for a in args:
+			if a.begins_with("--sekme="): menu._ac(a.substr(8))
+			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
+	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
 	kamera.position = Vector3(0, 18, 42); _kam_hedef = Vector3(0, 0, -2); kamera.look_at(_kam_hedef)
@@ -95,7 +112,7 @@ func _dunya():
 	env.glow_enabled = true; env.glow_intensity = 0.25; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.2
 	env.adjustment_enabled = true; env.adjustment_saturation = 0.98; env.adjustment_contrast = 1.04
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	var gunes := DirectionalLight3D.new()
+	gunes = DirectionalLight3D.new()
 	gunes.rotation_degrees = Vector3(-52, -35, 0)
 	gunes.light_energy = 1.35; gunes.light_color = Color(1.0, 0.96, 0.9)
 	gunes.shadow_enabled = true
@@ -360,7 +377,8 @@ func _physics_process(dt: float):
 		hud.fps_metin = "%d FPS" % Engine.get_frames_per_second()
 	if hud.yeniden_bas:
 		hud.yeniden_bas = false
-		skor = [0, 0]; sure = 0.0; _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
+		if demo: skor = [0, 0]; sure = 0.0; _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
+		else: _menu_goster(); return
 	if demo and int(sure * 60.0) % 1200 == 0 and durum == "oyun": print("dk %d skor %s %s" % [int(sure / MAC_DAKIKA_SN), skor, _ist])
 	hud.skor = "%s  %d - %d  %s" % [ev_ad, skor[0], skor[1], dep_ad]
 	if kontrol != null and kontrol.ad != "": hud.oyuncu_metni = ("%s  %s" % [kontrol.forma_no, kontrol.ad]).strip_edges()
@@ -806,13 +824,17 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 		for t in takimlar:
 			if a == "--ev=" + t.id: ev_t = t
 			if a == "--dep=" + t.id: dep_t = t
+	_takimlari_kur(ev_t, dep_t)
+	hud.veri_metni = "%s · %s" % [lig_adi, {"hazir": "test veritabanı", "ornek": "örnek veri (yerel)"}.get(veri.durum, veri.durum)]
+
+func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
 	# deplasman forması: iç saha rengi ev sahibine çok yakınsa deplasman forması giyilir
 	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort
 	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep
 	_boya(1, ev_t.ic, ev_t.sort); _boya(-1, dep_renk, dep_sort)
+	for o in oyuncular: o.ad = ""; o.forma_no = ""
 	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
-	hud.veri_metni = "%s · %s" % [lig_adi, {"hazir": "test veritabanı", "ornek": "örnek veri (yerel)"}.get(veri.durum, veri.durum)]
 
 func _renk_farki(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
@@ -831,10 +853,10 @@ func _isimler(takim: Array, liste: Array):
 		if not p.ilk11: continue
 		var m := String(p.mevki).to_upper()
 		var g := ""
-		if m in ["GK", "K", "KL"]: g = "K"
-		elif m in ["CB", "RB", "LB", "RWB", "LWB", "D", "DEF", "SB", "STP", "SĞB", "SLB"]: g = "D"
-		elif m in ["CM", "DM", "AM", "RM", "LM", "CDM", "CAM", "O", "MID", "OS"]: g = "O"
-		elif m in ["ST", "CF", "RW", "LW", "F", "FW", "FV"]: g = "F"
+		if m in ["GK", "K", "KL", "KAL"]: g = "K"
+		elif m in ["CB", "RB", "LB", "RWB", "LWB", "D", "DEF", "SB", "STP", "SĞB", "SLB", "SGB", "LIB"] or m.contains("BEK"): g = "D"
+		elif m in ["CM", "DM", "AM", "RM", "LM", "CDM", "CAM", "O", "MID", "OS", "OOS", "DOS", "MOS", "KOS", "SĞO", "SLO", "SGO"]: g = "O"
+		elif m in ["ST", "CF", "RW", "LW", "F", "FW", "FV", "SF", "SĞK", "SLK", "SGK", "KANAT"]: g = "F"
 		if g != "": grup[g].append(p)
 		else: kalan.append(p)
 	for o in takim:
@@ -847,7 +869,57 @@ func _isimler(takim: Array, liste: Array):
 
 func _giristen_sonra():
 	giris_katman.queue_free(); giris_katman = null
-	oyun_acik = true
+	await veri.kayit_oku()
+	_menu_goster()
+	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
+
+# ───────────────────────── MENÜ (adım 6) ─────────────────────────
+func _menu_goster():
+	oyun_acik = false
+	hud.visible = false
+	if menu_katman == null:
+		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
+		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar)
+		menu.mac_baslat.connect(_mac_baslat)
+		menu.cikis_istendi.connect(_cikis)
+		veri.hazir.connect(func(_t, _l): if menu: menu.tazele())
+	else:
+		menu_katman.visible = true; menu.tazele()
+
+func _mac_baslat(tur: String):
+	var takimlar: Array = veri.takimlar
+	var ev_t: Dictionary = veri.benim_takim()
+	if ev_t.is_empty() and takimlar.size() > 0: ev_t = takimlar[0]
+	var dep_t: Dictionary = {}
+	if tur == "rastgele":
+		var digerleri := takimlar.filter(func(t): return t.id != ev_t.get("id", ""))
+		if digerleri.size() > 0: dep_t = digerleri[randi() % digerleri.size()]
+	if dep_t.is_empty():   # serbest maç ya da lig yok: antrenman takımı
+		var ad_l := []
+		for i in 11: ad_l.append({"ad": "Antrenman %d" % (i + 1), "no": str(i + 1), "mevki": ["KL", "STP", "STP", "STP", "STP", "OOS", "OOS", "OOS", "OOS", "SF", "SF"][i], "ilk11": true})
+		dep_t = {"id": "_antrenman", "ad": "Antrenman", "ic": Color(0.55, 0.58, 0.62), "dep": Color(0.95, 0.95, 0.95), "sort": Color(0.2, 0.2, 0.22), "sort_dep": Color(0.2, 0.2, 0.22), "oyuncular": ad_l}
+	if not ev_t.is_empty():
+		ev_t = ev_t.duplicate(); ev_t["oyuncular"] = veri.benim_kadrom() if veri.benim_kadrom().size() > 0 else ev_t.oyuncular
+		_takimlari_kur(ev_t, dep_t)
+	menu_katman.visible = false
+	hud.visible = true
 	skor = [0, 0]; sure = 0.0
 	_baslama_vurusu(-1)
-	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
+	oyun_acik = true
+
+func _cikis():
+	veri.cikis()
+	if menu_katman: menu_katman.queue_free(); menu_katman = null; menu = null
+	giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
+	var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
+	g.girildi.connect(_giristen_sonra)
+
+func _ayar_uygula():
+	if hud: hud.fps_goster = ayarlar.al("fps", true)
+	var q: String = ayarlar.al("kalite", "orta")
+	if gunes:
+		gunes.shadow_enabled = q != "dusuk" or true
+		gunes.directional_shadow_max_distance = {"dusuk": 55.0, "orta": 95.0, "yuksek": 120.0}[q]
+		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if q == "yuksek" else Viewport.MSAA_2X)
+	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
