@@ -1,0 +1,148 @@
+# Dokunmatik kontroller ve skor tabelası. Çoklu dokunuş: sol yarıda serbest çubuk, sağda düğmeler.
+extends Control
+
+var joy := Vector2.ZERO
+var sut_basili := false
+var sut_sure := 0.0
+var sut_birakti := -1.0      # bırakıldığı anda güç (0..1), okununca -1
+var pas_bas := false
+var pas_basili := false
+var kos_basili := false
+var degistir_bas := false
+var yeniden_bas := false
+var savunma := false
+
+var skor := "EV  0 - 0  DEP"
+var dakika := "0'"
+var fps_metin := ""
+var mesaj := ""
+var mesaj_sure := 0.0
+
+var _joy_id := -1
+var _joy_merkez := Vector2.ZERO
+var _joy_uc := Vector2.ZERO
+var _dugme_id := {}          # dokunuş id → düğme adı
+var _font: Font
+
+func _ready():
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = ThemeDB.fallback_font
+
+func _dugmeler() -> Dictionary:
+	var s := size
+	var o: float = clamp(s.y / 600.0, 0.8, 1.6)
+	return {
+		"sut": [Vector2(s.x - 105 * o, s.y - 105 * o), 60 * o, "KAY" if savunma else "ŞUT", Color(0.94, 0.33, 0.3)],
+		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "BASKI" if savunma else "PAS", Color(0.18, 0.75, 0.44)],
+		"kos": [Vector2(s.x - 78 * o, s.y - 238 * o), 42 * o, "KOŞ", Color(0.95, 0.75, 0.2)],
+		"deg": [Vector2(s.x - 205 * o, s.y - 195 * o), 36 * o, "DEĞİŞ", Color(0.35, 0.6, 0.95)],
+		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "⟲", Color(0.6, 0.6, 0.65)],
+	}
+
+func _input(e):
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			var hangi := _dugme_bul(e.position)
+			if hangi != "":
+				_dugme_id[e.index] = hangi
+				_bas(hangi, true)
+			elif e.position.x < size.x * 0.5 and _joy_id == -1:
+				_joy_id = e.index; _joy_merkez = e.position; _joy_uc = e.position; joy = Vector2.ZERO
+		else:
+			if e.index == _joy_id:
+				_joy_id = -1; joy = Vector2.ZERO
+			if _dugme_id.has(e.index):
+				_bas(_dugme_id[e.index], false); _dugme_id.erase(e.index)
+		queue_redraw()
+	elif e is InputEventScreenDrag:
+		if e.index == _joy_id:
+			var r: float = 70.0 * clamp(size.y / 600.0, 0.8, 1.6)
+			var d: Vector2 = e.position - _joy_merkez
+			if d.length() > r: _joy_merkez = e.position - d.normalized() * r; d = d.normalized() * r
+			_joy_uc = e.position; joy = d / r
+			queue_redraw()
+
+func _dugme_bul(p: Vector2) -> String:
+	var D := _dugmeler()
+	for k in D:
+		if p.distance_to(D[k][0]) < D[k][1] * 1.25: return k
+	return ""
+
+func _bas(ad: String, basili: bool):
+	match ad:
+		"sut":
+			if basili: sut_basili = true; sut_sure = 0.0
+			elif sut_basili: sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
+		"pas":
+			pas_basili = basili
+			if basili: pas_bas = true
+		"kos": kos_basili = basili
+		"deg": if basili: degistir_bas = true
+		"yen": if basili: yeniden_bas = true
+
+# Masaüstünde denemek için klavye (WASD/oklar, Boşluk şut, J pas, Shift koş, Q değiş)
+func klavye(dt: float):
+	var k := Vector2(
+		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
+		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	if _joy_id == -1 and k != Vector2.ZERO: joy = k.normalized()
+	elif _joy_id == -1: joy = Vector2.ZERO
+	var sp := Input.is_physical_key_pressed(KEY_SPACE)
+	if sp and not sut_basili: sut_basili = true; sut_sure = 0.0; set_meta("klv", true)
+	elif not sp and sut_basili and has_meta("klv"): remove_meta("klv"); sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
+	if sut_basili: sut_sure += dt
+
+func _process(dt):
+	if size != get_viewport_rect().size: size = get_viewport_rect().size
+	klavye(dt)
+	if mesaj_sure > 0.0:
+		mesaj_sure -= dt
+		if mesaj_sure <= 0.0: mesaj = ""
+	queue_redraw()
+
+func goster(m: String, s := 2.0):
+	mesaj = m; mesaj_sure = s
+
+func _draw():
+	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
+	# skor tabelası
+	var fs := int(20 * o)
+	var gen := _font.get_string_size(skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var r := Rect2(Vector2(18, 14) * o, Vector2(gen + 24 * o + 60 * o, 36 * o))
+	draw_rect(r, Color(0.04, 0.06, 0.09, 0.82))
+	draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
+	draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
+	draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
+	# FPS
+	draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
+	# mesaj
+	if mesaj != "":
+		var ms := int(54 * o)
+		var w := _font.get_string_size(mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms).x
+		var p := Vector2((size.x - w) / 2.0, size.y * 0.36)
+		draw_string_outline(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, int(8 * o), Color(0, 0, 0, 0.6))
+		draw_string(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, Color(1, 1, 1))
+	# çubuk
+	if _joy_id != -1:
+		var jr := 70.0 * o
+		draw_circle(_joy_merkez, jr, Color(1, 1, 1, 0.10))
+		draw_arc(_joy_merkez, jr, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0 * o, true)
+		draw_circle(_joy_merkez + joy * jr, 30 * o, Color(1, 1, 1, 0.45))
+	else:
+		var c := Vector2(150, size.y - 140 * o)
+		draw_arc(c, 70 * o, 0, TAU, 48, Color(1, 1, 1, 0.16), 2.0 * o, true)
+	# düğmeler
+	var D := _dugmeler()
+	for k in D:
+		var d = D[k]
+		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
+		var renk: Color = d[3]
+		draw_circle(d[0], d[1], Color(renk.r, renk.g, renk.b, 0.55 if basili else 0.28))
+		draw_arc(d[0], d[1], 0, TAU, 48, Color(renk.r, renk.g, renk.b, 0.9), 2.5 * o, true)
+		var ls := int(d[1] * (0.42 if k != "yen" else 0.9))
+		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95))
+		if k == "sut" and sut_basili:   # güç çubuğu
+			var g: float = clamp(sut_sure / 0.9, 0.0, 1.0)
+			draw_arc(d[0], d[1] + 8 * o, -PI / 2, -PI / 2 + TAU * g, 48, Color(1, 0.85, 0.2), 6 * o, true)
