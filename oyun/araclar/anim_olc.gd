@@ -98,8 +98,15 @@ func _initialize():
 					onceki = yerde
 			hizlar.sort()
 			var v: float = hizlar[hizlar.size() / 2]   # ortanca: temasa giriş/çıkış anlarındaki sapmalar elenir
+			# klipteki döngü sayısı: sol bileğin ileri-geri salınımındaki en öne çıkış (yerel azami z) sayısı
+			var dongu := 0
+			var adim := maxi(N / 48, 1)
+			for i in range(0, N, adim):
+				var z0: float = ayak[SOL][(i - adim + N) % N].z; var z1: float = ayak[SOL][i].z; var z2: float = ayak[SOL][(i + adim) % N].z
+				if z1 > z0 and z1 >= z2 and z1 > 0.05: dongu += 1
+			r["dongu_sayisi"] = maxi(dongu, 1)
 			r["dogal_hiz"] = v
-			r["adim_boyu"] = v * T          # bir döngüde (iki adım) kat edilen yol
+			r["adim_boyu"] = v * T / maxi(dongu, 1)   # BİR döngüde (iki adım) kat edilen yol
 			r["sol_temas"] = maxf(temas_bas, 0.0)
 		if ad == "bekle": zemin_a = bilek; zemin_p = uc
 		sonuc[ad] = r

@@ -43,7 +43,7 @@ const DONGU := ["bekle", "jog", "geri_yuru", "geri_jog", "yan_sol_yuru", "yan_sa
 	"capraz_ileri_1", "capraz_ileri_2", "capraz_geri_1", "capraz_geri_2", "top_sur", "kl_bekle", "kl_bekle_2", "yerde",
 	"yuru", "kos", "depar"]
 # UAL'dan aktarılanlar
-const UAL_KLIP := {"yuru": "Walk", "kos": "Jog_Fwd", "depar": "Sprint"}
+const UAL_KLIP := {"yuru": "Walk", "kos": "Jog_Fwd", "depar": "Sprint"}   # Mixamo Walking / Fast Run / Sprint gelince yalnız depar UAL'dan (Mixamo Sprint yavaş: 4,4 m/s)
 
 static func esleme() -> Dictionary:
 	var m := {"DEF-hips": "Hips", "DEF-spine.001": "Spine", "DEF-spine.002": "Spine1", "DEF-spine.003": "Spine2",
@@ -62,9 +62,10 @@ static func esleme() -> Dictionary:
 
 func _initialize():
 	create_timer(900).timeout.connect(func(): quit(1))
-	var kut := AnimationLibrary.new()
+	var yalniz_ual := OS.get_cmdline_user_args().has("--yalniz-ual")
+	var kut: AnimationLibrary = load(CIKTI) if yalniz_ual else AnimationLibrary.new()
 	# 1) Mixamo klipleri
-	for ad in MIXAMO:
+	for ad in ([] if yalniz_ual else MIXAMO.keys()):
 		var n: Node = load("res://varliklar/mixamo/%s.fbx" % MIXAMO[ad]).instantiate()
 		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		var a: Animation = ap.get_animation("mixamo_com").duplicate(true)
@@ -130,11 +131,14 @@ func _initialize():
 	for ad in UAL_KLIP:
 		var a := kut.get_animation(ad)
 		ap.play(ad)
-		var en_az := 9.0
+		# hem bilek hem parmak (ToeBase) dinlenme yüksekliğinin altına inmesin: en çok gömülen esas alınır
+		var lt := hs.find_bone(P + "LeftToeBase"); var rt := hs.find_bone(P + "RightToeBase")
+		var dinlenme_parmak := hs.get_bone_global_rest(lt).origin.y
+		var fark := -9.0
 		for s in 61:
 			ap.seek(a.length * s / 60.0, true)
-			en_az = minf(en_az, minf(hs.get_bone_global_pose(lf).origin.y, hs.get_bone_global_pose(rf).origin.y))
-		var fark := dinlenme_bilek - en_az
+			fark = maxf(fark, dinlenme_bilek - minf(hs.get_bone_global_pose(lf).origin.y, hs.get_bone_global_pose(rf).origin.y))
+			fark = maxf(fark, dinlenme_parmak - minf(hs.get_bone_global_pose(lt).origin.y, hs.get_bone_global_pose(rt).origin.y))
 		var kt := a.find_track(NodePath(yol + ":" + P + "Hips"), Animation.TYPE_POSITION_3D)
 		for k in a.track_get_key_count(kt):
 			a.track_set_key_value(kt, k, a.track_get_key_value(kt, k) + Vector3(0, fark, 0))

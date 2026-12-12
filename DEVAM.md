@@ -25,8 +25,11 @@ Kural: Eski godot/ denemesinden ve eski SAHA'dan kod, grafik, model ALINMAZ. Her
 KARAR (12 Ara 22:03): oyuncu modeli şimdilik Mixamo "Ch38" (varliklar/mixamo/ch38_nonpbr.fbx). Quaternius gövdesi duruyor ama kullanılmıyor.
 Animasyon kütüphanesi: araclar/kutuphane.gd → varliklar/anim/futbolcu_anim.res (67 Mixamo + 3 UAL aktarımı: yuru/kos/depar).
 Forma renkleri: oyuncu/kumas.gdshader (Shirt/Shorts/Socks mesh'leri).
-SORUN: UAL'dan aktarılan depar ve yürüme Mixamo gövdesinde ayak kayma testini geçmiyor (depar 28 cm, yürüme tek adımda 8,7 cm);
-hafif koşu/koşu geçiyor. Çözüm: kullanıcıdan Mixamo "Walking", "Running", "Fast Run" (In Place) istendi.
+Hız ekseni (22:50): yuru = Mixamo Walking (klipte 2 döngü), jog = Mixamo jog_forward, kos = UAL Jog_Fwd aktarımı,
+depar = UAL Sprint aktarımı (zemin düzeltmesi artık bilek + parmağa göre). Mixamo Fast Run / Sprint kütüphanede kos_mx / depar_mx
+olarak duruyor (Mixamo Sprint 4,4 m/s ile yavaş). anim_olc.gd klipteki döngü sayısını ölçüyor (timeline_length = döngü sayısı).
+Kayma testi (görüntülü): koşu/depar/hızlanma geçti; hafif koşu en çok 3,1 cm (sınır 3); yürümenin ilk adımları 17–28 cm (kalkış),
+sonraki adımlar ≤4 cm; fren ivmesinde bir adım 24 cm. SIRADAKİ: kalkış ve fren geçişleri (yürüme başlangıcı, durma) düzeltilecek.
 Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duruşu taşıyor → üst gövde maskesi gerekecek.
 
 ## Notlar / kararlar

@@ -85,7 +85,7 @@ func _agac_kur():
 		var o: Dictionary = _olcum[d[0]]
 		var n := AnimationNodeAnimation.new(); n.animation = d[0]
 		n.use_custom_timeline = true
-		n.timeline_length = 1.0                     # 1 birim = 1 döngü (iki adım)
+		n.timeline_length = float(o.get("dongu_sayisi", 1))   # 1 birim = 1 döngü (iki adım); klipte 2 döngü varsa 2 birim
 		n.stretch_time_scale = true
 		n.start_offset = float(o["sol_temas"]) * float(o["sure"])   # faz 0 = sol ayak yere basar
 		n.loop_mode = Animation.LOOP_LINEAR
