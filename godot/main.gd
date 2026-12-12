@@ -696,6 +696,13 @@ func _kamera(dt: float):
 	match test_kam:
 		"kale": kamera.position = Vector3(43.0, 3.2, 10.5); kamera.look_at(Vector3(52.0, 0.8, 0.5)); return
 		"arka": kamera.position = Vector3(61.0, 3.4, 3.5); kamera.look_at(Vector3(48.0, 0.0, -1.0)); return
+		"oyuncu":   # yakın yan kamera: topu süren / topa en yakın oyuncuyu yandan, alçaktan izler
+			var hd = top.sahip if top.sahip != null else _baskici[1]
+			if hd != null:
+				var hedef_k: Vector3 = hd.position + Vector3(0, 1.1, 6.5)
+				kamera.position = kamera.position.lerp(hedef_k, 0.2) if kamera.position.distance_to(hedef_k) < 8.0 else hedef_k
+				kamera.look_at(hd.position + Vector3(0, 0.8, 0))
+			return
 		"yan": kamera.position = Vector3(52.5, 1.6, 9.0); kamera.look_at(Vector3(53.5, 0.6, 0.0)); return
 	var hedef := Vector3(clamp(top.position.x * 0.92, -44.0, 44.0), 0, top.position.z * 0.55)
 	_kam_hedef = _kam_hedef.lerp(hedef, clamp(2.6 * dt, 0.0, 1.0))

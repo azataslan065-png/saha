@@ -1,10 +1,13 @@
 # Futbolcu: hareket (ivme + dönüş sınırı), animasyon seçimi, vuruş/kayma eylemleri.
 extends Node3D
 
-const KOSU := 5.6        # normal koşu (m/s)
-const SPRINT := 7.9      # depar
-const SURME := 5.0       # topla koşu
-const SURME_SPRINT := 7.0
+const KOSU := 5.0        # normal koşu (m/s)
+const SPRINT := 7.0      # depar
+const SURME := 4.5       # topla koşu
+const SURME_SPRINT := 6.3
+# Animasyonların ölçülen doğal hızı (araclar/anim_olc.gd): yere basan ayağın gövdeye göre geri kayma hızı.
+const DOGAL := {"Kosu": 2.08, "Top_Surme": 1.80}
+const Adim = preload("res://scripts/adim.gd")
 const IVME := 9.0
 const FREN := 14.0
 
@@ -24,6 +27,8 @@ var model: Node3D
 var ap: AnimationPlayer
 var simdiki := ""
 var halka: MeshInstance3D
+var adim: SkeletonModifier3D
+var ik: TwoBoneIK3D
 
 func kur(sahne: PackedScene, renkler: Dictionary):
 	model = sahne.instantiate()
@@ -35,22 +40,101 @@ func kur(sahne: PackedScene, renkler: Dictionary):
 		var ad: String = mi.name
 		if renkler.has(ad):
 			mi.set_surface_override_material(0, renkler[ad])
+	_ik_kur()
+	if _temas.is_empty(): temas_olc(ap, model.find_children("*", "Skeleton3D", true, false)[0])
 	oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme")
+
+func _ik_kur():
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var hedefler := []
+	for ad in ["HedefSol", "HedefSag", "KutupSol", "KutupSag"]:
+		var m := Node3D.new(); m.name = ad; m.top_level = true; add_child(m); hedefler.append(m)
+	adim = Adim.new(); adim.name = "AdimUyumu"
+	adim.hedef_sol = hedefler[0]; adim.hedef_sag = hedefler[1]; adim.kutup_sol = hedefler[2]; adim.kutup_sag = hedefler[3]
+	sk.add_child(adim); adim.kur(sk)
+	ik = TwoBoneIK3D.new(); ik.name = "BacakIK"
+	sk.add_child(ik)
+	ik.set_setting_count(2)
+	var kemik := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", "RightFoot"]]
+	for i in 2:
+		ik.set_root_bone_name(i, kemik[i][0]); ik.set_middle_bone_name(i, kemik[i][1]); ik.set_end_bone_name(i, kemik[i][2])
+		ik.set_target_node(i, ik.get_path_to(hedefler[i]))
+		ik.set_pole_node(i, ik.get_path_to(hedefler[2 + i]))
+	adim.active = false; ik.active = false
+
+# Koşu senkronu (adım 2) — "evre bükme":
+# Yere basan ayağın gövdeye göre geri kayma hızı = DOGAL × oynatma hızı. Bu, oyuncunun hızına EŞİT olmalı (kayma yok).
+# Bu yüzden bir ayak yerdeyken oynatma hızı = hız / DOGAL; iki ayak havadayken (uçuş) tempo ayrı ayarlanır ki
+# saniyedeki adım sayısı gerçekçi kalsın (hızlandıkça yere basma kısalır, uçuş uzar — gerçek koşudaki gibi).
+static var _temas := {}      # animasyon adı → PackedByteArray (evre başına: 1 = en az bir ayak yerde)
+
+static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D):
+	for ad in DOGAL:
+		var a: Animation = ap.get_animation(ad)
+		var N := 96
+		var ayak := [sk.find_bone("LeftToeBase"), sk.find_bone("RightToeBase")]
+		var y := [[], []]
+		var z := [[], []]
+		ap.play(ad, 0.0, 1.0); ap.speed_scale = 1.0
+		for k in N:
+			ap.seek(a.length * k / N, true)
+			sk.force_update_all_bone_transforms()
+			for i in 2:
+				var p := sk.global_transform * sk.get_bone_global_pose(ayak[i]).origin
+				y[i].append(p.y); z[i].append(p.z)
+		# temas: parmak yere yakın (≤2,5 cm) VE gövdeye göre geriye gidiyor (salınımda yere yakın geçen ayak sayılmaz)
+		var t := PackedByteArray(); t.resize(N)
+		for k in N:
+			var yer := 0
+			for i in 2:
+				var dz: float = z[i][(k + 1) % N] - z[i][(k - 1 + N) % N]
+				if y[i][k] < (y[i] as Array).min() + 0.025 and dz < 0.0: yer = 1
+			t[k] = yer
+		_temas[ad] = t
+	ap.stop()
+
+func _kosu_ayari(ad: String, h: float):
+	var dogal: float = DOGAL[ad]
+	var tablo: PackedByteArray = _temas.get(ad, PackedByteArray())
+	var a: Animation = ap.get_animation(ad)
+	var r_s: float = h / dogal                          # yerdeyken: kaymasız tempo
+	var oran := 0.5
+	if tablo.size() > 0:
+		var say := 0
+		for v in tablo: say += v
+		oran = float(say) / tablo.size()                # döngüde en az bir ayağın yerde olduğu pay
+	# hedef adım temposu (adım/sn): hafif koşu 2,6 → depar 4,4
+	var tempo: float = clamp(2.6 + (h - 2.5) * 0.4, 2.2, 4.4)
+	var dongu: float = 2.0 / tempo                      # bir döngü = 2 adım
+	var yer_suresi: float = a.length * oran / max(r_s, 0.05)
+	var r_u: float = a.length * (1.0 - oran) / max(dongu - yer_suresi, 0.06)
+	r_u = clamp(r_u, 0.45, max(r_s, 0.45) * 1.0 + 0.6)
+	var yerde := true
+	if tablo.size() > 0 and ap.current_animation == ad:
+		var evre := fposmod(ap.current_animation_position / a.length, 1.0)
+		yerde = tablo[int(evre * tablo.size()) % tablo.size()] == 1
+	oynat(ad, 0.2, clamp(r_s if yerde else r_u, 0.3, 4.0))
+	adim.k = 1.0
+	adim.ileri = ileri()
+	var hedef_egim: float = clamp((h - 3.0) * 0.035, 0.0, 0.16)
+	adim.egilme = lerp(adim.egilme, hedef_egim, 0.15)
+	adim.active = true; ik.active = false
 
 func ileri() -> Vector3:
 	return Vector3(sin(rotation.y), 0, cos(rotation.y))
 
+# Hız yalnız speed_scale ile verilir (play()'in özel hız parametresi 1): ikisi birden verilince tempo hızın karesi oluyordu.
 func oynat(ad: String, karisim := 0.18, hizi := 1.0):
 	if ap == null: return
 	if simdiki != ad:
-		ap.play(ad, karisim, hizi)
+		ap.play(ad, karisim, 1.0)
 		simdiki = ad
-	else:
-		ap.speed_scale = hizi
+	ap.speed_scale = hizi
 
 func tek(ad: String, sure: float, hizi := 1.0):
 	if ap == null: return
-	ap.play(ad, 0.1, hizi)
+	ap.play(ad, 0.1, 1.0)
+	ap.speed_scale = hizi
 	ap.seek(0.0, true)
 	simdiki = ad
 	kilit = sure
@@ -60,12 +144,14 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 	vurus_bekle = max(0.0, vurus_bekle - dt)
 	kilit = max(0.0, kilit - dt)
 	if kayiyor > 0.0:
+		_ik_kapat()
 		kayiyor -= dt
 		hiz = hiz.move_toward(Vector3.ZERO, 7.5 * dt)
 		position += hiz * dt
 		_sinirla()
 		return
 	if dalis > 0.0:
+		_ik_kapat()
 		dalis -= dt
 		position += dalis_yon * dt
 		dalis_yon = dalis_yon.move_toward(Vector3.ZERO, 9.0 * dt)
@@ -86,13 +172,17 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 	if kilit <= 0.0:
 		var h := hiz.length()
 		if mevki == "K" and h < 1.5:
-			oynat("Kaleci_Bekleme")
+			oynat("Kaleci_Bekleme"); _ik_kapat()
 		elif h < 0.6:
-			oynat("Atak_Bekleme")
-		elif toplu:
-			oynat("Top_Surme", 0.2, clamp(h / 5.0, 0.7, 1.45))
+			oynat("Atak_Bekleme"); _ik_kapat()
 		else:
-			oynat("Kosu", 0.2, clamp(h / 5.6, 0.55, 1.5))
+			_kosu_ayari("Top_Surme" if toplu else "Kosu", h)
+	else:
+		_ik_kapat()
+
+func _ik_kapat():
+	if adim and adim.active:
+		adim.active = false; ik.active = false; adim.k = 1.0; adim.egilme = 0.0
 
 func bak(nokta: Vector3, dt: float):
 	var d := nokta - position; d.y = 0
