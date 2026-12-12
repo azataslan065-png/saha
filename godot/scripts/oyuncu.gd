@@ -14,6 +14,8 @@ const FREN := 14.0
 var takim := 1           # +1: ev (x=+52.5 kalesine hücum), -1: deplasman
 var no := 0
 var mevki := "O"         # K, D, O, F
+var ad := ""             # veritabanından (adım 4)
+var forma_no := ""
 var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım yönüne göre)
 var hiz := Vector3.ZERO
 var insan := false

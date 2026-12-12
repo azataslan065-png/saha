@@ -4,6 +4,7 @@ extends Node3D
 const Top = preload("res://scripts/top.gd")
 const Oyuncu = preload("res://scripts/oyuncu.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Veri = preload("res://scripts/veri.gd")
 
 const SAHA_X := 52.5
 const SAHA_Z := 34.0
@@ -40,6 +41,10 @@ var _kam_on := 0.0
 var _duran_kam := 0.0          # duran top vurulduktan sonra kameranın kısa süre daha duran açıda kalması
 var _baskici := {1: null, -1: null}
 var _engelci := {1: null, -1: null}
+var veri
+var ev_ad := "EV"
+var dep_ad := "DEP"
+var _mat := {1: {}, -1: {}}     # takım → forma/şort/tozluk malzemeleri (renk sonradan değişir)
 var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
 
 func _ready():
@@ -58,6 +63,11 @@ func _ready():
 	var cl := CanvasLayer.new(); add_child(cl)
 	hud = Hud.new(); cl.add_child(hud)
 	_baslama_vurusu(-1)
+	veri = Veri.new(); veri.name = "Veri"; add_child(veri)
+	veri.hazir.connect(_veri_hazir)
+	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
+	hud.veri_metni = "Veri: test veritabanına bağlanıyor…"
+	veri.baslat("res://araclar/ornek_veri.json" if OS.get_cmdline_user_args().has("--ornek") else "")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
 	kamera.position = Vector3(0, 18, 42); _kam_hedef = Vector3(0, 0, -2); kamera.look_at(_kam_hedef)
@@ -260,6 +270,7 @@ func _takimlar():
 	var ev_k := _forma(Color(0.15, 0.8, 0.35), Color(0.1, 0.1, 0.1), Color(0.15, 0.8, 0.35))
 	var dep_r := _forma(Color(0.1, 0.25, 0.8), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95))
 	var dep_k := _forma(Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1))
+	_mat = {1: ev_r, -1: dep_r}
 	for t in [1, -1]:
 		for i in DIZILIS.size():
 			var o = Oyuncu.new()
@@ -341,7 +352,8 @@ func _physics_process(dt: float):
 		hud.yeniden_bas = false
 		skor = [0, 0]; sure = 0.0; _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
 	if demo and int(sure * 60.0) % 1200 == 0 and durum == "oyun": print("dk %d skor %s %s" % [int(sure / MAC_DAKIKA_SN), skor, _ist])
-	hud.skor = "EV  %d - %d  DEP" % [skor[0], skor[1]]
+	hud.skor = "%s  %d - %d  %s" % [ev_ad, skor[0], skor[1], dep_ad]
+	if kontrol != null and kontrol.ad != "": hud.oyuncu_metni = ("%s  %s" % [kontrol.forma_no, kontrol.ad]).strip_edges()
 	hud.dakika = "%d'" % min(90, int(sure / MAC_DAKIKA_SN) + 1)
 	match durum:
 		"oyun":
@@ -767,3 +779,58 @@ func _senaryo(ad: String):
 		"kale":
 			durum = "oyun"
 			_out_oldu(Vector3(-53.2, Top.R, 6.0), ev[9])
+
+# ───────────────────────── VERİTABANI (adım 4) ─────────────────────────
+func _tr_buyuk(m: String) -> String:
+	return m.replace("i", "İ").replace("ı", "I").to_upper()
+
+func _kisa(ad: String) -> String:
+	var t := ad.strip_edges().split(" ")[0]
+	return _tr_buyuk(t.substr(0, 3)) if t != "" else "?"
+
+func _veri_hazir(takimlar: Array, lig_adi: String):
+	if takimlar.size() < 2:
+		hud.veri_metni = "Veri: en az 2 takım gerekli"; return
+	var ev_t: Dictionary = takimlar[0]; var dep_t: Dictionary = takimlar[1]
+	for a in OS.get_cmdline_user_args():
+		for t in takimlar:
+			if a == "--ev=" + t.id: ev_t = t
+			if a == "--dep=" + t.id: dep_t = t
+	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
+	# deplasman forması: iç saha rengi ev sahibine çok yakınsa deplasman forması giyilir
+	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort
+	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep
+	_boya(1, ev_t.ic, ev_t.sort); _boya(-1, dep_renk, dep_sort)
+	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
+	hud.veri_metni = "%s · %s" % [lig_adi, {"hazir": "test veritabanı", "ornek": "örnek veri (yerel)"}.get(veri.durum, veri.durum)]
+
+func _renk_farki(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+func _boya(t: int, forma: Color, sort: Color):
+	var m: Dictionary = _mat[t]
+	if m.has("Forma"): m["Forma"].albedo_color = forma
+	if m.has("Tozluk"): m["Tozluk"].albedo_color = forma
+	if m.has("Sort"): m["Sort"].albedo_color = sort
+
+# İlk 11 mevkilere göre yerleşir: GK → kaleci, savunma → D, orta saha → O, forvet → F; kalan boşluklar sırayla
+func _isimler(takim: Array, liste: Array):
+	var grup := {"K": [], "D": [], "O": [], "F": []}
+	var kalan := []
+	for p in liste:
+		if not p.ilk11: continue
+		var m := String(p.mevki).to_upper()
+		var g := ""
+		if m in ["GK", "K", "KL"]: g = "K"
+		elif m in ["CB", "RB", "LB", "RWB", "LWB", "D", "DEF", "SB", "STP", "SĞB", "SLB"]: g = "D"
+		elif m in ["CM", "DM", "AM", "RM", "LM", "CDM", "CAM", "O", "MID", "OS"]: g = "O"
+		elif m in ["ST", "CF", "RW", "LW", "F", "FW", "FV"]: g = "F"
+		if g != "": grup[g].append(p)
+		else: kalan.append(p)
+	for o in takim:
+		var g2: Array = grup[o.mevki]
+		var p = g2.pop_front() if g2.size() > 0 else (kalan.pop_front() if kalan.size() > 0 else null)
+		if p == null:
+			for k in ["F", "O", "D"]:
+				if grup[k].size() > 0 and o.mevki != "K": p = grup[k].pop_front(); break
+		if p != null: o.ad = p.ad; o.forma_no = p.no

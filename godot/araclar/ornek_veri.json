@@ -1,0 +1,18 @@
+{
+  "leagueName": "Örnek Lig (yerel deneme)",
+  "teams": {
+    "t1": { "name": "Azatspor FK", "kitHome1": "#c8102e", "kitHome2": "#ffffff", "kitAway1": "#ffffff", "kitShortsHome": "#ffffff", "formation": "4-4-2",
+      "squad": { "starting": [
+        {"name":"Kaleci Azat","number":"1","position":"GK"},{"name":"Demir","number":"2","position":"RB"},{"name":"Kaya","number":"4","position":"CB"},
+        {"name":"Yıldız","number":"5","position":"CB"},{"name":"Çelik","number":"3","position":"LB"},{"name":"Aslan","number":"7","position":"RM"},
+        {"name":"Şahin","number":"8","position":"CM"},{"name":"Öztürk","number":"6","position":"CM"},{"name":"Güneş","number":"11","position":"LM"},
+        {"name":"Ateş","number":"9","position":"ST"},{"name":"Polat","number":"10","position":"ST"} ], "bench": [{"name":"Yedek","number":"12","position":"GK"}] } },
+    "t2": { "name": "Fehimspor FK", "kitHome1": "#1d3fa8", "kitHome2": "#ffd200", "kitAway1": "#ffd200", "kitShortsHome": "#1d3fa8", "formation": "4-3-3",
+      "squad": { "starting": [
+        {"name":"Kaleci Fehim","number":"1","position":"GK"},{"name":"Arslan","number":"2","position":"RB"},{"name":"Koç","number":"5","position":"CB"},
+        {"name":"Bulut","number":"4","position":"CB"},{"name":"Tekin","number":"3","position":"LB"},{"name":"Erdem","number":"8","position":"CM"},
+        {"name":"Karaca","number":"6","position":"CM"},{"name":"Uslu","number":"10","position":"CM"},{"name":"Kılıç","number":"7","position":"RW"},
+        {"name":"Avcı","number":"9","position":"ST"},{"name":"Duman","number":"11","position":"LW"} ] } }
+  },
+  "formalar": {}
+}

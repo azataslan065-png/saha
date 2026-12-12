@@ -15,6 +15,8 @@ var savunma := false
 var skor := "EV  0 - 0  DEP"
 var dakika := "0'"
 var fps_metin := ""
+var oyuncu_metni := ""     # kontrol edilen oyuncu: "9 Ateş"
+var veri_metni := ""       # veri durumu (test veritabanı / örnek / çevrimdışı)
 var mesaj := ""
 var mesaj_sure := 0.0
 
@@ -114,6 +116,17 @@ func _draw():
 	draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
 	draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
 	draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
+	# veri durumu (tabelanın altında, küçük)
+	if veri_metni != "":
+		draw_string(_font, r.position + Vector2(4 * o, r.size.y + 18 * o), veri_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * o), Color(1, 1, 1, 0.6))
+	# kontrol edilen oyuncu (sol altta, çubuğun üstünde)
+	if oyuncu_metni != "":
+		var os := int(17 * o)
+		var ow := _font.get_string_size(oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os).x
+		var orr := Rect2(Vector2(18 * o, size.y - 250 * o), Vector2(ow + 22 * o, 28 * o))
+		draw_rect(orr, Color(0.04, 0.06, 0.09, 0.7))
+		draw_rect(Rect2(orr.position, Vector2(4 * o, orr.size.y)), Color(1.0, 0.85, 0.15))
+		draw_string(_font, orr.position + Vector2(12 * o, 20 * o), oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os, Color(1, 1, 1))
 	# FPS
 	draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
 	# mesaj
