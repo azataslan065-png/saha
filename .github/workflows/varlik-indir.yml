@@ -1,0 +1,59 @@
+# SAHA FUTBOL (oyun/): CC0 Quaternius varlıklarını indirir ve wip dalına ekler.
+name: Varlık indir (Quaternius CC0)
+on:
+  push:
+    branches: [wip/godot-yeniden]
+    paths: [.github/workflows/varlik-indir.yml]
+permissions:
+  contents: write
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: İndir
+        run: |
+          set -x
+          mkdir -p /tmp/v oyun/varliklar/ham
+          cd /tmp/v
+          rapor=$GITHUB_WORKSPACE/oyun/varliklar/ham/RAPOR.txt
+          echo "indirme $(date -u)" > $rapor
+          for u in \
+            https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip \
+            https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip ; do
+            f=$(basename $u)
+            curl -fsSL -A "Mozilla/5.0" -o $f "$u" && echo "OK $f $(stat -c%s $f)" >> $rapor || echo "HATA $u" >> $rapor
+          done
+          # itch.io (Universal Base Characters, ücretsiz): indirme bağlantısını sayfa üzerinden iste
+          s=https://quaternius.itch.io/universal-base-characters
+          curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt "$s" -o sayfa.html || true
+          csrf=$(grep -o 'name="csrf_token" value="[^"]*"' sayfa.html | head -1 | sed 's/.*value="//;s/"//')
+          [ -z "$csrf" ] && csrf=$(grep -o '"csrf_token":"[^"]*"' sayfa.html | head -1 | sed 's/.*:"//;s/"//')
+          echo "csrf=${csrf:0:6}" >> $rapor
+          j=$(curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt -X POST -d "csrf_token=$csrf" "$s/download_url" || true)
+          echo "download_url: $j" >> $rapor
+          du=$(echo "$j" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+          if [ -n "$du" ]; then
+            curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt "$du" -o ind.html || true
+            grep -o 'data-upload_id="[0-9]*"' ind.html | sort -u >> $rapor || true
+            grep -o '<strong class="name"[^<]*<' ind.html >> $rapor || true
+            key=$(echo "$du" | sed -n 's#.*/download/\([^?]*\).*#\1#p')
+            for id in $(grep -o 'data-upload_id="[0-9]*"' ind.html | grep -o '[0-9]*' | sort -u); do
+              r=$(curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt -X POST -d "csrf_token=$csrf" "https://quaternius.itch.io/universal-base-characters/file/$id?key=$key&source=game_download" || true)
+              echo "dosya $id: ${r:0:200}" >> $rapor
+              fu=$(echo "$r" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+              [ -n "$fu" ] && curl -fsSL -A "Mozilla/5.0" -o ubc_$id.zip "$fu" && echo "OK ubc_$id.zip $(stat -c%s ubc_$id.zip)" >> $rapor
+            done
+          fi
+          ls -la >> $rapor
+          for z in *.zip; do echo "== $z" >> $rapor; unzip -l "$z" | awk '{print $1, $4}' | grep -iE "glb|gltf|fbx|png|txt" | head -80 >> $rapor; done
+          # yalnız glb/gltf + dokular (Standard) → depo
+          for z in *.zip; do d=$GITHUB_WORKSPACE/oyun/varliklar/ham/${z%.zip}; mkdir -p "$d"; unzip -q -o "$z" '*.glb' '*.gltf' '*.bin' '*.png' '*.txt' -d "$d" 2>/dev/null || true; done
+          find $GITHUB_WORKSPACE/oyun/varliklar/ham -type f -size +95M -delete
+          du -sh $GITHUB_WORKSPACE/oyun/varliklar/ham/* >> $rapor
+      - name: Kaydet
+        run: |
+          git config user.name "saha-bot"; git config user.email "saha-bot@users.noreply.github.com"
+          printf '*\n!.gitignore\n' > /dev/null
+          git add -A oyun/varliklar/ham
+          git commit -m "varlıklar: Quaternius CC0 (ham)" && git push || echo "değişiklik yok"
