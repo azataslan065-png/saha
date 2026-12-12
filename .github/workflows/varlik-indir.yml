@@ -17,13 +17,7 @@ jobs:
           mkdir -p /tmp/v oyun/varliklar/ham
           cd /tmp/v
           rapor=$GITHUB_WORKSPACE/oyun/varliklar/ham/RAPOR.txt
-          echo "indirme $(date -u)" > $rapor
-          for u in \
-            https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip \
-            https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip ; do
-            f=$(basename $u)
-            curl -fsSL -A "Mozilla/5.0" -o $f "$u" && echo "OK $f $(stat -c%s $f)" >> $rapor || echo "HATA $u" >> $rapor
-          done
+          echo "indirme-2 $(date -u)" > $rapor
           # itch.io (Universal Base Characters, ücretsiz): indirme bağlantısını sayfa üzerinden iste
           s=https://quaternius.itch.io/universal-base-characters
           curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt "$s" -o sayfa.html || true
@@ -38,8 +32,15 @@ jobs:
             grep -o 'data-upload_id="[0-9]*"' ind.html | sort -u >> $rapor || true
             grep -o '<strong class="name"[^<]*<' ind.html >> $rapor || true
             key=$(echo "$du" | sed -n 's#.*/download/\([^?]*\).*#\1#p')
+            csrf2=$(grep -o 'name="csrf_token" value="[^"]*"' ind.html | head -1 | sed 's/.*value="//;s/"//')
+            [ -n "$csrf2" ] && csrf=$csrf2
+            echo "csrf2=${csrf2:0:6}" >> $rapor
             for id in $(grep -o 'data-upload_id="[0-9]*"' ind.html | grep -o '[0-9]*' | sort -u); do
-              r=$(curl -fsSL -A "Mozilla/5.0" -c c.txt -b c.txt -X POST -d "csrf_token=$csrf" "https://quaternius.itch.io/universal-base-characters/file/$id?key=$key&source=game_download" || true)
+              r=$(curl -sSL -A "Mozilla/5.0" -c c.txt -b c.txt -H "X-Requested-With: XMLHttpRequest" -e "$du" -X POST -d "csrf_token=$csrf" "https://quaternius.itch.io/universal-base-characters/file/$id?source=game_download&key=$key" || true)
+              if echo "$r" | grep -q errors; then
+                k2=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(urllib.parse.unquote(sys.argv[1]),safe=''))" "$key")
+                r=$(curl -sSL -A "Mozilla/5.0" -c c.txt -b c.txt -H "X-Requested-With: XMLHttpRequest" -e "$du" -X POST --data-urlencode "csrf_token=$csrf" "https://quaternius.itch.io/universal-base-characters/file/$id?source=game_download&key=$k2" || true)
+              fi
               echo "dosya $id: ${r:0:200}" >> $rapor
               fu=$(echo "$r" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
               [ -n "$fu" ] && curl -fsSL -A "Mozilla/5.0" -o ubc_$id.zip "$fu" && echo "OK ubc_$id.zip $(stat -c%s ubc_$id.zip)" >> $rapor
