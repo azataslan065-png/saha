@@ -52,7 +52,8 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --import || true
           echo "--- ayar (içe aktarma sonrası)"; grep -n "android" "$HOME/.config/godot/editor_settings-4.6.tres" || true
           ls "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms" | tr '\n' ' '; echo
-          "$RUNNER_TEMP/godot" --headless --verbose --export-debug "Android" build/SAHA-Godot.apk 2>&1 | tee ../derle.log | grep -iE "error|warn|invalid|missing|android|keystore|template|sdk" | grep -v "^\s*at:" | head -80
+          "$RUNNER_TEMP/godot" --headless --verbose --export-debug "Android" build/SAHA-Godot.apk > ../derle.log 2>&1 || true
+          grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -60
           ls -la build
           test -f build/SAHA-Godot.apk
       - name: Sürüme yükle
