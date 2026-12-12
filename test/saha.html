@@ -791,14 +791,6 @@
   #girisArkaplan{position:fixed;inset:0;z-index:0;background:#0a120e center/cover no-repeat}
   #girisArkaplan::after{content:'';position:absolute;inset:0;
     background:radial-gradient(130% 90% at 50% 8%,rgba(12,26,19,.30),rgba(5,10,8,.93) 72%)}
-  /* GİRİŞ FOTOĞRAFI EKRANA SIĞAR (2026-12-10-A, kullanıcı: "daha önce tasarladığımız bu giriş ekran fotoğrafı ekrana tam sığmıyor,
-     yeniden tasarla"). KÖK SEBEP: fotoğraf "cover" ile ekranı dolduracak kadar büyütülüyordu; telefonun yatay ekranı (≈2.2:1) fotoğraftan
-     (≈16:9) geniş olduğu için üstü-altı ve yanları kesiliyor, fotoğraftaki SAHA FUTBOL yazısı ve oyuncu ekran dışında kalıyordu. Artık
-     fotoğrafın TAMAMI ortada görünür (contain); ekranın kalan kısmı aynı fotoğrafın bulanık, karartılmış hâliyle dolar, boş şerit kalmaz.
-     Fotoğraf --gimg değişkeniyle verilir (bkz. sahaArkaplanUygula ve üstteki erken betik). */
-  #girisArkaplan:not(.bos){background:#070c0a !important;overflow:hidden}
-  #girisArkaplan:not(.bos)::before{content:'';position:absolute;inset:-48px;background:var(--gimg,none) center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(1.1)}
-  #girisArkaplan:not(.bos)::after{background:radial-gradient(130% 90% at 50% 8%,rgba(12,26,19,.18),rgba(5,10,8,.55) 78%),var(--gimg,none) center/contain no-repeat}
   #girisArkaplan.bos{background:
     radial-gradient(90% 60% at 50% 0%,#16301f 0%,#0a120e 60%,#070c0a 100%)}
   #p-start.giris-modu{padding:0;background:#070c0a;backdrop-filter:none}
@@ -2132,7 +2124,7 @@ html,body{background:#070c0a}
   #p-start .gs-hatirla{font-size:12.5px !important;margin:2px 0 9px 2px !important}
   #p-start .gs-giris{padding:10px !important;font-size:14.5px !important;border-radius:11px !important}
   #p-start .gs-mesaj{margin-top:6px;font-size:12px !important;min-height:0}
-  #girisArkaplan::after{background:linear-gradient(90deg,rgba(5,10,8,0) 0%,rgba(5,10,8,.08) 45%,rgba(5,10,8,.55) 78%,rgba(5,10,8,.75) 100%),var(--gimg,none) center/contain no-repeat !important}
+  #girisArkaplan::after{background:linear-gradient(90deg,rgba(5,10,8,0) 0%,rgba(5,10,8,.08) 45%,rgba(5,10,8,.55) 78%,rgba(5,10,8,.75) 100%) !important}
   #surumRozet{left:auto !important;right:max(22px,env(safe-area-inset-right,0px)) !important;width:330px;max-width:40vw;bottom:8px !important;text-align:center}
 }
 </style>
@@ -2285,7 +2277,7 @@ html,body{background:#070c0a}
   <!-- Arka plan katmani: yoneticinin yukledigi fotograf (bkz. sahaArkaplanUygula).
        Fotograf yoksa 'bos' sinifi devreye girip koyu yesil gecis uygular. -->
   <div id="girisArkaplan" class="bos"></div>
-  <script>/* Önbellekteki arka plan, ana betik yüklenmeden HEMEN uygulanır (bkz. sahaArkaplanDinle). */try{(function(){var v=JSON.parse(localStorage.getItem('saha_arkaplan_v1')||'null'),u=v&&v.giris;if(u&&/^(data:image\/|https?:\/\/)/.test(u)){var e=document.getElementById('girisArkaplan');e.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")';e.style.setProperty('--gimg','url("'+u.replace(/"/g,'%22')+'")');e.classList.remove('bos');}})();}catch(e){self.__ds&&self.__ds(1381,e)}</script>
+  <script>/* Önbellekteki arka plan, ana betik yüklenmeden HEMEN uygulanır (bkz. sahaArkaplanDinle). */try{(function(){var v=JSON.parse(localStorage.getItem('saha_arkaplan_v1')||'null'),u=v&&v.giris;if(u&&/^(data:image\/|https?:\/\/)/.test(u)){var e=document.getElementById('girisArkaplan');e.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")';e.classList.remove('bos');}})();}catch(e){self.__ds&&self.__ds(1381,e)}</script>
   <div class="card">
     <h1>SAHA</h1>
 
@@ -14728,7 +14720,6 @@ function sahaArkaplanUygula(){
         if(!/^(data:image\/|https?:\/\/)/.test(u)){ u = ''; }
       }
       el.style.backgroundImage = u ? 'url("' + u.replace(/"/g, '%22') + '")' : '';
-      if(p[0] === 'giris'){ if(u) el.style.setProperty('--gimg', 'url("' + u.replace(/"/g, '%22') + '")'); else el.style.removeProperty('--gimg'); }   // (2026-12-10-A) ekrana sığan giriş fotoğrafı
       el.classList.toggle('bos', !u);
     });
   }catch(e){ _sessiz(e,'sahaArkaplanUygula','saha_grafik'); }
@@ -22177,7 +22168,7 @@ function otoKaliteUygula(sv){
 /* ---------- surum ---------- */
 // Puan Tablosu (index.html) ve Admin Paneli (admin.html) ile AYNI deger. Ucu birlikte
 // dagitildigi icin tek surum numarasi kullanilir; guncellerken ucunu de degistirin.
-window.APP_BUILD='2026-12-11-A';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
+window.APP_BUILD='2026-12-12-A';try{ /* (2026-11-07-K) ESKİ UYGULAMA KABUĞU: zorunlu güncellemeden önceki APK'lar güncellemeyi günde bir kez denetliyordu. Sayfa eski kabuğu tanır (SahaApp.kabuk yok) ve denetimi hemen başlatır; yeni sürüm zorunlu olarak gösterilir. */ if(window.SahaApp&&typeof SahaApp.kabuk!=='function'&&typeof SahaApp.guncellemeDenetle==='function'){ var _ek=0; try{ _ek=+sessionStorage.getItem('_eskiKabuk')||0; }catch(e){} if(Date.now()-_ek>600000){ try{ sessionStorage.setItem('_eskiKabuk',String(Date.now())); }catch(e){} setTimeout(function(){ try{ SahaApp.guncellemeDenetle(); }catch(e){} },1500); } } }catch(e){}
 /* (2026-10-31-B, kullanıcı: "V1.4.0 gibi kendin eklediğin etiketleri kaldır, admin zaten giriyor") kendi eklediğim APP_SURUM etiketi kaldırıldı;
    sürüm adlarını yalnızca yöneticinin girdiği sürüm notları gösterir, uygulama yalnızca derleme damgasını (APP_BUILD) yazar. */
 window.sahaSurumYazi = function(){ return (window.APP_SURUM ? 'V' + window.APP_SURUM + ' (' + window.APP_BUILD + ')' : window.APP_BUILD); };
