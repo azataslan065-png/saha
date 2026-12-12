@@ -1,0 +1,92 @@
+# Döngülü hareket animasyonlarını ölçer → varliklar/anim/olcum.json
+#   godot --headless --path . -s araclar/anim_olc.gd
+# Her döngü için: süre, doğal hız (yere basan ayağın geriye kayış hızı, m/s), adım boyu (hız·süre),
+# sol ayağın yere bastığı an (faz işareti, 0–1), kalça yüksekliği. Klip önce "yerinde" yapılır (kök/kalça yatay izi sıfır).
+extends SceneTree
+
+const KAYNAK := "res://varliklar/anim/ual1.glb"
+const DONGULER := ["Idle", "Walk", "Jog_Fwd", "Sprint"]
+const SOL := "DEF-foot.L"
+const SAG := "DEF-foot.R"
+const UC := {"DEF-foot.L": "DEF-toe.L", "DEF-foot.R": "DEF-toe.R"}
+
+func _initialize():
+	create_timer(120).timeout.connect(func(): quit(1))
+	var n: Node3D = load(KAYNAK).instantiate()
+	root.add_child(n)
+	await process_frame
+	var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]
+	var sonuc := {}
+	var zemin_a := 0.0; var zemin_p := 0.0
+	for ad in DONGULER:
+		var a: Animation = ap.get_animation(ad)
+		Yerinde.yap(a, sk)
+		ap.play(ad); ap.speed_scale = 0.0
+		var T := a.length
+		var N := int(T * 240)
+		var ayak := {SOL: [], SAG: []}
+		var parmak := {SOL: [], SAG: []}
+		var kalca := 0.0
+		for i in N + 1:
+			var t := T * i / N
+			ap.seek(t, true)
+			sk.force_update_all_bone_transforms()
+			for b in [SOL, SAG]:
+				ayak[b].append(sk.get_bone_global_pose(sk.find_bone(b)).origin)
+				parmak[b].append(sk.get_bone_global_pose(sk.find_bone(UC[b])).origin)
+			kalca += sk.get_bone_global_pose(sk.find_bone("DEF-hips")).origin.y
+		kalca /= N + 1
+		var bilek := minf(ayak[SOL].map(func(p): return p.y).min(), ayak[SAG].map(func(p): return p.y).min())
+		var uc := minf(parmak[SOL].map(func(p): return p.y).min(), parmak[SAG].map(func(p): return p.y).min())
+		var r := {"sure": T, "kalca": kalca, "bilek_min": bilek, "parmak_min": uc}
+		if ad != "Idle":
+			var hizlar: Array[float] = []
+			var temas_bas := -1.0
+			# Doğal hız: gövde v hızıyla ilerlerken (dünya = iskelet + v·t) yere basan noktanın (topuk bandında bilek,
+			# değilse parmak ucu) temas boyunca kaymasını EN AZ yapan v. Kayma testinin ölçtüğü büyüklüğün kendisi.
+			var en_iyi := 0.0; var en_az := 1e9
+			for k in 1200:
+				var v := 0.01 * k
+				var top := 0.0; var adet := 0
+				for b in [SOL, SAG]:
+					var ymin_a := zemin_a; var ymin_p := zemin_p
+					var bas_a = null; var bas_p = null; var azami := 0.0
+					for i in N * 2:
+						var j := i % N
+						var ya: float = ayak[b][j].y - ymin_a
+						var yp: float = parmak[b][j].y - ymin_p
+						var za: float = ayak[b][j].z + v * (T * i / N)
+						var zp: float = parmak[b][j].z + v * (T * i / N)
+						if ya < 0.025:
+							if bas_a == null: bas_a = za
+							azami = maxf(azami, absf(za - bas_a))
+						elif yp < 0.025:
+							if bas_p == null: bas_p = zp
+							azami = maxf(azami, absf(zp - bas_p))
+						elif bas_a != null or bas_p != null:
+							if i >= N: top += azami; adet += 1
+							bas_a = null; bas_p = null; azami = 0.0
+				var ort := top / maxf(adet, 1)
+				if ort < en_az: en_az = ort; en_iyi = v
+			hizlar.append(en_iyi)
+			r["kayma_kalan_cm"] = en_az * 100.0
+			for b in [SOL]:
+				var ymin_a := zemin_a; var ymin_p := zemin_p
+				var onceki := true
+				for i in N:
+					var yerde: bool = ayak[b][i].y - ymin_a < 0.025 or parmak[b][i].y - ymin_p < 0.025
+					if yerde and not onceki and temas_bas < 0.0: temas_bas = float(i) / N
+					onceki = yerde
+			hizlar.sort()
+			var v: float = hizlar[hizlar.size() / 2]   # ortanca: temasa giriş/çıkış anlarındaki sapmalar elenir
+			r["dogal_hiz"] = v
+			r["adim_boyu"] = v * T          # bir döngüde (iki adım) kat edilen yol
+			r["sol_temas"] = maxf(temas_bas, 0.0)
+		if ad == "Idle": zemin_a = bilek; zemin_p = uc
+		sonuc[ad] = r
+		print(ad, " ", r)
+	var f := FileAccess.open("res://varliklar/anim/olcum.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(sonuc, "  "))
+	f.close()
+	quit()
