@@ -1,0 +1,682 @@
+# SAHA — Godot denemesi. Saha + stadyum, 11'e 11, top kontrolü, yapay zekâ (pres, yol kesme, destek), dokunmatik kontrol.
+extends Node3D
+
+const Top = preload("res://scripts/top.gd")
+const Oyuncu = preload("res://scripts/oyuncu.gd")
+const Hud = preload("res://scripts/hud.gd")
+
+const SAHA_X := 52.5
+const SAHA_Z := 34.0
+const MAC_DAKIKA_SN := 4.0          # 1 oyun dakikası = 4 sn (90' ≈ 6 dk)
+
+# 4-4-2, kendi kalesi x=-52.5 olan takım için (hücum yönü +x)
+const DIZILIS := [
+	["K", Vector3(-50, 0, 0)],
+	["D", Vector3(-36, 0, -21)], ["D", Vector3(-38, 0, -7)], ["D", Vector3(-38, 0, 7)], ["D", Vector3(-36, 0, 21)],
+	["O", Vector3(-21, 0, -23)], ["O", Vector3(-23, 0, -7.5)], ["O", Vector3(-23, 0, 7.5)], ["O", Vector3(-21, 0, 23)],
+	["F", Vector3(-7, 0, -6)], ["F", Vector3(-5, 0, 6)],
+]
+
+var top
+var hud
+var kamera: Camera3D
+var oyuncular := []
+var ev := []
+var dep := []
+var kontrol = null                  # kullanıcının yönettiği oyuncu
+var halka: MeshInstance3D
+var skor := [0, 0]                  # [ev, dep]
+var sure := 0.0
+var durum := "baslama"              # baslama, oyun, gol, duran, bitti
+var durum_sure := 0.0
+var duran_oyuncu = null
+var duran_tur := ""
+var demo := false
+var _karar := {}                    # yapay zekâ karar zamanlayıcıları
+var _fps_t := 0.0
+var _kam_hedef := Vector3.ZERO
+var _baskici := {1: null, -1: null}
+var _engelci := {1: null, -1: null}
+var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
+
+func _ready():
+	demo = OS.get_cmdline_user_args().has("--demo")
+	_dunya()
+	_saha()
+	_stadyum()
+	_kaleler()
+	top = Top.new(); top.name = "Top"; add_child(top)
+	top.gol.connect(_gol_oldu)
+	top.out_oldu.connect(_out_oldu)
+	_takimlar()
+	kamera = Camera3D.new(); kamera.fov = 33.0; kamera.far = 600.0; add_child(kamera); kamera.current = true
+	var cl := CanvasLayer.new(); add_child(cl)
+	hud = Hud.new(); cl.add_child(hud)
+	_baslama_vurusu(-1)
+	_kam_hedef = Vector3(0, 0, 0)
+	kamera.position = Vector3(0, 24, 40); kamera.look_at(Vector3(0, 0, -3))
+
+# ───────────────────────── DÜNYA ─────────────────────────
+func _dunya():
+	var env := Environment.new()
+	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.32, 0.52, 0.82); sm.sky_horizon_color = Color(0.72, 0.8, 0.9)
+	sm.ground_horizon_color = Color(0.6, 0.65, 0.68); sm.ground_bottom_color = Color(0.2, 0.22, 0.24)
+	sm.sun_angle_max = 20.0
+	sky.sky_material = sm; env.sky = sky
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.05; env.tonemap_white = 6.0
+	env.glow_enabled = true; env.glow_intensity = 0.25; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.2
+	env.adjustment_enabled = true; env.adjustment_saturation = 0.98; env.adjustment_contrast = 1.04
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	var gunes := DirectionalLight3D.new()
+	gunes.rotation_degrees = Vector3(-52, -35, 0)
+	gunes.light_energy = 1.35; gunes.light_color = Color(1.0, 0.96, 0.9)
+	gunes.shadow_enabled = true
+	gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	gunes.directional_shadow_max_distance = 75.0
+	gunes.shadow_blur = 1.2
+	add_child(gunes)
+
+func _saha():
+	var m := MeshInstance3D.new()
+	var p := PlaneMesh.new(); p.size = Vector2(150, 110)
+	m.mesh = p
+	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader")
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+func _malzeme(c: Color, purus := 0.85, isik := 0.0) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new(); s.albedo_color = c; s.roughness = purus
+	if isik > 0.0: s.emission_enabled = true; s.emission = c; s.emission_energy_multiplier = isik
+	return s
+
+func _kutu(boyut: Vector3, yer: Vector3, mat: Material, golge := true, aci := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = boyut; m.mesh = b
+	m.material_override = mat; m.position = yer; m.rotation_degrees = aci
+	if not golge: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m); return m
+
+func _stadyum():
+	var beton := _malzeme(Color(0.36, 0.38, 0.42), 0.95)
+	var koltuk := _malzeme(Color(0.55, 0.1, 0.12), 0.8)
+	# tribünler: 4 yan, eğimli
+	var yanlar := [
+		[Vector3(0, 0, -SAHA_Z - 7), 130.0, 0.0],
+		[Vector3(0, 0, SAHA_Z + 7), 130.0, 180.0],
+		[Vector3(-SAHA_X - 8, 0, 0), 82.0, 90.0],
+		[Vector3(SAHA_X + 8, 0, 0), 82.0, -90.0],
+	]
+	var kalabalik := MultiMesh.new()
+	kalabalik.transform_format = MultiMesh.TRANSFORM_3D
+	kalabalik.use_colors = true
+	var kisi := BoxMesh.new(); kisi.size = Vector3(0.48, 0.62, 0.36)
+	kalabalik.mesh = kisi
+	var yerler := []
+	for y in yanlar:
+		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(y[2])), y[0])
+		var eg := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(y[1], 1.0, 26.0); eg.mesh = b
+		eg.material_override = koltuk
+		eg.transform = t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-28)), Vector3(0, 6.0, -11.5))
+		eg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(eg)
+		var arka := MeshInstance3D.new(); var b2 := BoxMesh.new(); b2.size = Vector3(y[1], 16.0, 2.0); arka.mesh = b2
+		arka.material_override = beton; arka.transform = t * Transform3D(Basis(), Vector3(0, 8.0, -24.0)); add_child(arka)
+		var cati := MeshInstance3D.new(); var b3 := BoxMesh.new(); b3.size = Vector3(y[1], 0.6, 16.0); cati.mesh = b3
+		cati.material_override = _malzeme(Color(0.85, 0.87, 0.9), 0.6)
+		cati.transform = t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(8)), Vector3(0, 17.0, -17.0)); add_child(cati)
+		# LED reklam panosu
+		var led := MeshInstance3D.new(); var b4 := BoxMesh.new(); b4.size = Vector3(y[1] - 14.0, 0.9, 0.25); led.mesh = b4
+		led.material_override = _malzeme(Color(0.1, 0.35, 0.75), 0.4, 0.55)
+		led.transform = t * Transform3D(Basis(), Vector3(0, 0.45, 2.5)); add_child(led)
+		var sira := 20; var sutun := int(y[1] / 0.62)
+		for r in sira:
+			for c in sutun:
+				if randf() < 0.12: continue
+				var lx: float = -y[1] / 2.0 + 0.31 + c * 0.62 + randf_range(-0.08, 0.08)
+				var ld := 1.0 + r * 1.12
+				var yuk := 1.6 + ld * tan(deg_to_rad(28)) * 1.0
+				yerler.append([t * Transform3D(Basis(Vector3.UP, randf_range(-0.2, 0.2)), Vector3(lx, yuk + 0.3, -ld)), r])
+	kalabalik.instance_count = yerler.size()
+	var renkler := [Color(0.85, 0.12, 0.12), Color(0.95, 0.95, 0.95), Color(0.12, 0.25, 0.75), Color(0.2, 0.2, 0.22), Color(0.95, 0.8, 0.2)]
+	for i in yerler.size():
+		kalabalik.set_instance_transform(i, yerler[i][0])
+		var c: Color = renkler[0 if randf() < 0.45 else (2 if randf() < 0.5 else randi() % renkler.size())]
+		kalabalik.set_instance_color(i, c.darkened(randf_range(0.0, 0.35)))
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = kalabalik
+	var km := StandardMaterial3D.new(); km.vertex_color_use_as_albedo = true; km.roughness = 0.9
+	mmi.material_override = km; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	# ışık kuleleri
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			var kule := _kutu(Vector3(0.8, 34, 0.8), Vector3(sx * (SAHA_X + 14), 17, sz * (SAHA_Z + 16)), beton)
+			kule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_kutu(Vector3(5, 3, 0.6), Vector3(sx * (SAHA_X + 14), 34.5, sz * (SAHA_Z + 16)), _malzeme(Color(1, 0.98, 0.9), 0.3, 2.5), false)
+	# saha kenarı koyu zemin
+	_kutu(Vector3(170, 0.1, 6), Vector3(0, -0.04, SAHA_Z + 6.5), _malzeme(Color(0.13, 0.3, 0.12), 1.0), false)
+
+func _kaleler():
+	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
+	var ag := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_disabled, unshaded;
+uniform float aralik = 0.12;
+void fragment(){
+	vec2 g = abs(fract(UV * vec2(60.0, 20.0)) - 0.5);
+	float w = 0.08 + fwidth(UV.x * 60.0) * 0.8;
+	float a = 1.0 - min(smoothstep(0.5 - w, 0.5, g.x) + smoothstep(0.5 - w, 0.5, g.y), 1.0);
+	ALBEDO = vec3(0.95);
+	ALPHA = (1.0 - a) * 0.75;
+}"""
+	ag.shader = sh
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * SAHA_X
+		for sz in [-1.0, 1.0]:
+			var d := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.06; c.bottom_radius = 0.06; c.height = 2.44
+			d.mesh = c; d.material_override = beyaz; d.position = Vector3(x, 1.22, sz * 3.66); add_child(d)
+		var ust := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = 0.06; c2.bottom_radius = 0.06; c2.height = 7.44
+		ust.mesh = c2; ust.material_override = beyaz; ust.position = Vector3(x, 2.44, 0); ust.rotation_degrees = Vector3(90, 0, 0); add_child(ust)
+		# ağ: arka, üst, iki yan
+		var derin := 1.9
+		var parcalar := [
+			[Vector2(7.32, 2.44), Vector3(x + sx * derin, 1.22, 0), Vector3(0, 90, 0)],
+			[Vector2(7.32, derin), Vector3(x + sx * derin / 2.0, 2.44, 0), Vector3(90, 90, 0)],
+			[Vector2(derin, 2.44), Vector3(x + sx * derin / 2.0, 1.22, 3.66), Vector3(0, 0, 0)],
+			[Vector2(derin, 2.44), Vector3(x + sx * derin / 2.0, 1.22, -3.66), Vector3(0, 0, 0)],
+		]
+		for pc in parcalar:
+			var n := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = pc[0]; n.mesh = q
+			n.material_override = ag; n.position = pc[1]; n.rotation_degrees = pc[2]
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(n)
+
+# ───────────────────────── TAKIMLAR ─────────────────────────
+func _forma(renk: Color, sort: Color, tozluk: Color) -> Dictionary:
+	var sahne: PackedScene = load("res://assets/oyuncu.glb")
+	var ornek := sahne.instantiate()
+	var d := {}
+	for mi in ornek.find_children("*", "MeshInstance3D", true, false):
+		var orj: Material = mi.mesh.surface_get_material(0)
+		if orj == null: continue
+		var yeni: StandardMaterial3D = (orj as StandardMaterial3D).duplicate() if orj is StandardMaterial3D else null
+		if yeni == null: continue
+		match String(mi.name):
+			"Forma": yeni.albedo_color = renk
+			"Sort": yeni.albedo_color = sort
+			"Tozluk": yeni.albedo_color = tozluk
+			_: continue
+		d[String(mi.name)] = yeni
+	ornek.free()
+	return d
+
+func _yerinde_animasyon(sahne: PackedScene):
+	# Kalça konum izinde yatay kayma (root motion) sıfırlanır: oyuncu yerini kod belirler.
+	var o := sahne.instantiate()
+	var ap: AnimationPlayer = o.find_child("AnimationPlayer", true, false)
+	var donen := ["Atak_Bekleme", "Kosu", "Kosu_Geri", "Top_Surme", "Kaleci_Bekleme"]
+	for ad in ap.get_animation_list():
+		var a: Animation = ap.get_animation(ad)
+		a.loop_mode = Animation.LOOP_LINEAR if donen.has(ad) else Animation.LOOP_NONE
+		for i in a.get_track_count():
+			if a.track_get_type(i) == Animation.TYPE_POSITION_3D and String(a.track_get_path(i)).ends_with(":Hips"):
+				if a.track_get_key_count(i) == 0: continue
+				var ilk: Vector3 = a.track_get_key_value(i, 0)
+				for k in a.track_get_key_count(i):
+					var v: Vector3 = a.track_get_key_value(i, k)
+					a.track_set_key_value(i, k, Vector3(ilk.x, v.y, ilk.z))
+	o.free()
+
+func _takimlar():
+	var sahne: PackedScene = load("res://assets/oyuncu.glb")
+	_yerinde_animasyon(sahne)
+	var ev_r := _forma(Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.82, 0.08, 0.1))
+	var ev_k := _forma(Color(0.15, 0.8, 0.35), Color(0.1, 0.1, 0.1), Color(0.15, 0.8, 0.35))
+	var dep_r := _forma(Color(0.1, 0.25, 0.8), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95))
+	var dep_k := _forma(Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1))
+	for t in [1, -1]:
+		for i in DIZILIS.size():
+			var o = Oyuncu.new()
+			o.takim = t; o.no = i + 1; o.mevki = DIZILIS[i][0]
+			o.taban = DIZILIS[i][1] * Vector3(t, 1, t)
+			add_child(o)
+			o.kur(sahne, (ev_k if o.mevki == "K" else ev_r) if t == 1 else (dep_k if o.mevki == "K" else dep_r))
+			oyuncular.append(o)
+			(ev if t == 1 else dep).append(o)
+	halka = MeshInstance3D.new()
+	var tm := TorusMesh.new(); tm.inner_radius = 0.55; tm.outer_radius = 0.68; tm.rings = 32; tm.ring_segments = 6
+	halka.mesh = tm; halka.scale = Vector3(1, 0.05, 1)
+	halka.material_override = _malzeme(Color(1.0, 0.85, 0.15), 0.4, 1.2)
+	halka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(halka)
+	kontrol = ev[10]
+
+# ───────────────────────── OYUN AKIŞI ─────────────────────────
+func _baslama_vurusu(baslayan: int):
+	for o in oyuncular:
+		var p: Vector3 = o.taban
+		o.position = p; o.hiz = Vector3.ZERO; o.kilit = 0.0; o.kayiyor = 0.0; o.dalis = 0.0
+		o.rotation.y = PI / 2 if o.takim == 1 else -PI / 2
+	var takim = ev if baslayan == 1 else dep
+	var f = takim[9]
+	f.position = Vector3(-0.6 * baslayan, 0, 0.3)
+	takim[10].position = Vector3(-2.0 * baslayan, 0, -6)
+	top.position = Vector3(0, Top.R, 0); top.hiz = Vector3.ZERO; top.donus = Vector3.ZERO
+	top.sahip = null; top.golde = false; top.disarida = false
+	durum = "baslama"; durum_sure = 1.2; duran_tur = "baslama"
+	duran_oyuncu = f
+	if baslayan == 1: kontrol = f
+
+func _gol_oldu(taraf: int):
+	if durum != "oyun": return
+	var atan := 1 if taraf == 1 else -1
+	if atan == 1: skor[0] += 1
+	else: skor[1] += 1
+	durum = "gol"; durum_sure = 3.5
+	hud.goster("GOL!", 3.0)
+	var son = top.son_dokunan
+	if son != null and son.takim == atan: son.tek("Sevinc_Kollar_Havada", 3.0)
+
+func _out_oldu(p: Vector3, son):
+	if durum != "oyun": return
+	_ist["out"] += 1
+	var son_takim: int = son.takim if son != null else 1
+	var alan := -son_takim
+	durum = "duran"; durum_sure = 1.2
+	var nokta := Vector3(clamp(p.x, -SAHA_X, SAHA_X), Top.R, clamp(p.z, -SAHA_Z, SAHA_Z))
+	if abs(p.z) > SAHA_Z:            # taç
+		duran_tur = "tac"; nokta.z = sign(p.z) * (SAHA_Z + 0.4)
+	else:
+		var kendi_kalesi := -alan * SAHA_X   # alan takımın kendi kale çizgisi
+		if sign(p.x) == sign(kendi_kalesi):
+			duran_tur = "kale"; nokta = Vector3(sign(p.x) * (SAHA_X - 5.5), Top.R, 4.0 * sign(p.z))
+		else:
+			duran_tur = "korner"; nokta = Vector3(sign(p.x) * (SAHA_X - 0.3), Top.R, sign(p.z) * (SAHA_Z - 0.3))
+	var takim = ev if alan == 1 else dep
+	var en = null; var ed := 1e9
+	for o in takim:
+		if duran_tur == "kale" and o.mevki != "K": continue
+		if duran_tur != "kale" and o.mevki == "K": continue
+		var d: float = o.position.distance_to(nokta)
+		if d < ed: ed = d; en = o
+	duran_oyuncu = en
+	en.position = nokta - Vector3(sign(nokta.x) * 0.6 if duran_tur != "tac" else 0.0, 0, sign(nokta.z) * 0.6 if duran_tur == "tac" else 0.0)
+	en.hiz = Vector3.ZERO
+	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
+	if alan == 1: kontrol = en
+	hud.goster({"tac": "TAÇ", "kale": "KALE VURUŞU", "korner": "KORNER"}[duran_tur], 1.2)
+
+func _physics_process(dt: float):
+	_fps_t += dt
+	if _fps_t > 0.5:
+		_fps_t = 0.0
+		hud.fps_metin = "%d FPS" % Engine.get_frames_per_second()
+	if hud.yeniden_bas:
+		hud.yeniden_bas = false
+		skor = [0, 0]; sure = 0.0; _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
+	if demo and int(sure * 60.0) % 1200 == 0 and durum == "oyun": print("dk %d skor %s %s" % [int(sure / MAC_DAKIKA_SN), skor, _ist])
+	hud.skor = "EV  %d - %d  DEP" % [skor[0], skor[1]]
+	hud.dakika = "%d'" % min(90, int(sure / MAC_DAKIKA_SN) + 1)
+	match durum:
+		"oyun":
+			sure += dt
+			if sure >= 90.0 * MAC_DAKIKA_SN:
+				durum = "bitti"; hud.goster("MAÇ BİTTİ", 99.0)
+		"gol":
+			durum_sure -= dt
+			if durum_sure <= 0.0:
+				_baslama_vurusu(-1 if top.position.x > 0 else 1)
+		"baslama", "duran":
+			durum_sure -= dt
+	_kullanici(dt)
+	_yapay_zeka(dt)
+	_top_kontrol(dt)
+	top.adim(dt)
+	_kamera(dt)
+	if kontrol != null:
+		halka.position = Vector3(kontrol.position.x, 0.03, kontrol.position.z)
+	hud.savunma = top.sahip == null and top.son_dokunan != null and top.son_dokunan.takim == -1 or (top.sahip != null and top.sahip.takim == -1)
+
+func _duran_bekliyor() -> bool:
+	return durum == "baslama" or durum == "duran"
+
+# ───────────────────────── KULLANICI ─────────────────────────
+func _kullanici(dt: float):
+	if demo or kontrol == null:
+		return
+	var j: Vector2 = hud.joy
+	var yon := Vector3(j.x, 0, j.y)
+	kontrol.kos = hud.kos_basili
+	if hud.degistir_bas:
+		hud.degistir_bas = false
+		_oyuncu_degistir()
+	var toplu: bool = top.sahip == kontrol
+	if _duran_bekliyor():
+		if kontrol == duran_oyuncu:
+			kontrol.hiz = Vector3.ZERO
+			if yon.length() > 0.2: kontrol.rotation.y = atan2(yon.x, yon.z)
+			if durum_sure <= 0.0 and (hud.pas_bas or hud.sut_birakti >= 0.0):
+				var g: float = hud.sut_birakti
+				hud.pas_bas = false; hud.sut_birakti = -1.0
+				durum = "oyun"
+				if g >= 0.0: _sut(kontrol, g, yon)
+				else: _pas(kontrol, yon)
+		else:
+			hud.pas_bas = false; hud.sut_birakti = -1.0
+		return
+	if toplu:
+		kontrol.surus(dt, yon * 8.0, true)
+		if hud.pas_bas:
+			hud.pas_bas = false
+			_pas(kontrol, yon)
+		elif hud.sut_birakti >= 0.0:
+			var g2: float = hud.sut_birakti; hud.sut_birakti = -1.0
+			_sut(kontrol, g2, yon)
+	else:
+		var hedef := yon * 8.0
+		if hud.pas_basili and top.sahip != null and top.sahip.takim == -1:   # BASKI: topa otomatik yaklaş
+			var t: Vector3 = top.tahmin(0.35)
+			hedef = (t - kontrol.position).normalized() * 8.0
+		elif hud.pas_bas and (top.sahip == null or top.sahip.takim == 1):
+			pass
+		hud.pas_bas = false
+		if hud.sut_birakti >= 0.0:
+			hud.sut_birakti = -1.0
+			kontrol.kay()
+		kontrol.surus(dt, hedef, false)
+		if yon.length() < 0.1: kontrol.bak(top.position, dt)
+
+func _oyuncu_degistir():
+	var en = null; var ed := 1e9
+	var t: Vector3 = top.tahmin(0.5)
+	for o in ev:
+		if o == kontrol or o.mevki == "K": continue
+		var d: float = o.position.distance_to(t)
+		if d < ed: ed = d; en = o
+	if en != null: kontrol = en
+
+# ───────────────────────── VURUŞLAR ─────────────────────────
+func _pas(o, yon: Vector3):
+	var bak: Vector3 = yon.normalized() if yon.length() > 0.2 else o.ileri()
+	var takim = ev if o.takim == 1 else dep
+	var en = null; var ep := -1e9
+	for t in takim:
+		if t == o: continue
+		var d: Vector3 = t.position - o.position; d.y = 0
+		var m := d.length()
+		if m < 3.0 or m > 55.0: continue
+		var aci := bak.dot(d / m)
+		if aci < 0.35: continue
+		var ilerleme: float = (t.position.x - o.position.x) * o.takim
+		var bos: float = min(_en_yakin_rakip(t), 8.0)
+		var puan := aci * 22.0 - m * 0.3 + ilerleme * 0.45 + bos * 1.6 - _kapali(o.position, t.position, -o.takim) * 18.0
+		if puan > ep: ep = puan; en = t
+	var hedef: Vector3
+	if en != null:
+		hedef = en.position + en.hiz * 0.55
+		if o.takim == 1 and not demo and o == kontrol: kontrol = en
+	else:
+		hedef = o.position + bak * 18.0
+	var d2: Vector3 = hedef - o.position; d2.y = 0
+	var mesafe: float = d2.length()
+	var v: Vector3
+	if mesafe > 32.0:   # havadan
+		var aci2 := deg_to_rad(28.0)
+		var hz := sqrt(9.81 * mesafe / sin(2.0 * aci2)) * 1.07
+		v = d2.normalized() * hz * cos(aci2) + Vector3.UP * hz * sin(aci2)
+	else:
+		var son := 5.0
+		var hz2: float = min(sqrt(son * son + 2.0 * (Top.YUVARLANMA + 0.5) * mesafe), 26.0)
+		v = d2.normalized() * hz2
+	_ist["pas"] += 1
+	o.tek("Pas", 0.45, 1.3)
+	o.vurus_bekle = 0.35
+	top.position = o.position + o.ileri() * 0.45 + Vector3(0, Top.R, 0)
+	top.vur(v, Vector3.ZERO, o)
+
+func _sut(o, guc: float, yon: Vector3):
+	var hx: float = SAHA_X * o.takim
+	var nisan_z: float = clamp(o.position.z * -0.15 + (yon.z * 3.2 if yon.length() > 0.2 else randf_range(-2.5, 2.5)), -3.4, 3.4)
+	var hedef := Vector3(hx, 0, nisan_z)
+	var d: Vector3 = hedef - o.position; d.y = 0
+	var hz: float = lerp(15.0, 31.0, guc)
+	var yuk: float = lerp(0.6, 6.0, guc * guc) + d.length() * 0.035
+	var v: Vector3 = d.normalized() * hz + Vector3.UP * yuk
+	var falso := Vector3(0, -sign(nisan_z - o.position.z) * 6.0 * guc, 0)
+	_ist["sut"] += 1
+	o.tek("Kosarak_Sut" if o.hiz.length() > 2.0 else "Sut_1", 0.6, 1.25)
+	o.vurus_bekle = 0.4
+	top.position = o.position + o.ileri() * 0.5 + Vector3(0, Top.R, 0)
+	top.vur(v, falso, o)
+
+func _kapali(a: Vector3, b: Vector3, rakip: int) -> float:
+	# a→b pas yolunda rakip var mı (0..1)
+	var en := 0.0
+	var takim = ev if rakip == 1 else dep
+	var ab := b - a; ab.y = 0; var L := ab.length()
+	if L < 0.1: return 0.0
+	var u := ab / L
+	for r in takim:
+		var ar: Vector3 = r.position - a; ar.y = 0
+		var t: float = clamp(ar.dot(u), 0.0, L)
+		var dik := (ar - u * t).length()
+		if t > 1.0 and dik < 2.5: en = max(en, 1.0 - dik / 2.5)
+	return en
+
+# ───────────────────────── TOP KONTROLÜ ─────────────────────────
+func _top_kontrol(dt: float):
+	if durum == "gol" or durum == "bitti": return
+	var s = top.sahip
+	if s != null:
+		# sürme: top ayağın önünde; hızlanınca daha önde (kaptırması kolaylaşır)
+		var h: float = s.hiz.length()
+		var on := 0.5 + 0.32 * h / 7.0 + 0.08 * sin(Time.get_ticks_msec() * 0.012 * max(h, 1.0) / 5.0)
+		var hedef: Vector3 = s.position + s.ileri() * on
+		top.position = top.position.lerp(Vector3(hedef.x, Top.R, hedef.z), clamp(14.0 * dt, 0.0, 1.0))
+		top.hiz = s.hiz
+		# rakip baskısı: yakındaki rakip topu çalabilir
+		for r in oyuncular:
+			if r.takim == s.takim or r.mevki == "K": continue
+			var d: float = r.position.distance_to(top.position)
+			if r.kayiyor > 0.0 and d < 1.5:
+				top.vur((top.position - s.position).normalized() * 3.0 + r.hiz * 0.6 + Vector3.UP * 0.5, Vector3.ZERO, r)
+				s.vurus_bekle = 0.6
+				return
+			if d < 1.05:
+				var yuz: float = r.ileri().dot((top.position - r.position).normalized())
+				var olas: float = 2.2 * dt * (1.0 if yuz > 0.3 else 0.35) * (1.6 if s.kos else 1.0)
+				if randf() < olas:
+					_ist["kapma"] += 1
+					top.sahip = r; top.son_dokunan = r; r.vurus_bekle = 0.0; s.vurus_bekle = 0.5
+					if r.takim == 1 and not demo: kontrol = r
+					return
+		return
+	if top.position.y > 1.9: return
+	var en = null; var ed := 1e9
+	for o in oyuncular:
+		if o.vurus_bekle > 0.0 or o.kayiyor > 0.0: continue
+		var d: float = Vector2(o.position.x - top.position.x, o.position.z - top.position.z).length()
+		var menzil := 0.8
+		if o.mevki == "K" and _ceza_sahasinda(o, top.position): menzil = 1.3 if o.dalis <= 0.0 else 1.9
+		elif top.position.y > 0.5: continue
+		var goreli: float = (top.hiz - o.hiz).length()
+		if goreli > 24.0 and o.mevki != "K": continue
+		if o.mevki == "K" and top.hiz.length() > 17.0 and d > 0.85 and randf() < 0.04: continue   # sert ve köşeye: kaleci yetişemeyebilir
+		if d < menzil and d < ed: ed = d; en = o
+	if en != null:
+		if en.mevki == "K" and top.hiz.length() > 22.0 and randf() < 0.45:   # sert şutta çelme
+			top.hiz = Vector3(-top.hiz.x * 0.3, abs(top.hiz.y) * 0.3 + 2.0, top.hiz.z * 0.4 + randf_range(-4, 4))
+			top.son_dokunan = en; en.vurus_bekle = 0.4
+			return
+		top.sahip = en; top.son_dokunan = en
+		if en.mevki == "K": en.tek("Kaleci_Top_Tutma", 0.8); _ist["kaleci"] += 1
+		if en.takim == 1 and not demo: kontrol = en if en.mevki != "K" else kontrol
+
+func _ceza_sahasinda(o, p: Vector3) -> bool:
+	var kale: float = -o.takim * SAHA_X
+	return abs(p.x - kale) < 16.5 and abs(p.z) < 20.16
+
+# ───────────────────────── YAPAY ZEKÂ ─────────────────────────
+func _yapay_zeka(dt: float):
+	var sahip = top.sahip
+	var hucum := 0
+	if sahip != null: hucum = sahip.takim
+	elif top.son_dokunan != null: hucum = top.son_dokunan.takim
+	# her takımın baskıcısı (topa en çabuk ulaşan) ve yol kesicisi
+	for t in [1, -1]:
+		var takim = ev if t == 1 else dep
+		var en = null; var es := 1e9; var ikinci = null; var es2 := 1e9
+		for o in takim:
+			if o.mevki == "K": continue
+			var s := _varis(o)
+			if s < es: ikinci = en; es2 = es; en = o; es = s
+			elif s < es2: ikinci = o; es2 = s
+		_baskici[t] = en
+		_engelci[t] = ikinci if (sahip != null and sahip.takim != t) else null
+	for o in oyuncular:
+		if o == kontrol and not demo: continue
+		if _duran_bekliyor():
+			_duran_ai(o, dt)
+			continue
+		if o.mevki == "K":
+			_kaleci(o, dt)
+			continue
+		if sahip == o:
+			_topla_karar(o, dt)
+			continue
+		var hedef: Vector3
+		var kos := false
+		if sahip == null and _baskici[o.takim] == o:
+			hedef = top.tahmin(min(_varis(o), 1.5)); kos = true
+		elif sahip != null and sahip.takim != o.takim and _baskici[o.takim] == o:
+			# pres: sürücünün gideceği yeri tahmin ederek kovala; geride kaldıysa kale tarafını kes
+			var on: Vector3 = sahip.position + sahip.hiz * min(0.8, o.position.distance_to(sahip.position) / 9.0)
+			var kale := Vector3(-o.takim * SAHA_X, 0, 0)
+			if (o.position - kale).length() > (sahip.position - kale).length() + 1.0:
+				on = sahip.position + (kale - sahip.position).normalized() * 2.5
+			hedef = on; kos = true
+		elif sahip != null and sahip.takim != o.takim and _engelci[o.takim] == o:
+			var kale2 := Vector3(-o.takim * SAHA_X, 0, 0)
+			hedef = sahip.position + (kale2 - sahip.position).normalized() * 4.0; kos = true
+		else:
+			hedef = _bolge(o, hucum)
+			kos = o.position.distance_to(hedef) > 8.0
+		var fark: Vector3 = hedef - o.position; fark.y = 0
+		var istek: Vector3 = fark.normalized() * min(fark.length() * 1.6, 8.0) if fark.length() > 0.4 else Vector3.ZERO
+		o.kos = kos
+		o.surus(dt, istek, false)
+		if istek == Vector3.ZERO: o.bak(top.position, dt)
+
+func _varis(o) -> float:
+	var t := 0.0
+	for i in 4:
+		var p: Vector3 = top.tahmin(t)
+		t = Vector2(p.x - o.position.x, p.z - o.position.z).length() / 7.0
+	return t
+
+func _bolge(o, hucum: int) -> Vector3:
+	var b: Vector3 = o.taban
+	var tx: float = top.position.x
+	var ileri: float = 0.0
+	if hucum == o.takim: ileri = 13.0 if o.mevki != "D" else 8.0
+	elif hucum == -o.takim: ileri = -3.0
+	var x: float = b.x * 0.55 + tx * 0.5 + ileri * o.takim
+	var z: float = b.z * 0.9 + top.position.z * 0.22
+	if o.mevki == "D":   # savunma hattı kendi yarısında fazla öne çıkmaz
+		x = clamp(x, -50.0, 12.0) if o.takim == 1 else clamp(x, -12.0, 50.0)
+	if o.mevki == "F" and hucum == o.takim:   # forvetler son savunmacı hizasına
+		var son := _son_savunmaci(-o.takim)
+		x = min(x, son - 0.5) if o.takim == 1 else max(x, son + 0.5)
+	return Vector3(clamp(x, -50.0, 50.0), 0, clamp(z, -32.0, 32.0))
+
+func _son_savunmaci(t: int) -> float:
+	var takim = ev if t == 1 else dep
+	var v := 0.0 if t == 1 else 0.0
+	var ilk := true
+	for o in takim:
+		if o.mevki == "K": continue
+		if ilk or (o.position.x < v if t == 1 else o.position.x > v): v = o.position.x; ilk = false
+	return v
+
+func _topla_karar(o, dt: float):
+	var kale := Vector3(o.takim * SAHA_X, 0, 0)
+	var mesafe: float = o.position.distance_to(kale)
+	_karar[o] = _karar.get(o, 0.0) - dt
+	var baski := _en_yakin_rakip(o)
+	if _karar[o] <= 0.0:
+		_karar[o] = randf_range(0.25, 0.5)
+		if mesafe < 27.0 and abs(o.position.z) < 20.0 and (baski < 4.0 or mesafe < 18.0 or randf() < 0.3):
+			_sut(o, clamp(0.4 + mesafe / 40.0, 0.5, 0.92), Vector3(0, 0, randf_range(-1, 1)))
+			return
+		if baski < 2.6 or (baski < 4.5 and randf() < 0.35) or randf() < 0.05:
+			_pas(o, (kale - o.position).normalized().lerp(Vector3(0, 0, randf_range(-1, 1)), 0.45))
+			return
+	# topla ilerle: kaleye doğru, yakın rakipten kaç
+	var yon: Vector3 = (kale - o.position).normalized()
+	for r in (dep if o.takim == 1 else ev):
+		var d: Vector3 = o.position - r.position; d.y = 0
+		var m := d.length()
+		if m < 6.0 and m > 0.1: yon += d / m * (6.0 - m) / 6.0 * 0.9
+	o.kos = baski > 4.0
+	o.surus(dt, yon.normalized() * 7.5, true)
+
+func _en_yakin_rakip(o) -> float:
+	var en := 1e9
+	for r in (dep if o.takim == 1 else ev):
+		en = min(en, r.position.distance_to(o.position))
+	return en
+
+func _kaleci(o, dt: float):
+	var kale := Vector3(-o.takim * SAHA_X, 0, 0)
+	if top.sahip == o:
+		_karar[o] = _karar.get(o, 1.2) - dt
+		o.surus(dt, Vector3.ZERO, true)
+		if _karar[o] <= 0.0:
+			_karar[o] = 1.2
+			_pas(o, Vector3(o.takim, 0, randf_range(-0.6, 0.6)))
+		return
+	var hedef: Vector3 = kale + (top.position - kale).normalized() * clamp(top.position.distance_to(kale) * 0.12, 1.0, 5.0)
+	hedef.z = clamp(hedef.z, -3.2, 3.2)
+	# şut geliyor mu: top kaleye doğru hızlı
+	var v: Vector3 = top.hiz
+	if top.sahip == null and sign(v.x) == sign(kale.x) and abs(v.x) > 8.0 and o.dalis <= 0.0:
+		var t: float = (kale.x - top.position.x) / v.x
+		if t > 0.0 and t < 1.2:
+			var gz: float = top.position.z + v.z * t
+			if abs(gz) < 4.2 and abs(gz - o.position.z) > 1.0 and t < 0.6:
+				o.dal(Vector3(0, 0, clamp((gz - o.position.z) / max(t, 0.25), -6.0, 6.0)))
+				return
+			hedef.z = clamp(gz, -3.4, 3.4)
+	var fark: Vector3 = hedef - o.position; fark.y = 0
+	o.kos = fark.length() > 3.0
+	o.surus(dt, fark.normalized() * min(fark.length() * 3.0, 7.0) if fark.length() > 0.2 else Vector3.ZERO, false)
+	o.bak(top.position, dt)
+
+func _duran_ai(o, dt: float):
+	if o == duran_oyuncu:
+		o.hiz = Vector3.ZERO
+		o.bak(top.position + Vector3(o.takim * 10.0, 0, -sign(top.position.z) * 10.0), dt)
+		if durum_sure <= 0.0 and (o.takim == -1 or demo):
+			durum = "oyun"
+			if duran_tur == "korner":
+				_pas(o, Vector3(0, 0, -sign(o.position.z)))
+			else:
+				_pas(o, Vector3(o.takim, 0, 0))
+		return
+	var hedef := _bolge(o, duran_oyuncu.takim if duran_oyuncu != null else 0)
+	if o.mevki == "K": hedef = Vector3(-o.takim * (SAHA_X - 1.0), 0, 0)
+	var fark: Vector3 = hedef - o.position; fark.y = 0
+	o.kos = false
+	o.surus(dt, fark.normalized() * min(fark.length(), 5.0) if fark.length() > 0.5 else Vector3.ZERO, false)
+	if fark.length() <= 0.5: o.bak(top.position, dt)
+
+# ───────────────────────── KAMERA ─────────────────────────
+func _kamera(dt: float):
+	var hedef := Vector3(clamp(top.position.x * 0.92, -44.0, 44.0), 0, top.position.z * 0.55)
+	_kam_hedef = _kam_hedef.lerp(hedef, clamp(2.6 * dt, 0.0, 1.0))
+	var yer := Vector3(_kam_hedef.x, 16.5, 31.0 + _kam_hedef.z * 0.3)
+	kamera.position = kamera.position.lerp(yer, clamp(3.0 * dt, 0.0, 1.0))
+	kamera.look_at(Vector3(_kam_hedef.x, 0.0, _kam_hedef.z - 3.0))
