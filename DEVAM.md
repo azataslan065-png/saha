@@ -7,7 +7,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 2. Adım senkronu: animasyonların doğal hızını ölç, oynatma hızı = gerçek hız / doğal hız; yürüme klibi; BlendSpace1D (bekle-yürü-koş-depar); ayak kayması ölçümü
 - [x] 3. Kamera: taç tarafında top ve oyuncular görünür; duran top kamerası
 - [x] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
-- [ ] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) + zorunlu güncelleme
+- [x] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) — zorunlu güncelleme 14. adıma (APK geçişi) bırakıldı
 - [ ] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
 - [ ] 7. Takım: kadro, diziliş (5), kaptan, forma (renk), transfer piyasası, SL
 - [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
@@ -18,7 +18,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 5: giriş ekranı + bakım.
+Adım 6: ana menü (Takım · Antrenman · Ayarlar; Lig/Arkadaş gizli). Giriş testleri: --giris-goster [--giris-panel | --bakim-goster].
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.
@@ -28,4 +28,5 @@ Adım 5: giriş ekranı + bakım.
 - Çözüm: evre bükme (ayak yerdeyken tempo = hız/doğal hız, uçuşta tempo hedef adım sıklığına göre). IK ile adım uzatma bacak boyuna takıldı (≥5 m/s'de kötüleştirdi) → kapalı, TwoBoneIK3D kurulu duruyor.
 - Adım 3 kök neden: yayın kamerası z=31'de, yani yakın taç çizgisinin (z=34) İÇİNDEYDİ → top o çizgide kameranın altında kalıyordu. Kamera tribüne (z≈39–44) alındı, yakın tribün kaldırıldı (yerine LED + duvar).
 - Veri yolları (saha.html ile aynı): test/sahaVeri/activeDisplayLeague → leaguesMeta yedeği → test/sahaVeri/leagues/<lig>/teams (name, kitHome1/2, kitAway1/2, kitShortsHome/Away, squad.starting[{name,number,position}], formation), test/sahaFormalar/<tid> {ic:{a,b,sort}, dep:{...}}. Okuma için anonim oturum (refresh token user://oturum.cfg).
+- Giriş (adım 5): profil = "v_" + tr küçük ad ([^a-z0-9çğıöşü]→_), userProfiles/<profil>.authEposta + şifre "SAHA·"+pw → Identity Toolkit signInWithPassword; kimlik/<uid> = {p, ts}; yenileme anahtarı user://oturum.cfg [k]. Bakım: globalConfig/maintenanceSaha (manualState/enabled/startAt/endAt) + bakimSahaIzinli/<profil> + allowedUsers. Giriş görseli: sahaGorunum/girisArkaplan, yedek assets/arayuz/giris.jpg.
 - Hızlar: koşu 5,0, depar 7,0, topla 4,5 / 6,3 m/s.

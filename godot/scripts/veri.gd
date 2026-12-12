@@ -16,6 +16,10 @@ signal hata(mesaj: String)
 
 var durum := "bekliyor"        # bekliyor, baglaniyor, hazir, cevrimdisi, ornek
 var _id_token := ""
+var profil := ""               # saha.html benimUid: "v_" + ad (visitorIdFromNameSaha)
+var ad := ""
+var uid := ""
+var kullanici_oturumu := false # true: isim/şifreyle girilmiş hesap; false: anonim
 
 func baslat(ornek_dosya := ""):
 	if ornek_dosya != "":
@@ -96,8 +100,26 @@ func _istek(url: String, govde := "", yontem := HTTPClient.METHOD_GET) -> Varian
 	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] < 200 or r[1] >= 300: return null
 	return JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8())
 
+var _oturum_suruyor := false
 func _oturum() -> bool:
+	while _oturum_suruyor: await get_tree().process_frame   # aynı anda iki anonim hesap açılmasın
+	if _id_token != "": return true
+	_oturum_suruyor = true
+	var ok: bool = await _oturum_ac()
+	_oturum_suruyor = false
+	return ok
+
+func _oturum_ac() -> bool:
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	var ky := String(cfg.get_value("k", "yenile", ""))
+	if ky != "":   # isim/şifreyle bir kez girilmiş hesap: şifre sorulmaz (saha.html "dokun-başla" ile aynı)
+		var rk = await _istek("https://securetoken.googleapis.com/v1/token?key=" + API_KEY,
+			JSON.stringify({"grant_type": "refresh_token", "refresh_token": ky}), HTTPClient.METHOD_POST)
+		if rk is Dictionary and rk.has("id_token"):
+			_id_token = rk.id_token; uid = String(rk.get("user_id", ""))
+			profil = String(cfg.get_value("k", "profil", "")); ad = String(cfg.get_value("k", "ad", ""))
+			kullanici_oturumu = true
+			return true
 	var yenile := String(cfg.get_value("o", "yenile", ""))
 	if yenile != "":
 		var r = await _istek("https://securetoken.googleapis.com/v1/token?key=" + API_KEY,
@@ -114,3 +136,99 @@ func _oturum() -> bool:
 
 func _oku(yol: String) -> Variant:
 	return await _istek("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token])
+
+# ───────── HESAP (adım 5): saha.html / ortak.js SahaKimlik ile aynı hesap ─────────
+static func tr_kucuk(m: String) -> String:
+	return m.replace("İ", "i").replace("I", "ı").to_lower()
+
+static func profil_kimligi(isim: String) -> String:
+	var k := tr_kucuk(isim)
+	var cik := ""
+	for c in k:
+		cik += c if ("abcdefghijklmnopqrstuvwxyz0123456789çğıöşü".contains(c)) else "_"
+	return "v_" + cik
+
+func hatirlanan_ad() -> String:
+	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	return String(cfg.get_value("k", "ad", ""))
+
+# Sonuç: {durum: "ok" | "hatali" | "yok" | "tasinmamis" | "ag"}
+func giris(isim: String, sifre: String) -> Dictionary:
+	isim = isim.strip_edges()
+	if isim == "" or sifre == "": return {"durum": "hatali"}
+	if not await _oturum(): return {"durum": "ag"}
+	var p := profil_kimligi(isim)
+	var kayit = await _oku("userProfiles/" + p)
+	if kayit == null: return {"durum": "yok"}
+	if not (kayit is Dictionary) or String(kayit.get("authEposta", "")) == "": return {"durum": "tasinmamis"}
+	var r = await _istek("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY,
+		JSON.stringify({"email": kayit.authEposta, "password": "SAHA·" + sifre, "returnSecureToken": true}), HTTPClient.METHOD_POST)
+	if not (r is Dictionary) or not r.has("idToken"): return {"durum": "hatali"}
+	_id_token = r.idToken; uid = String(r.get("localId", "")); profil = p; ad = String(kayit.get("ad", isim)) if String(kayit.get("ad", "")) != "" else isim
+	kullanici_oturumu = true
+	# kimlik bağı (kurallar için): kimlik/{uid} = {p, ts} — saha.html her girişte tazeler
+	await _istek("%s/%skimlik/%s.json?auth=%s" % [DB, ONEK, uid, _id_token], JSON.stringify({"p": p, "ts": Time.get_unix_time_from_system() * 1000.0}), HTTPClient.METHOD_PUT)
+	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	cfg.set_value("k", "yenile", r.get("refreshToken", "")); cfg.set_value("k", "profil", p); cfg.set_value("k", "ad", ad); cfg.save(OTURUM_DOSYA)
+	return {"durum": "ok"}
+
+func cikis():
+	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	if cfg.has_section("k"): cfg.erase_section("k")
+	cfg.save(OTURUM_DOSYA)
+	_id_token = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""
+
+# Kayıtlı hesapla şifresiz giriş (dokun-başla). false: kayıtlı hesap yok / süresi dolmuş
+func kayitli_giris() -> bool:
+	_id_token = ""
+	var ok: bool = await _oturum()
+	return ok and kullanici_oturumu
+
+# Bakım (saha.html _sahaBakimHesapla + _sahaBakimIzinliMi ile aynı kural)
+# Sonuç: {bakim: bool, izinli: bool}
+func bakim_durumu() -> Dictionary:
+	var mt = await _oku("globalConfig/maintenanceSaha")
+	var aktif := _bakim_hesapla(mt)
+	if not aktif: return {"bakim": false, "izinli": true}
+	var izin = await _oku("bakimSahaIzinli/" + profil) if profil != "" else null
+	if izin == true: return {"bakim": true, "izinli": true}
+	var liste = (mt as Dictionary).get("allowedUsers", []) if mt is Dictionary else []
+	if liste is Dictionary: liste = liste.values()
+	if not (liste is Array): liste = [liste]
+	var adaylar := [tr_kucuk(ad.strip_edges())]
+	for x in liste:
+		if x == null or String(x) == "": continue
+		var n := tr_kucuk(String(x).strip_edges())
+		if adaylar.has(n): return {"bakim": true, "izinli": true}
+		if profil != "" and profil_kimligi(" ".join(String(x).strip_edges().split(" ", false))) == profil: return {"bakim": true, "izinli": true}
+	return {"bakim": true, "izinli": false}
+
+func _bakim_hesapla(mt) -> bool:
+	if not (mt is Dictionary): return false
+	var d = mt.get("manualState")
+	if d != "on" and d != "off": d = "on" if (mt.get("enabled") == true and d == null) else "auto"
+	if d == "on": return true
+	if d == "off": return false
+	if not mt.has("startAt") and not mt.has("endAt"): return false
+	var simdi := Time.get_unix_time_from_system() * 1000.0
+	if mt.has("startAt") and simdi < float(mt.startAt): return false
+	if mt.has("endAt") and simdi > float(mt.endAt): return false
+	return true
+
+# Yönetici giriş arka planı: sahaGorunum/girisArkaplan (URL ya da data: görsel). null: yok / indirilemedi
+func giris_gorseli() -> Texture2D:
+	if not await _oturum(): return null
+	var u = await _oku("sahaGorunum/girisArkaplan")
+	if not (u is String) or u == "": return null
+	var veri_b := PackedByteArray()
+	if u.begins_with("data:image/"):
+		veri_b = Marshalls.base64_to_raw(u.substr(u.find(",") + 1))
+	elif u.begins_with("http"):
+		var h := HTTPRequest.new(); h.timeout = 15.0; add_child(h)
+		if h.request(u.split("#")[0]) != OK: h.queue_free(); return null
+		var r = await h.request_completed; h.queue_free()
+		if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200: return null
+		veri_b = r[3]
+	var img := Image.new()
+	if img.load_jpg_from_buffer(veri_b) != OK and img.load_png_from_buffer(veri_b) != OK and img.load_webp_from_buffer(veri_b) != OK: return null
+	return ImageTexture.create_from_image(img)

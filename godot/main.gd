@@ -5,6 +5,7 @@ const Top = preload("res://scripts/top.gd")
 const Oyuncu = preload("res://scripts/oyuncu.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Veri = preload("res://scripts/veri.gd")
+const Giris = preload("res://scripts/giris.gd")
 
 const SAHA_X := 52.5
 const SAHA_Z := 34.0
@@ -42,6 +43,8 @@ var _duran_kam := 0.0          # duran top vurulduktan sonra kameranın kısa s�
 var _baskici := {1: null, -1: null}
 var _engelci := {1: null, -1: null}
 var veri
+var oyun_acik := true      # giriş ekranı açıkken maç akmaz
+var giris_katman: CanvasLayer
 var ev_ad := "EV"
 var dep_ad := "DEP"
 var _mat := {1: {}, -1: {}}     # takım → forma/şort/tozluk malzemeleri (renk sonradan değişir)
@@ -68,6 +71,12 @@ func _ready():
 	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
 	hud.veri_metni = "Veri: test veritabanına bağlanıyor…"
 	veri.baslat("res://araclar/ornek_veri.json" if OS.get_cmdline_user_args().has("--ornek") else "")
+	var args := OS.get_cmdline_user_args()
+	if args.has("--giris-goster") or not (demo or args.has("--giris-atla")):
+		oyun_acik = false
+		giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
+		var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
+		g.girildi.connect(_giristen_sonra)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
 	kamera.position = Vector3(0, 18, 42); _kam_hedef = Vector3(0, 0, -2); kamera.look_at(_kam_hedef)
@@ -344,6 +353,7 @@ func _out_oldu(p: Vector3, son):
 	hud.goster({"tac": "TAÇ", "kale": "KALE VURUŞU", "korner": "KORNER"}[duran_tur], 1.2)
 
 func _physics_process(dt: float):
+	if not oyun_acik: return
 	_fps_t += dt
 	if _fps_t > 0.5:
 		_fps_t = 0.0
@@ -834,3 +844,10 @@ func _isimler(takim: Array, liste: Array):
 			for k in ["F", "O", "D"]:
 				if grup[k].size() > 0 and o.mevki != "K": p = grup[k].pop_front(); break
 		if p != null: o.ad = p.ad; o.forma_no = p.no
+
+func _giristen_sonra():
+	giris_katman.queue_free(); giris_katman = null
+	oyun_acik = true
+	skor = [0, 0]; sure = 0.0
+	_baslama_vurusu(-1)
+	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
