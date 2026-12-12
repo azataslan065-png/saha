@@ -1,20 +1,17 @@
-indirme Sat Dec 12 16:07:47 UTC 2026
-OK universal_animation_librarystandard.zip 14541205
-OK universal_animation_library_2standard.zip 10257419
-csrf=WyI1Tj
-download_url: {"url":"https:\/\/quaternius.itch.io\/universal-base-characters\/download\/eyJleHBpcmVzIjoxNzk3MDkxNzIzLCJpZCI6MzgyMjI1OX0%3D.UWd6rYpGcELVT2C5ZzCCr8aaKzs%3D"}
+indirme-2 Sat Dec 12 16:22:00 UTC 2026
+csrf=WyJROG
+download_url: {"url":"https:\/\/quaternius.itch.io\/universal-base-characters\/download\/eyJleHBpcmVzIjoxNzk3MDkyNTMxLCJpZCI6MzgyMjI1OX0%3D.pTQB6IaxzlDwStCR%2BoZuGRuJZw8%3D"}
 data-upload_id="15861669"
+csrf2=WyJROG
 dosya 15861669: {"errors":["invalid key"]}
-total 24288
-drwxr-xr-x  2 runner runner     4096 Dec 12 16:08 .
-drwxrwxrwt 12 root   root       4096 Dec 12 16:07 ..
--rw-r--r--  1 runner runner      265 Dec 12 16:08 c.txt
--rw-r--r--  1 runner runner    22418 Dec 12 16:08 ind.html
--rw-r--r--  1 runner runner    27097 Dec 12 16:08 sayfa.html
--rw-r--r--  1 runner runner 10257419 Dec 12 16:08 universal_animation_library_2standard.zip
--rw-r--r--  1 runner runner 14541205 Dec 12 16:08 universal_animation_librarystandard.zip
-== universal_animation_library_2standard.zip
-== universal_animation_librarystandard.zip
+total 64
+drwxr-xr-x  2 runner runner  4096 Dec 12 16:22 .
+drwxrwxrwt 13 root   root    4096 Dec 12 16:22 ..
+-rw-r--r--  1 runner runner   265 Dec 12 16:22 c.txt
+-rw-r--r--  1 runner runner 22382 Dec 12 16:22 ind.html
+-rw-r--r--  1 runner runner 27097 Dec 12 16:22 sayfa.html
+== *.zip
+4.0K	/home/runner/work/saha/saha/oyun/varliklar/ham/*
 4.0K	/home/runner/work/saha/saha/oyun/varliklar/ham/RAPOR.txt
 10M	/home/runner/work/saha/saha/oyun/varliklar/ham/universal_animation_library_2standard
 9.3M	/home/runner/work/saha/saha/oyun/varliklar/ham/universal_animation_librarystandard
