@@ -456,9 +456,12 @@ func _tr_al(l: VBoxContainer, dis: VBoxContainer):
 	if liste.is_empty(): l.add_child(_e("Süzgece uyan oyuncu yok.", 15, SOLUK)); return
 	for id in liste:
 		var o: Dictionary = H[id]
-		var a = o.get("artirma")
-		if a is Dictionary and a.get("bitis") != null and a.get("durum") == null:
-			l.add_child(_satir(String(o.get("ad", "")) + "   ⚖ Açık artırma", "%s · güç %d · açık artırma bir sonraki sürümde" % [o.get("mevki", ""), int(o.get("guc", 0))], "", "Yakında", Callable(), false)); continue
+		if veri.artirma_aktif(o):   # saha.html _artirmaSatirHtml
+			var t = o.artirma.get("teklif"); var benim: bool = t is Dictionary and String(t.get("u", "")) == veri.profil
+			var mn: float = veri.artirma_min(o); var yeter_a: bool = para >= mn and veri.simdi_ms() < float(o.artirma.bitis)
+			var ust_t := ("En yüksek: %s · %s SL%s" % [String(t.get("ad", "")).substr(0, 22), _binlik(int(t.get("tutar", 0))), " (sen)" if benim else ""]) if t is Dictionary else ("Başlangıç: %s SL" % _binlik(int(o.artirma.get("bas", 0))))
+			l.add_child(_satir(String(o.get("ad", "")) + "   ⚖ Açık artırma", "%s · güç %d · kalan %s · %s" % [o.get("mevki", ""), int(o.get("guc", 0)), veri.artirma_kalan(o), ust_t], "",
+				"Önde" if benim else ("Teklif %s" % _binlik(int(mn)) if yeter_a else "Yetersiz"), _teklif_sor.bind(id), yeter_a and not benim)); continue
 		var fiyat := float(o.get("fiyat", 0))
 		var yeter := para >= fiyat
 		l.add_child(_satir(String(o.get("ad", "")), "%s · güç %d%s" % [o.get("mevki", ""), int(o.get("guc", 0)), (" · %d maç" % int(o.macSayisi)) if float(o.get("macSayisi", 0)) > 0 else ""],
@@ -505,6 +508,23 @@ func _tr_sat(l: VBoxContainer):
 		for id in bas:
 			l.add_child(_satir(String(H[id].get("ad", "")), "%s · güç %d" % [H[id].get("mevki", ""), int(H[id].get("guc", 0))], "0 SL", "Çıkar", _sat_sor.bind(id), not kilit))
 		l.add_child(_e("Başlangıç oyuncuları SL kazandırmaz; çıkarma işlemi anında yapılır, geri sayım yoktur.", 13, SOLUK))
+
+# saha.html artirmaTeklif penceresi
+func _teklif_sor(id: String):
+	var o: Dictionary = veri.havuz[id]
+	var mn: float = veri.artirma_min(o); var para := float(veri.kayit.get("para", 0))
+	var ek := VBoxContainer.new(); ek.add_theme_constant_override("separation", 4)
+	ek.add_child(_e("TEKLİF VEREN TAKIMLAR", 13, SOLUK))
+	var tl: Array = veri.artirma_teklifciler(o)
+	if tl.is_empty(): ek.add_child(_e("Henüz teklif yok", 14, SOLUK))
+	for i in min(tl.size(), 8):
+		var x: Dictionary = tl[i]
+		ek.add_child(_e("%s%d. %s%s · %s SL" % ["★ " if i == 0 else "   ", i + 1, x.ad, " (sen)" if x.u == veri.profil else "", _binlik(int(x.tutar))], 14, Color("#f2c230") if i == 0 else METIN))
+	var sp := SpinBox.new(); sp.min_value = mn; sp.max_value = max(mn, para); sp.step = max(1.0, float(o.artirma.get("adim", 1))); sp.value = mn; sp.suffix = "SL"
+	sp.custom_minimum_size = Vector2(0, 42); ek.add_child(sp)
+	var ok: bool = await _onay("⚖ Açık artırma · " + String(o.get("ad", "")), [["En az teklif", "%s SL" % _binlik(int(mn))], ["Kalan süre", veri.artirma_kalan(o)], ["Bakiyen", "%s SL" % _binlik(int(para))]],
+		"Süre bitince en yüksek teklifi veren oyuncuyu alır; bedel o an bakiyesinden düşer.", "Teklif ver", false, ek)
+	if ok: await _islem(veri.artirma_teklif(id, sp.value))
 
 func _sure_bicim(ms: float) -> String:
 	var sn := int(max(0.0, ms) / 1000.0)
@@ -577,7 +597,7 @@ func _once(ts: float) -> String:
 
 # Onay penceresi (saha.html sahaSoru): başlık, bilgi satırları, soru, evet/hayır → bool
 signal _onay_sonuc(v: bool)
-func _onay(baslik: String, satirlar: Array, soru: String, evet: String, tehlikeli := false) -> bool:
+func _onay(baslik: String, satirlar: Array, soru: String, evet: String, tehlikeli := false, ek: Control = null) -> bool:
 	var cc := CenterContainer.new(); cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(cc)
 	var perde := ColorRect.new(); perde.color = Color(0, 0, 0, 0.6); perde.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cc.add_child(perde)
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 16, Color("#f0a8a2") if tehlikeli else Color(VURGU, 0.5), 20, 16)); p.custom_minimum_size = Vector2(420, 0); cc.add_child(p)
@@ -586,6 +606,7 @@ func _onay(baslik: String, satirlar: Array, soru: String, evet: String, tehlikel
 	for s2 in satirlar:
 		var h := HBoxContainer.new(); v.add_child(h)
 		var a := _e(s2[0], 15, SOLUK); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); h.add_child(_e(s2[1], 15, METIN))
+	if ek != null: v.add_child(ek)
 	var q := _e(soru, 14, METIN); q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; q.custom_minimum_size = Vector2(380, 0); v.add_child(q)
 	var dh := HBoxContainer.new(); dh.add_theme_constant_override("separation", 10); dh.alignment = BoxContainer.ALIGNMENT_END; v.add_child(dh)
 	var hy := Button.new(); hy.text = "Vazgeç"; _dugme(hy, YUZEY2, Color(1, 1, 1, 0.25), METIN, 16); dh.add_child(hy)

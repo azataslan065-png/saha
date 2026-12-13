@@ -119,7 +119,7 @@ func _ready():
 		# transfer testi: satıştaki oyuncular, ilandaki ve başlangıç oyuncularım, kadro dışı
 		var pz := [["Mertens", "OOS", 72, 1400], ["Kalkan", "KL", 61, 650], ["Sönmez", "SĞB", 58, 900], ["Arda", "SF", 77, 2600], ["Doğan", "STP", 64, 1100]]
 		for j in pz.size(): veri.havuz["m%d" % j] = {"ad": pz[j][0], "mevki": pz[j][1], "guc": pz[j][2], "fiyat": pz[j][3], "satista": true}
-		veri.havuz["m4"]["artirma"] = {"bas": 900, "adim": 50, "bitis": veri.simdi_ms() + 3600000}
+		veri.havuz["m4"]["artirma"] = {"bas": 900, "adim": 50, "bitis": veri.simdi_ms() + 3600000, "teklif": {"u": "v_fehim", "ad": "Fehimspor FK", "tutar": 1100, "ts": 2}, "gecmis": {"a": {"u": "v_mazlum", "ad": "Mazlumspor FK", "tutar": 950, "ts": 1}, "b": {"u": "v_fehim", "ad": "Fehimspor FK", "tutar": 1100, "ts": 2}}}
 		for j in 11: veri.havuz["p%02d" % j]["baslangic"] = true
 		veri.havuz["p12"].erase("baslangic"); veri.havuz["p12"]["alisFiyat"] = 800; veri.havuz["p12"]["katilimKaybi"] = 70; veri.havuz["p12"]["macSayisi"] = 5; veri.havuz["p12"]["puanToplam"] = 36.5
 		veri.havuz["p13"]["alisFiyat"] = 1200; veri.havuz["p13"]["katilimKaybi"] = 90; veri.havuz["p13"]["satisIlan"] = {"fiyat": 1110, "bitis": veri.simdi_ms() + 2400000, "sahip": "v_azat_aslan"}
@@ -138,6 +138,8 @@ func _ready():
 			if a == "--degis": await menu._dokun("p11", "yed", -1)
 			if a.begins_with("--tr="): menu._alt = "transfer"; menu._tr_alt = a.substr(5); menu._ac("takim")
 			if a == "--al-sor": menu._al_sor("m0")
+			if a == "--teklif-sor": menu._teklif_sor("m4")
+			if a == "--bildir": _bildir("⚖ Açık artırmayı kazandın: Doğan (1.150 SL)")
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
 	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
@@ -1009,5 +1011,19 @@ func _ekonomi_dongu():
 		await veri.tazele_ekonomi()
 		if menu and not menu.has_meta("onay_acik") and not menu._mesgul: menu.tazele()
 	var n: int = await veri.satislari_tamamla()
-	if n > 0 and menu: menu.tazele(); hud.goster("SATILDI", 2.0)
+	if n > 0 and menu: menu.tazele(); _bildir("Satış tamamlandı: SL hesabına geçti")
+	var b: Array = await veri.artirma_denetle()
+	for m in b: _bildir(m)
+	if b.size() > 0: await veri.tazele_ekonomi(); if menu: menu.tazele()
 	_ekonomi_suruyor = false
+
+# Menü üstünde kısa bildirim (saha.html sahaBildir)
+func _bildir(m: String):
+	if menu == null: return
+	var l := Label.new(); l.text = m; l.add_theme_font_size_override("font_size", 17); l.add_theme_color_override("font_color", Color("#06140b"))
+	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#9be15d"); sb.set_corner_radius_all(12)
+	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", sb); p.add_child(l)
+	p.anchor_left = 0.5; p.anchor_right = 0.5; p.offset_top = 70; p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu_katman.add_child(p)
+	get_tree().create_timer(3.2).timeout.connect(p.queue_free)

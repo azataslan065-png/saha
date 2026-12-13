@@ -9,7 +9,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
 - [x] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) — zorunlu güncelleme 14. adıma (APK geçişi) bırakıldı
 - [x] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
-- [ ] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [x] 7c-1 transfer (satın al + süzgeç, satışa çıkar/iptal, ilan tamamlama 5 sn döngü, başlangıç çıkar, piyasa akışı, kadro dışı listesi) · [ ] 7c-2 açık artırma (teklif=ETag'li koşullu yazım, sonuçlandırma, ödeme tahsili)
+- [x] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [x] 7c-1 transfer (satın al + süzgeç, satışa çıkar/iptal, ilan tamamlama 5 sn döngü, başlangıç çıkar, piyasa akışı, kadro dışı listesi) · [x] 7c-2 açık artırma (teklif=ETag'li koşullu yazım, sonuçlandırma, ödeme tahsili; JS ile eşitlik testi araclar/artirma_testi.gd)
 - [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
 - [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
 - [ ] 10. Antrenman modları (saha.html'deki 16 mod)
@@ -18,7 +18,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 7c-2: açık artırma (saha.html 18150–18330: artirmaAktif, _artirmaMin, artirmaTeklif transaction, _artirmaSonuclandir, _artirmaOdemeTahsil, artirmaDenetle 5 sn). Transfer testi: --ornek --menu-goster --giris-atla --tr=al|sat|piyasa [--al-sor] [--sec=d1]
+Adım 8: maç kuralları (saha.html maç akışı: faul/kart/ofsayt/devre/değişiklik/duraklatma/maç sonu). Transfer testi: --ornek --menu-goster --giris-atla --tr=al|sat|piyasa [--al-sor|--teklif-sor|--bildir]
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

@@ -654,3 +654,173 @@ func piyasa_oku() -> Array:
 	var l: Array = v.values().filter(func(x): return x is Dictionary and x.get("ts") != null)
 	l.sort_custom(func(a, b): return float(a.ts) > float(b.ts))
 	return l
+
+# ───────── AÇIK ARTIRMA (adım 7c-2): saha.html artirmaAktif / _artirmaMin / artirmaTeklif / _artirmaSonuclandir /
+#           _artirmaOdemeTahsil / artirmaDenetle — kimse başkasının parasına yazmaz ─────────
+static func artirma_aktif(o) -> bool:
+	if not (o is Dictionary): return false
+	var a = o.get("artirma")
+	return a is Dictionary and a.get("bitis") != null and float(a.bitis) != 0.0 and a.get("durum") == null \
+		and (o.get("sahip") == null or String(o.sahip) == "") and o.get("satista", false) == true
+
+static func artirma_min(o: Dictionary) -> float:
+	var a: Dictionary = o.get("artirma", {}); var t = a.get("teklif")
+	if t is Dictionary and float(t.get("tutar", 0)) > 0: return float(t.tutar) + max(1.0, float(a.get("adim", 1)))
+	return max(0.0, float(a.get("bas", 0)))
+
+# Teklif veren takımlar: her takımın en yüksek teklifi, büyükten küçüğe
+static func artirma_teklifciler(o: Dictionary) -> Array:
+	var a: Dictionary = o.get("artirma", {}) if o.get("artirma") is Dictionary else {}
+	var g = a.get("gecmis", {}); var en := {}
+	if g is Dictionary:
+		for k in g:
+			var t = g[k]
+			if not (t is Dictionary) or String(t.get("u", "")) == "": continue
+			if not en.has(t.u) or float(t.get("tutar", 0)) > en[t.u].tutar: en[t.u] = {"u": t.u, "ad": String(t.get("ad", "Takım")), "tutar": float(t.get("tutar", 0)), "ts": float(t.get("ts", 0))}
+	var t0 = a.get("teklif")
+	if t0 is Dictionary and String(t0.get("u", "")) != "" and (not en.has(t0.u) or float(t0.get("tutar", 0)) >= en[t0.u].tutar):
+		en[t0.u] = {"u": t0.u, "ad": String(t0.get("ad", "Takım")), "tutar": float(t0.get("tutar", 0)), "ts": float(t0.get("ts", 0))}
+	var l := en.values()
+	l.sort_custom(func(x, y): return x.tutar > y.tutar or (x.tutar == y.tutar and x.ts < y.ts))
+	return l
+
+static func artirma_kalan(o: Dictionary) -> String:
+	var ms: float = max(0.0, float(o.artirma.get("bitis", 0)) - simdi_ms())
+	if ms <= 0: return "sonuçlanıyor"
+	var dk := int(ms / 60000.0); var sa := dk / 60; var gn := sa / 24
+	if gn > 0: return "%dg %dsa" % [gn, sa % 24]
+	if sa > 0: return "%dsa %ddk" % [sa, dk % 60]
+	if dk > 0: return "%ddk %dsn" % [dk, int(ms / 1000.0) % 60]
+	return "%dsn" % int(ms / 1000.0)
+
+func _takim_adim() -> String:
+	var t := benim_takim()
+	if not t.is_empty() and String(t.get("ad", "")) != "": return String(t.ad)
+	return String(kayit.get("takimAd", kayit.get("ad", "Takım")))
+
+# Ham istek: [kod, başlıklar, gövde(çözülmüş)]
+func _istek_ham(url: String, basliklar: PackedStringArray, yontem := HTTPClient.METHOD_GET, govde := "") -> Array:
+	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
+	if h.request(url, basliklar, yontem, govde) != OK: h.queue_free(); return [0, PackedStringArray(), null]
+	var r = await h.request_completed
+	h.queue_free()
+	if r[0] != HTTPRequest.RESULT_SUCCESS: return [0, PackedStringArray(), null]
+	return [r[1], r[2], JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8())]
+
+static func _etag(basliklar: PackedStringArray) -> String:
+	for b in basliklar:
+		if b.to_lower().begins_with("etag:"): return b.substr(5).strip_edges()
+	return ""
+
+# saha.html artirmaTeklif: Firebase transaction'ın REST karşılığı — ETag ile koşullu yazım; arada daha yüksek teklif gelirse reddedilir
+func artirma_teklif(id: String, tutar: float) -> Dictionary:
+	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	await tazele_ekonomi()
+	var o = havuz.get(id)
+	if not artirma_aktif(o): return _sonuc(false, "Açık artırma sona erdi")
+	if simdi_ms() >= float(o.artirma.bitis): return _sonuc(false, "Açık artırma sona erdi")
+	var min_t := artirma_min(o)
+	tutar = floor(tutar)
+	if tutar < min_t: return _sonuc(false, "Teklif en az %d SL olmalı" % min_t)
+	if tutar > float(kayit.get("para", 0)): return _sonuc(false, "Teklif bakiyeni aşamaz")
+	if durum == "ornek": return _sonuc(true, "(yerel) %d SL teklif" % tutar)
+	if not await _oturum(): return _sonuc(false, "Bağlantı sorunu")
+	var adim: float = max(1.0, float(o.artirma.get("adim", 1)))
+	var url := "%s/%soyuncuHavuzu/%s/artirma/teklif.json?auth=%s" % [DB, ONEK, id, _id_token]
+	var ad := _takim_adim().substr(0, 40)
+	for deneme in 3:
+		var g: Array = await _istek_ham(url, PackedStringArray(["X-Firebase-ETag: true"]))
+		if g[0] != 200: return _sonuc(false, "Teklif verilemedi")
+		var cur = g[2]
+		if cur is Dictionary and float(cur.get("tutar", 0)) + adim > tutar: return _sonuc(false, "Daha yüksek bir teklif geldi, yeniden dene")
+		var yeni := {"u": profil, "ad": ad, "tutar": tutar, "ts": simdi_ms()}
+		var y: Array = await _istek_ham(url, PackedStringArray(["Content-Type: application/json", "if-match: " + _etag(g[1])]), HTTPClient.METHOD_PUT, JSON.stringify(yeni))
+		if y[0] == 200:
+			await _yaz("oyuncuHavuzu/%s/artirma/gecmis/%s" % [id, push_anahtar()], {"u": profil, "ad": ad, "tutar": tutar, "ts": simdi_ms()})
+			_art_onde[id] = true
+			await tazele_ekonomi()
+			return _sonuc(true, "%s için %d SL teklif verildi" % [String(o.get("ad", "")), tutar])
+		if y[0] != 412: return _sonuc(false, "Teklif reddedildi (bakiye, süre ya da en az tutar)")
+		# 412: arada değişti → yeniden oku, tekrar dene
+	return _sonuc(false, "Daha yüksek bir teklif geldi, yeniden dene")
+
+var _art_isleniyor := {}
+var _art_tahsil := {}
+var _art_onde := {}
+
+func _artirma_sonuclandir(id: String) -> String:
+	var o = havuz.get(id)
+	if not (o is Dictionary) or not (o.get("artirma") is Dictionary) or o.artirma.get("durum") != null or (o.get("sahip") != null and String(o.sahip) != ""): return ""
+	if _art_isleniyor.get(id, false): return ""
+	var a: Dictionary = o.artirma; var t = a.get("teklif"); var eski := String(a.get("eskiSahip", "")) if a.get("eskiSahip") != null else ""
+	var ben_kazanan: bool = t is Dictionary and String(t.get("u", "")) == profil
+	var ben_satici: bool = eski != "" and eski == profil
+	var P := "oyuncuHavuzu/%s/" % id
+	var iade := {P + "sahip": eski, P + "satista": false, P + "artirma/durum": "iade"}
+	_art_isleniyor[id] = true
+	var sonuc := ""
+	if not (t is Dictionary) or String(t.get("u", "")) == "" or not (float(t.get("tutar", 0)) > 0):
+		if eski != "":
+			if ben_satici and await _guncelle(iade): sonuc = "iade"
+		elif await _yaz(P + "artirma/durum", "teklifsiz"): sonuc = "teklifsiz"
+		_art_isleniyor[id] = false
+		return sonuc
+	if not ben_kazanan and not ben_satici: _art_isleniyor[id] = false; return ""   # üçüncü kişiler dokunmaz
+	var para_k = await _oku("kullanicilar/%s/para" % String(t.u))
+	var para := float(para_k) if para_k != null else 0.0
+	var tutar := float(t.tutar)
+	if para < tutar:
+		if ben_satici: sonuc = "iade" if await _guncelle(iade) else ""
+		elif ben_kazanan and eski == "": sonuc = "yetersiz" if await _yaz(P + "artirma/durum", "yetersiz") else ""
+		_art_isleniyor[id] = false
+		return sonuc
+	if not ben_kazanan: _art_isleniyor[id] = false; return ""   # satıcı kazananın gelmesini bekler
+	var g := {P + "sahip": profil, P + "alisTs": simdi_ms(), P + "alisFiyat": tutar, P + "katilimKaybi": katilim_kaybi(tutar, o.get("guc")),
+		P + "satista": false, P + "maclar": null, P + "macSayisi": 0, P + "puanToplam": 0, P + "artirma/durum": "satildi",
+		"kullanicilar/%s/para" % profil: sv_artir(-tutar),
+		"kullanicilar/%s/harcamaKayit/%s" % [profil, push_anahtar()]: {"tur": "artirma", "tutar": tutar, "oyuncu": String(o.get("ad", "")).substr(0, 40), "ts": simdi_ms()}}
+	if eski != "" and eski != profil: g[P + "artirma/odeme"] = {"u": eski, "tutar": tutar, "durum": "bekliyor", "ts": simdi_ms()}
+	if await _guncelle(g):
+		transfer_akis_yaz("alis", o, tutar)
+		sonuc = "kazandin:%s:%d" % [String(o.get("ad", "")), tutar]
+	_art_isleniyor[id] = false
+	return sonuc
+
+# Satıcının ödemesi: kazanan sonuçlandırınca bırakılan kaydı satıcı kendisi tahsil eder (bir kez)
+func _artirma_odeme_tahsil(id: String) -> String:
+	var o = havuz.get(id)
+	var od = o.artirma.get("odeme") if o is Dictionary and o.get("artirma") is Dictionary else null
+	if not (od is Dictionary) or String(od.get("u", "")) != profil or od.get("durum") != "bekliyor": return ""
+	if _art_tahsil.get(id, false): return ""
+	_art_tahsil[id] = true
+	var d = await _oku("oyuncuHavuzu/%s/artirma/odeme/durum" % id)
+	if d != "bekliyor": return ""
+	var tutar := float(od.get("tutar", 0))
+	var g := {"oyuncuHavuzu/%s/artirma/odeme/durum" % id: "odendi", "kullanicilar/%s/para" % profil: sv_artir(tutar),
+		"kullanicilar/%s/paraKanit" % profil: {"tur": "artirma", "ref": String(id), "tutar": tutar, "ts": SV_ZAMAN},
+		"kullanicilar/%s/satisKayit/%s" % [profil, push_anahtar()]: {"tur": "artirma", "tutar": tutar, "oyuncu": String(o.get("ad", "")).substr(0, 40), "ts": simdi_ms()}}
+	if await _guncelle(g): return "satildi:%s:%d" % [String(o.get("ad", "")), tutar]
+	_art_tahsil[id] = false
+	return ""
+
+# 5 sn'de bir (saha.html artirmaDenetle): bildirim metinleri döner
+func artirma_denetle() -> Array:
+	var bildirim := []
+	if profil == "" or durum == "ornek": return bildirim
+	for id in havuz.keys():
+		var o = havuz[id]
+		if not (o is Dictionary) or not (o.get("artirma") is Dictionary): continue
+		if o.artirma.get("durum") != null:
+			if o.artirma.get("odeme") != null:
+				var r := await _artirma_odeme_tahsil(id)
+				if r != "": var p := r.split(":"); bildirim.append("⚖ %s açık artırmada satıldı: +%s SL" % [p[1], p[2]])
+			continue
+		if o.get("sahip") != null and String(o.sahip) != "": continue
+		var t = o.artirma.get("teklif")
+		if simdi_ms() >= float(o.artirma.get("bitis", 0)) + 1500.0:
+			var r2 := await _artirma_sonuclandir(id)
+			if r2.begins_with("kazandin"): var p2 := r2.split(":"); bildirim.append("⚖ Açık artırmayı kazandın: %s (%s SL)" % [p2[1], p2[2]])
+		if t is Dictionary and String(t.get("u", "")) == profil: _art_onde[id] = true
+		elif _art_onde.get(id, false) and t is Dictionary:
+			_art_onde[id] = false; bildirim.append("⚖ %s için teklifin geçildi: %d SL" % [String(o.get("ad", "")), float(t.get("tutar", 0))])
+	return bildirim
