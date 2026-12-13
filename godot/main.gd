@@ -114,7 +114,7 @@ func _ready():
 		for i in oy.size() + 3:
 			var id := "p%02d" % i; ids.append(id)
 			var p: Dictionary = oy[i] if i < oy.size() else {"ad": yedek_adlar[i - oy.size()], "mevki": ["STP", "OOS", "SF"][i - oy.size()], "no": str(14 + i)}
-			veri.havuz[id] = {"ad": p.ad, "mevki": String(p.mevki).replace("GK", "KL").replace("ST", "SF").replace("CB", "STP").replace("RB", "SĞB").replace("LB", "SLB").replace("CM", "OOS").replace("RM", "SĞK").replace("LM", "SLK"), "guc": 38 + (i * 7) % 20, "sahip": "v_azat_aslan", "formaNo": {"n": int(p.no) if String(p.no).is_valid_int() else 0, "u": "v_azat_aslan"}}
+			veri.havuz[id] = {"ad": p.ad, "mevki": {"GK": "KL", "CB": "STP", "RB": "SĞB", "LB": "SLB", "CM": "OOS", "RM": "SĞK", "LM": "SLK", "ST": "SF", "RW": "SĞA", "LW": "SLA"}.get(String(p.mevki), String(p.mevki)), "guc": 38 + (i * 7) % 20, "sahip": "v_azat_aslan", "formaNo": {"n": int(p.no) if String(p.no).is_valid_int() else 0, "u": "v_azat_aslan"}}
 		veri.havuz["p09"]["kaptan"] = "v_azat_aslan"
 		# transfer testi: satıştaki oyuncular, ilandaki ve başlangıç oyuncularım, kadro dışı
 		var pz := [["Mertens", "OOS", 72, 1400], ["Kalkan", "KL", 61, 650], ["Sönmez", "SĞB", 58, 900], ["Arda", "SF", 77, 2600], ["Doğan", "STP", 64, 1100]]
