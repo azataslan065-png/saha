@@ -19,6 +19,9 @@ var fps_goster := true
 var oyuncu_metni := ""     # kontrol edilen oyuncu: "9 Ateş"
 var veri_metni := ""       # veri durumu (test veritabanı / örnek / çevrimdışı)
 var mesaj := ""
+var kart_renk := Color.TRANSPARENT   # adım 8: hakemin gösterdiği kart (saha.html #kart, 1,3 sn)
+var kart_sure := 0.0
+var duraklat_simge := false
 var mesaj_sure := 0.0
 
 var _joy_id := -1
@@ -40,7 +43,7 @@ func _dugmeler() -> Dictionary:
 		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "BASKI" if savunma else "PAS", Color(0.18, 0.75, 0.44)],
 		"kos": [Vector2(s.x - 78 * o, s.y - 238 * o), 42 * o, "KOŞ", Color(0.95, 0.75, 0.2)],
 		"deg": [Vector2(s.x - 205 * o, s.y - 195 * o), 36 * o, "DEĞİŞ", Color(0.35, 0.6, 0.95)],
-		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "⟲", Color(0.6, 0.6, 0.65)],
+		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.6, 0.6, 0.65)],
 	}
 
 func _input(e):
@@ -102,7 +105,11 @@ func _process(dt):
 	if mesaj_sure > 0.0:
 		mesaj_sure -= dt
 		if mesaj_sure <= 0.0: mesaj = ""
+	kart_sure = max(0.0, kart_sure - dt)
 	queue_redraw()
+
+func kart(renk: Color):
+	kart_renk = renk; kart_sure = 1.3
 
 func goster(m: String, s := 2.0):
 	mesaj = m; mesaj_sure = s
@@ -137,6 +144,12 @@ func _draw():
 		var p := Vector2((size.x - w) / 2.0, size.y * 0.36)
 		draw_string_outline(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, int(8 * o), Color(0, 0, 0, 0.6))
 		draw_string(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, Color(1, 1, 1))
+	# kart
+	if kart_sure > 0.0:
+		var a: float = clamp(kart_sure / 0.3, 0.0, 1.0)
+		var kr := Rect2(Vector2(size.x / 2.0 - 34 * o, size.y * 0.46 - 48 * o), Vector2(68 * o, 96 * o))
+		draw_rect(Rect2(kr.position + Vector2(4, 5) * o, kr.size), Color(0, 0, 0, 0.35 * a))
+		draw_rect(kr, Color(kart_renk.r, kart_renk.g, kart_renk.b, a))
 	# çubuk
 	if _joy_id != -1:
 		var jr := 70.0 * o

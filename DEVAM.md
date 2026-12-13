@@ -10,7 +10,8 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) — zorunlu güncelleme 14. adıma (APK geçişi) bırakıldı
 - [x] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
 - [x] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [x] 7c-1 transfer (satın al + süzgeç, satışa çıkar/iptal, ilan tamamlama 5 sn döngü, başlangıç çıkar, piyasa akışı, kadro dışı listesi) · [x] 7c-2 açık artırma (teklif=ETag'li koşullu yazım, sonuçlandırma, ödeme tahsili; JS ile eşitlik testi araclar/artirma_testi.gd)
-- [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
+- [x] 8. Maç: saat+uzatma (durma×6, 44,5'te açıklanır, penaltı sonuçlanmadan devre bitmez), devre arası+taraf değişimi (yon_k), faul (yalnız kayarak müdahale teması + yapay zekâ kayması), kart (saha.html olasılıkları, DOGSO/SPA), penaltı, serbest vuruş+baraj, ofsayt (pas/şut anı, dolaylı serbest vuruş), oyuncu değişikliği (5 hak, ilk ölü topta), duraklatma, maç sonu ekranı, istatistik + olaylar (Puan Tablosu şeması, mac_sonucu()). Testler: --senaryo=penalti|serbest|ofsayt|kart|kayma|degisim, --ekran=duraklat|degisim|devre|macsonu, --oto --durum-yaz --ikinci-yari-otomatik
+- [ ] 8b. VAR (gol ofsayt çizgisi, penaltı yeri, sınırdaki kırmızı, hakemin kaçırdığı olay), sakatlık, kondisyon, kaleci 8 sn kuralı
 - [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
 - [ ] 10. Antrenman modları (saha.html'deki 16 mod)
 - [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
@@ -18,7 +19,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 8: maç kuralları (saha.html maç akışı: faul/kart/ofsayt/devre/değişiklik/duraklatma/maç sonu). Transfer testi: --ornek --menu-goster --giris-atla --tr=al|sat|piyasa [--al-sor|--teklif-sor|--bildir]
+Adım 9: ses (düdük, tribün, spiker/yorumcu kayıtları sahaGorunum/anonsSes, isim sesleri isimSes, stat anonsu, müzik). saha.html: sesDuduk, spk(), _anonsOlay, isimSes.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

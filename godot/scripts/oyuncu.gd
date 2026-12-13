@@ -16,6 +16,10 @@ var no := 0
 var mevki := "O"         # K, D, O, F
 var ad := ""             # veritabanından (adım 4)
 var forma_no := ""
+var sari := 0             # adım 8: kart
+var dis := false          # kırmızı kartla oyundan çıktı
+var kayma_vurdu := false  # bu kaymada temas (top ya da rakip) oldu mu
+var havuz_id := ""
 var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım yönüne göre)
 var hiz := Vector3.ZERO
 var insan := false
@@ -193,7 +197,7 @@ func bak(nokta: Vector3, dt: float):
 
 func kay():
 	if kayiyor > 0.0 or kilit > 0.0: return
-	kayiyor = 0.75
+	kayiyor = 0.75; kayma_vurdu = false
 	hiz = ileri() * max(hiz.length() + 2.0, 7.5)
 	tek("Kayarak_Mudahale_1", 0.95, 1.25)
 
