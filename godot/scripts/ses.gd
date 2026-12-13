@@ -23,6 +23,7 @@ var _konusan: AudioStreamPlayer
 var _muzik: AudioStreamPlayer
 var _ana := 0.7              # ana ses düzeyi (AYAR.sesSeviye/100)
 var macta := false
+var anlatim := true          # antrenmanda spiker/yorumcu/anons susar
 var _tez_sonraki := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -469,7 +470,7 @@ func _uygun(k, rol: String, tur: String, dk: int, say: int) -> bool:
 	if k.has("enAz") and say < int(k.enAz): return false
 	return true
 
-func _spk_acik() -> bool: return macta and (ayarlar == null or ayarlar.al("spiker", true))
+func _spk_acik() -> bool: return macta and anlatim and (ayarlar == null or ayarlar.al("spiker", true))
 
 # Kayıt modunda yorumcunun "…Y" tepkisi bu olaylarda HER seferinde denenir (tür başına 20 sn ara; taçta 1,5 sn, "…Once"da 3,2 sn, diğerlerinde 2 sn sonra)
 const Y_TEPKI := ["kurtaris", "faul", "kapma", "calim", "kafa", "direk", "kacti", "sari", "ofsayt", "tac", "kayma", "degisiklik", "avantaj", "serbestOnce", "penaltiOnce", "kornerOnce"]

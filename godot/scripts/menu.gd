@@ -626,11 +626,20 @@ func _antrenman() -> Control:
 	maclar.add_child(_kart("Rastgele maç", "Ligden rastgele bir rakiple maç", true, func(): emit_signal("mac_baslat", "rastgele")))
 	maclar.add_child(_kart("Serbest maç", "Kendi 11'inle, antrenman takımına karşı", true, func(): emit_signal("mac_baslat", "serbest")))
 	v.add_child(_kart("Kontrol eğitimi", "Adım adım hareket, koşu, pas, çalım, şut, aşırtma, duran top", false, Callable()))
-	for grup in [["Beceri", ["Şut isabeti", "Kafa vuruşu", "Savunma", "Pas isabeti", "Top sürme slalomu", "Kapı avı", "Hızlı top sürme", "Topu koru"]],
-				 ["Duran toplar", ["Şut", "Serbest vuruş", "Korner", "Penaltı vuruşu", "Penaltı kurtarma"]]]:
+	# saha.html ANTRENMANLAR / ANT_GRUPLAR (açıklamalar aynen); açık olanlar çalışır, diğerleri sonraki adımlarda
+	var A := {"sut": ["Şut", "Kaleciyle karşı karşıya, ceza sahası çevresinden"], "serbest": ["Serbest vuruş", "Baraj kurulu, farklı mesafelerden"],
+		"korner": ["Korner", "Köşe vuruşu ve ceza sahasında toplanma"], "penalti": ["Penaltı vuruşu", "Noktadan, kaleciye karşı"], "kurtaris": ["Penaltı kurtarma", "Kaleyi sen korursun"],
+		"hedefSut": ["Şut isabeti", "Kalede beliren hedefi vur; 10 şutluk seride puan topla"], "kafa": ["Kafa vuruşu", "Kanattan gelen ortaya zamanında kafa vur; 10 ortada gol say"],
+		"savunma": ["Savunma", "Topla gelen rakibi ceza sahasına girmeden durdur"], "pasAlis": ["Pas isabeti", "Parlayan takım arkadaşına doğru pas; isabet ve süre puanı"],
+		"slalom": ["Top sürme slalomu", "Kapılardan topla geç; en iyi süren kaydedilir"], "kapiAvi": ["Kapı avı", "Sırayla beliren 8 kapıdan topla geç; süre yarışı"],
+		"hizSurus": ["Hızlı top sürme", "Koridordan çıkmadan topla 45 m depar; süre yarışı"], "topKoruma": ["Topu koru", "Karedeki rakibe topu 20 saniye kaptırma"]}
+	var ACIK := ["sut", "serbest", "korner", "penalti", "kurtaris"]
+	for grup in [["Beceri", ["sut", "hedefSut", "kafa", "pasAlis", "savunma"]], ["Top sürme", ["slalom", "kapiAvi", "hizSurus", "topKoruma"]], ["Duran toplar", ["serbest", "korner", "penalti", "kurtaris"]]]:
 		v.add_child(_e(grup[0], 18, VURGU))
 		var ak := HFlowContainer.new(); ak.add_theme_constant_override("h_separation", 10); ak.add_theme_constant_override("v_separation", 10); v.add_child(ak)
-		for m in grup[1]: ak.add_child(_kart(m, "yakında", false, Callable(), 210))
+		for m in grup[1]:
+			var ac: bool = ACIK.has(m)
+			ak.add_child(_kart(A[m][0], A[m][1] if ac else "yakında", ac, (func(): emit_signal("mac_baslat", "ant:" + m)) if ac else Callable(), 250))
 	return kay
 
 func _kart(baslik: String, alt: String, acik: bool, f: Callable, gen := 0.0) -> Control:

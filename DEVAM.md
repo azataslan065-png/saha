@@ -14,13 +14,14 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 8b. VAR (gol ofsayt çizgisi, penaltı yeri, sınırdaki kırmızı, hakemin kaçırdığı olay), sakatlık, kondisyon, kaleci 8 sn kuralı
 - [x] 9a. Ses: scripts/ses.gd — sentez sesleri saha.html parametreleriyle (düdük, vuruş, ağ, ooo, yuha, alkış, zil, tezahürat, tribün; assets/ses/sentez/*.wav, araclar/ses_uret.gd), olay tepkileri (olaySesi), maç önü/sonu, kayıtlı anlatım (liste.json, kayitSec LRU, 45 sn tekrar yok, tür aralığı, söz sırası/öncelik, diyalog, varyant, genel yorumcu Y kuralı, maç önü diyaloğu), isim kayıtları (_isimOlay), stat anonsu (anonsSes, gol anonsu), taraftar klipleri, menü müziği; Ayarlar: Ses/düzey/Spiker/Yorumcu/Müzik
 - [ ] 9b. ONAY BEKLİYOR: m4a/webm kayıtların ogg kopyası (araclar/ses-ogg taslağı → futbol-ligi iş akışı). Onaya kadar bu kayıtlar Godot'ta sessiz geçer (ogg/mp3/wav olanlar çalar)
-- [ ] 10. Antrenman modları (saha.html'deki 16 mod)
+- [x] 10a. Antrenman: duran top/şut döngüsü (saha.html ANT_DRILLER: penalti, kurtaris, korner, serbest, sut — kur→vuruş→sonuç→1,6 sn sonra yeniden; rakipten yalnız kaleci), penaltı kuralı duranCalistir'den (isabet/kaleci gücü, insan atıcı sapmasız, kaleci 0,11-0,30 sn sonra atlar, kullanıcı kalecisinde çubuk yalnız dalış yönü), topHedefHiz (_hedef_hiz), menü kartları saha.html açıklamalarıyla. Test: --ant=<tur> --oto
+- [ ] 10b. Beceri ve top sürme modları (hedefSut, kafa, savunma, pasAlis, slalom, kapiAvi, hizSurus, topKoruma), Kontrol eğitimi, korner paneli (köşe/atıcı seçimi)
 - [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 10: antrenman modları (saha.html antrenman: serbest, şut, penaltı, duran top, kaleci vb.). 9b kullanıcı onayı bekliyor.
+Adım 10b: beceri/top sürme modları (saha.html HRK_TURLER, hrkBasla). 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

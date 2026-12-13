@@ -46,10 +46,12 @@ func _skor_satiri() -> Control:
 func duraklat():
 	var v := _cerceve("Maç duraklatıldı", 520)
 	v.add_child(_skor_satiri())
-	v.add_child(_e("%s · %d. yarı" % [ana._saat_metni(), ana.devre], 15, SOLUK))
+	if ana.ant_tur == "":
+		v.add_child(_e("%s · %d. yarı" % [ana._saat_metni(), ana.devre], 15, SOLUK))
 	v.add_child(_buton("Devam et", true, func(): ana._devam()))
-	v.add_child(_buton("Oyuncu değişikliği (%d hak)" % ana.deg_hak[1], false, func(): degisim(duraklat)))
-	v.add_child(_buton("Maçtan çık", false, func(): _cik_sor()))
+	if ana.ant_tur == "": v.add_child(_buton("Oyuncu değişikliği (%d hak)" % ana.deg_hak[1], false, func(): degisim(duraklat)))
+	if ana.ant_tur != "": v.add_child(_buton("Antrenmanı bitir", false, func(): ana._mactan_cik()))
+	else: v.add_child(_buton("Maçtan çık", false, func(): _cik_sor()))
 
 func _cik_sor():
 	var v := _cerceve("Maçtan çıkılsın mı?", 520)

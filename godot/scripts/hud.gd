@@ -22,6 +22,7 @@ var mesaj := ""
 var kart_renk := Color.TRANSPARENT   # adım 8: hakemin gösterdiği kart (saha.html #kart, 1,3 sn)
 var kart_sure := 0.0
 var duraklat_simge := false
+var kaleci := false          # kullanıcı kaleciyi yönetiyor (penaltı kurtarma)
 var mesaj_sure := 0.0
 
 var _joy_id := -1
@@ -39,8 +40,8 @@ func _dugmeler() -> Dictionary:
 	var s := size
 	var o: float = clamp(s.y / 600.0, 0.8, 1.6)
 	return {
-		"sut": [Vector2(s.x - 105 * o, s.y - 105 * o), 60 * o, "KAY" if savunma else "ŞUT", Color(0.94, 0.33, 0.3)],
-		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "BASKI" if savunma else "PAS", Color(0.18, 0.75, 0.44)],
+		"sut": [Vector2(s.x - 105 * o, s.y - 105 * o), 60 * o, "ATLA" if kaleci else ("KAY" if savunma else "ŞUT"), Color(0.94, 0.33, 0.3)],
+		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "ATLA" if kaleci else ("BASKI" if savunma else "PAS"), Color(0.18, 0.75, 0.44)],
 		"kos": [Vector2(s.x - 78 * o, s.y - 238 * o), 42 * o, "KOŞ", Color(0.95, 0.75, 0.2)],
 		"deg": [Vector2(s.x - 205 * o, s.y - 195 * o), 36 * o, "DEĞİŞ", Color(0.35, 0.6, 0.95)],
 		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.6, 0.6, 0.65)],
