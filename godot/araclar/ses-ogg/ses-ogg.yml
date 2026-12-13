@@ -1,0 +1,28 @@
+# TASLAK (futbol-ligi/.github/workflows/ses-ogg.yml olarak eklenecek; kullanıcı onayı bekliyor). Yalnız TEST veritabanı.
+name: SAHA ses ogg donusturme
+on:
+  workflow_dispatch:
+    inputs:
+      ortam: { description: 'test ya da kok (kök yalnız kullanıcı onayıyla)', default: test }
+  schedule:
+    - cron: '17 */3 * * *'
+jobs:
+  cevir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/scripts
+            ortak/ses/kayit
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Donustur
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ORTAM: ${{ github.event.inputs.ortam || 'test' }}
+        run: |
+          cd "$RUNNER_TEMP" && npm i --silent firebase-admin@12 >/dev/null 2>&1
+          cd "$GITHUB_WORKSPACE" && NODE_PATH="$RUNNER_TEMP/node_modules" node .github/scripts/ses-ogg.js

@@ -12,14 +12,15 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [x] 7c-1 transfer (satın al + süzgeç, satışa çıkar/iptal, ilan tamamlama 5 sn döngü, başlangıç çıkar, piyasa akışı, kadro dışı listesi) · [x] 7c-2 açık artırma (teklif=ETag'li koşullu yazım, sonuçlandırma, ödeme tahsili; JS ile eşitlik testi araclar/artirma_testi.gd)
 - [x] 8. Maç: saat+uzatma (durma×6, 44,5'te açıklanır, penaltı sonuçlanmadan devre bitmez), devre arası+taraf değişimi (yon_k), faul (yalnız kayarak müdahale teması + yapay zekâ kayması), kart (saha.html olasılıkları, DOGSO/SPA), penaltı, serbest vuruş+baraj, ofsayt (pas/şut anı, dolaylı serbest vuruş), oyuncu değişikliği (5 hak, ilk ölü topta), duraklatma, maç sonu ekranı, istatistik + olaylar (Puan Tablosu şeması, mac_sonucu()). Testler: --senaryo=penalti|serbest|ofsayt|kart|kayma|degisim, --ekran=duraklat|degisim|devre|macsonu, --oto --durum-yaz --ikinci-yari-otomatik
 - [ ] 8b. VAR (gol ofsayt çizgisi, penaltı yeri, sınırdaki kırmızı, hakemin kaçırdığı olay), sakatlık, kondisyon, kaleci 8 sn kuralı
-- [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
+- [x] 9a. Ses: scripts/ses.gd — sentez sesleri saha.html parametreleriyle (düdük, vuruş, ağ, ooo, yuha, alkış, zil, tezahürat, tribün; assets/ses/sentez/*.wav, araclar/ses_uret.gd), olay tepkileri (olaySesi), maç önü/sonu, kayıtlı anlatım (liste.json, kayitSec LRU, 45 sn tekrar yok, tür aralığı, söz sırası/öncelik, diyalog, varyant, genel yorumcu Y kuralı, maç önü diyaloğu), isim kayıtları (_isimOlay), stat anonsu (anonsSes, gol anonsu), taraftar klipleri, menü müziği; Ayarlar: Ses/düzey/Spiker/Yorumcu/Müzik
+- [ ] 9b. ONAY BEKLİYOR: m4a/webm kayıtların ogg kopyası (araclar/ses-ogg taslağı → futbol-ligi iş akışı). Onaya kadar bu kayıtlar Godot'ta sessiz geçer (ogg/mp3/wav olanlar çalar)
 - [ ] 10. Antrenman modları (saha.html'deki 16 mod)
 - [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 9: ses (düdük, tribün, spiker/yorumcu kayıtları sahaGorunum/anonsSes, isim sesleri isimSes, stat anonsu, müzik). saha.html: sesDuduk, spk(), _anonsOlay, isimSes.
+Adım 10: antrenman modları (saha.html antrenman: serbest, şut, penaltı, duran top, kaleci vb.). 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

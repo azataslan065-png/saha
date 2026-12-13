@@ -645,6 +645,18 @@ func _ayarlar() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12)
 	v.add_child(_anahtar("FPS göstergesi", "fps", true))
 	v.add_child(_anahtar("Radar", "radar", false))
+	# Ses (saha.html AYAR.ses / sesSeviye / spiker / yorumcu / muzik)
+	v.add_child(_anahtar("Ses", "ses", true))
+	var sd := HBoxContainer.new(); sd.add_theme_constant_override("separation", 10); v.add_child(sd)
+	var sdl := _e("Ses düzeyi", 17, METIN); sdl.custom_minimum_size = Vector2(160, 0); sd.add_child(sdl)
+	var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 100; sl.step = 5; sl.value = float(ayarlar.al("sesSeviye", 70)); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.custom_minimum_size = Vector2(0, 32); sd.add_child(sl)
+	var sdy := _e("%d%%" % int(sl.value), 17, METIN); sdy.custom_minimum_size = Vector2(56, 0); sd.add_child(sdy)
+	sl.value_changed.connect(func(x): sdy.text = "%d%%" % int(x))
+	sl.drag_ended.connect(func(_d): ayarlar.yaz("sesSeviye", int(sl.value)))
+	v.add_child(_anahtar("Spiker", "spiker", true))
+	v.add_child(_anahtar("Yorumcu", "yorumcu", true))
+	v.add_child(_anahtar("Menü müziği", "muzik", true))
 	var gk := HBoxContainer.new(); gk.add_theme_constant_override("separation", 10); v.add_child(gk)
 	var gl := _e("Grafik kalitesi", 17, METIN); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gk.add_child(gl)
 	for q in [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]]:

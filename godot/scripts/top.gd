@@ -24,6 +24,7 @@ var disarida := false
 
 signal gol(taraf)             # taraf: +1 → x=+52.5 kalesine gol, -1 → x=-52.5
 signal out_oldu(nokta, son)
+signal direk(hiz)                 # adım 9: direğe/üst direğe çarptı (ses, spiker)
 
 func _ready():
 	mesh = MeshInstance3D.new()
@@ -90,6 +91,7 @@ func adim(dt: float):
 			if p.y < KALE_H + R and d.length() < R + DIREK_R:
 				var n := d.normalized(); var v2 := Vector2(v.x, v.z)
 				if v2.dot(n) < 0:
+					if v2.length() > 6.0: emit_signal("direk", v2.length())
 					v2 = v2 - 1.7 * v2.dot(n) * n
 					v.x = v2.x; v.z = v2.y
 				var pp := Vector2(kx, sz * KALE_YARI) + n * (R + DIREK_R + 0.001)
@@ -98,6 +100,7 @@ func adim(dt: float):
 		if abs(p.z) < KALE_YARI and dd.length() < R + DIREK_R:
 			var n2 := dd.normalized(); var v3 := Vector2(v.x, v.y)
 			if v3.dot(n2) < 0:
+				if v3.length() > 6.0: emit_signal("direk", v3.length())
 				v3 = v3 - 1.6 * v3.dot(n2) * n2
 				v.x = v3.x; v.y = v3.y
 	# gol ve ağ
