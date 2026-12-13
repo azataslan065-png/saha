@@ -13,13 +13,32 @@ const SAHA_X := 52.5
 const SAHA_Z := 34.0
 const MAC_DAKIKA_SN := 4.0          # 1 oyun dakikası = 4 sn (90' ≈ 6 dk)
 
-# 4-4-2, kendi kalesi x=-52.5 olan takım için (hücum yönü +x)
-const DIZILIS := [
-	["K", Vector3(-50, 0, 0)],
-	["D", Vector3(-36, 0, -21)], ["D", Vector3(-38, 0, -7)], ["D", Vector3(-38, 0, 7)], ["D", Vector3(-36, 0, 21)],
-	["O", Vector3(-21, 0, -23)], ["O", Vector3(-23, 0, -7.5)], ["O", Vector3(-23, 0, 7.5)], ["O", Vector3(-21, 0, 23)],
-	["F", Vector3(-7, 0, -6)], ["F", Vector3(-5, 0, 6)],
-]
+# Dizilişler (adım 7a) — yer sırası saha.html SAHA_SLOT ile AYNI: kadro.ilk11[i] → yer i.
+# Konumlar kendi kalesi x=-52.5 olan takım için (hücum +x; +z sağ kanat). Deplasman takımında x ve z ters çevrilir.
+const YER := {
+	"KL": Vector3(-50, 0, 0),
+	"SLB": Vector3(-36, 0, -21), "STP1": Vector3(-38, 0, -7), "STP2": Vector3(-38, 0, 7), "SĞB": Vector3(-36, 0, 21),
+	"SLK": Vector3(-21, 0, -23), "SĞK": Vector3(-21, 0, 23), "DOS": Vector3(-25, 0, 0), "OOS": Vector3(-21, 0, 0),
+	"SF": Vector3(-6, 0, 0), "GF": Vector3(-5, 0, 6), "SLA": Vector3(-8, 0, -20), "SĞA": Vector3(-8, 0, 20),
+}
+const DIZILISLER := {
+	"4-4-2": [["KL"], ["SLB"], ["STP1"], ["STP2"], ["SĞB"], ["SLK"], ["DOS", -7.5], ["OOS", 7.5, -2.0], ["SĞK"], ["SF", -6.0], ["GF"]],
+	"4-3-3": [["KL"], ["SLB"], ["STP1"], ["STP2"], ["SĞB"], ["OOS", -12.0], ["DOS"], ["OOS", 12.0], ["SLA"], ["SF"], ["SĞA"]],
+	"5-3-2": [["KL"], ["SLB", -25.0, 3.0], ["STP1", -12.0], ["STP2", 0.0, -1.5], ["STP1", 12.0], ["SĞB", 25.0, 3.0], ["OOS", -13.0, -1.0], ["DOS"], ["OOS", 13.0, -1.0], ["SF", -6.0], ["GF"]],
+	"4-2-3-1": [["KL"], ["SLB"], ["STP1"], ["STP2"], ["SĞB"], ["DOS", -7.0, -2.0], ["DOS", 7.0, -2.0], ["SLK", -20.0, 7.0], ["OOS", 0.0, 7.0], ["SĞK", 20.0, 7.0], ["SF", 0.0, 2.0]],
+	"4-3-2-1": [["KL"], ["SLB"], ["STP1"], ["STP2"], ["SĞB"], ["OOS", -13.0, -3.0], ["DOS", 0.0, -1.0], ["OOS", 13.0, -3.0], ["SLK", -9.0, 9.0], ["SĞK", 9.0, 9.0], ["SF", 0.0, 2.0]],
+}
+const YER_GRUP := {"KL": "K", "SLB": "D", "STP1": "D", "STP2": "D", "SĞB": "D", "DOS": "O", "OOS": "O", "SLK": "O", "SĞK": "O", "SF": "F", "GF": "F", "SLA": "F", "SĞA": "F"}
+
+static func dizilis_yerleri(ad: String) -> Array:
+	var d: Array = DIZILISLER.get(ad, DIZILISLER["4-4-2"])
+	var sonuc := []
+	for y in d:
+		var p: Vector3 = YER[y[0]]
+		if y.size() > 1: p.z = y[1]
+		if y.size() > 2: p.x += y[2]
+		sonuc.append([y[0], YER_GRUP[y[0]], p])
+	return sonuc
 
 var top
 var hud
@@ -86,12 +105,26 @@ func _ready():
 		var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
 		g.girildi.connect(_giristen_sonra)
 	if args.has("--menu-goster"):   # ekran görüntüsü testi: girişi atla, menüyü örnek veriyle aç
-		veri.ad = "Azat Aslan"; veri.kayit = {"para": 12500, "takimId": "t1"}
+		veri.ad = "Azat Aslan"; veri.profil = "v_azat_aslan"; veri.kullanici_oturumu = true
+		await get_tree().process_frame
+		var ids := []
+		var t1: Dictionary = veri.takimlar[0] if veri.takimlar.size() > 0 else {}
+		var oy: Array = t1.get("oyuncular", [])
+		var yedek_adlar := ["Uçar", "Bozkurt", "Akın"]
+		for i in oy.size() + 3:
+			var id := "p%02d" % i; ids.append(id)
+			var p: Dictionary = oy[i] if i < oy.size() else {"ad": yedek_adlar[i - oy.size()], "mevki": ["STP", "OOS", "SF"][i - oy.size()], "no": str(14 + i)}
+			veri.havuz[id] = {"ad": p.ad, "mevki": String(p.mevki).replace("GK", "KL").replace("ST", "SF").replace("CB", "STP").replace("RB", "SĞB").replace("LB", "SLB").replace("CM", "OOS").replace("RM", "SĞK").replace("LM", "SLK"), "guc": 38 + (i * 7) % 20, "sahip": "v_azat_aslan", "formaNo": {"n": int(p.no) if String(p.no).is_valid_int() else 0, "u": "v_azat_aslan"}}
+		veri.havuz["p09"]["kaptan"] = "v_azat_aslan"
+		veri.kayit = {"para": 12500, "takimId": "t1", "dizilis": "4-4-2", "kadro": {"ilk11": ids.slice(0, 11), "yedek": ids.slice(11)}}
 		if giris_katman: giris_katman.queue_free(); giris_katman = null
 		await get_tree().process_frame
 		_menu_goster()
 		for a in args:
 			if a.begins_with("--sekme="): menu._ac(a.substr(8))
+			if a.begins_with("--sec="): menu._secili = a.substr(6); menu._ac("takim")
+			if a.begins_with("--diz="): await menu._dizilis_sec(a.substr(6))
+			if a == "--degis": await menu._dokun("p11", false, -1)
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
 	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
@@ -297,11 +330,12 @@ func _takimlar():
 	var dep_r := _forma(Color(0.1, 0.25, 0.8), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95))
 	var dep_k := _forma(Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1))
 	_mat = {1: ev_r, -1: dep_r}
+	var yerler := dizilis_yerleri("4-4-2")
 	for t in [1, -1]:
-		for i in DIZILIS.size():
+		for i in 11:
 			var o = Oyuncu.new()
-			o.takim = t; o.no = i + 1; o.mevki = DIZILIS[i][0]
-			o.taban = DIZILIS[i][1] * Vector3(t, 1, t)
+			o.takim = t; o.no = i + 1; o.mevki = yerler[i][1]; o.set_meta("yer", yerler[i][0])
+			o.taban = yerler[i][2] * Vector3(t, 1, t)
 			add_child(o)
 			o.kur(sahne, (ev_k if o.mevki == "K" else ev_r) if t == 1 else (dep_k if o.mevki == "K" else dep_r))
 			oyuncular.append(o)
@@ -829,6 +863,8 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 
 func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
+	_dizilis_uygula(ev, String(ev_t.get("dizilis_kendi", ev_t.get("dizilis", "4-4-2"))))
+	_dizilis_uygula(dep, String(dep_t.get("dizilis", "4-4-2")))
 	# deplasman forması: iç saha rengi ev sahibine çok yakınsa deplasman forması giyilir
 	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort
 	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep
@@ -847,6 +883,11 @@ func _boya(t: int, forma: Color, sort: Color):
 
 # İlk 11 mevkilere göre yerleşir: GK → kaleci, savunma → D, orta saha → O, forvet → F; kalan boşluklar sırayla
 func _isimler(takim: Array, liste: Array):
+	if liste.any(func(p): return int(p.get("yer", -1)) >= 0):   # kendi kadro: ilk11[i] → yer i (saha.html SAHA_SLOT)
+		for p in liste:
+			var yi := int(p.get("yer", -1))
+			if yi >= 0 and yi < takim.size(): takim[yi].ad = p.ad; takim[yi].forma_no = p.no
+		return
 	var grup := {"K": [], "D": [], "O": [], "F": []}
 	var kalan := []
 	for p in liste:
@@ -900,6 +941,7 @@ func _mac_baslat(tur: String):
 		dep_t = {"id": "_antrenman", "ad": "Antrenman", "ic": Color(0.55, 0.58, 0.62), "dep": Color(0.95, 0.95, 0.95), "sort": Color(0.2, 0.2, 0.22), "sort_dep": Color(0.2, 0.2, 0.22), "oyuncular": ad_l}
 	if not ev_t.is_empty():
 		ev_t = ev_t.duplicate(); ev_t["oyuncular"] = veri.benim_kadrom() if veri.benim_kadrom().size() > 0 else ev_t.oyuncular
+		if veri.kendi_kadro_var(): ev_t["dizilis_kendi"] = veri.dizilis()
 		_takimlari_kur(ev_t, dep_t)
 	menu_katman.visible = false
 	hud.visible = true
@@ -923,3 +965,10 @@ func _ayar_uygula():
 		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if q == "yuksek" else Viewport.MSAA_2X)
 	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
+
+func _dizilis_uygula(takim: Array, ad: String):
+	var y := dizilis_yerleri(ad)
+	for i in 11:
+		var o = takim[i]
+		o.mevki = y[i][1]; o.set_meta("yer", y[i][0])
+		o.taban = y[i][2] * Vector3(o.takim, 1, o.takim)

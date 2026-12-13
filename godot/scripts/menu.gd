@@ -82,21 +82,134 @@ func _ac(ad: String):
 		"ayarlar": icerik.add_child(_ayarlar())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
-# ── Takım ──
+# ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
+const DIZILIS_ADLARI := ["4-4-2", "4-3-3", "5-3-2", "4-2-3-1", "4-3-2-1"]
+var _secili := ""          # seçili oyuncu id'si ya da "bos:<yer>"
+var _mesgul := false
+var _bilgi: Label
+
 func _takim() -> Control:
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16)
-	var kadro: Array = veri.benim_kadrom()
-	var t: Dictionary = veri.benim_takim()
-	var ilk := kadro.filter(func(p): return p.get("ilk11", false))
-	var yed := kadro.filter(func(p): return not p.get("ilk11", false))
-	h.add_child(_liste("İlk 11" + (("  ·  " + String(t.get("dizilis", ""))) if not t.is_empty() else ""), ilk, true))
-	h.add_child(_liste("Yedekler", yed, false))
-	if kadro.is_empty():
-		var bos := _e("Kadro okunamadı. İnternet bağlantını ve hesabını kontrol et; takımını SAHA'da seçtiysen burada görünür.", 17, SOLUK)
-		bos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for c in h.get_children(): c.queue_free()
-		h.add_child(bos)
-	return h
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10)
+	var duzen: bool = veri.kendi_kadro_var()
+	# diziliş
+	var dh := HBoxContainer.new(); dh.add_theme_constant_override("separation", 8); v.add_child(dh)
+	var dl := _e("Diziliş", 17, SOLUK); dl.custom_minimum_size = Vector2(80, 0); dh.add_child(dl)
+	var mevcut: String = veri.dizilis() if duzen else String(veri.benim_takim().get("dizilis", "4-4-2"))
+	for d in DIZILIS_ADLARI:
+		var b := Button.new(); b.text = d; b.disabled = not duzen
+		_dugme(b, Color(VURGU, 0.9) if d == mevcut else YUZEY2, VURGU if d == mevcut else Color(1, 1, 1, 0.12), Color("#06140b") if d == mevcut else METIN, 16)
+		b.pressed.connect(_dizilis_sec.bind(d)); dh.add_child(b)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); h.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(h)
+	if duzen:
+		var ham: Dictionary = veri.kadro_ham()
+		var yerler: Array = load("res://main.gd").dizilis_yerleri(mevcut)
+		var ilk := []
+		for i in 11:
+			var bi: Dictionary = veri._oyuncu_bilgi(ham.ilk11[i])
+			ilk.append({"id": ham.ilk11[i], "b": bi, "yer": yerler[i][0], "i": i})
+		var yed: Array = ham.yedek.map(func(id): return {"id": id, "b": veri._oyuncu_bilgi(id), "yer": "", "i": -1})
+		h.add_child(_kadro_liste("İlk 11", ilk, true))
+		h.add_child(_kadro_liste("Yedekler (%d/7)" % yed.size(), yed, false))
+	else:
+		var kadro: Array = veri.benim_kadrom()
+		h.add_child(_liste("İlk 11", kadro.filter(func(p): return p.get("ilk11", false)), true))
+		h.add_child(_liste("Yedekler", kadro.filter(func(p): return not p.get("ilk11", false)), false))
+		if kadro.is_empty():
+			for c in h.get_children(): c.queue_free()
+			var bos := _e("Kadro okunamadı. İnternet bağlantını ve hesabını kontrol et; takımını SAHA'da seçtiysen burada görünür.", 17, SOLUK)
+			bos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(bos)
+	# eylem çubuğu
+	var eh := HBoxContainer.new(); eh.add_theme_constant_override("separation", 10); v.add_child(eh)
+	_bilgi = _e(_ipucu_metni() if duzen else "Kadronu düzenlemek için hesabınla giriş yap.", 15, SOLUK)
+	_bilgi.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _bilgi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; eh.add_child(_bilgi)
+	if duzen and _secili != "" and not _secili.begins_with("bos:"):
+		var ham2: Dictionary = veri.kadro_ham()
+		var ilkte: bool = ham2.ilk11.has(_secili)
+		var bi2: Dictionary = veri._oyuncu_bilgi(_secili)
+		var b1 := Button.new(); b1.text = "Yedeğe al" if ilkte else "İlk 11'e al"; _dugme(b1, YUZEY2, VURGU, METIN, 16)
+		b1.pressed.connect(_yer_degis.bind(_secili, "yedek" if ilkte else "ilk11")); eh.add_child(b1)
+		var b2 := Button.new(); b2.text = "Bandı çıkar" if bi2.get("kaptan", false) else "Kaptan yap"; _dugme(b2, YUZEY2, Color("#e4b23c"), METIN, 16)
+		b2.pressed.connect(_kaptan.bind(_secili)); eh.add_child(b2)
+	return v
+
+func _ipucu_metni() -> String:
+	if _secili == "": return "Bir oyuncuya dokun; sonra diğer listeden bir oyuncuya ya da boş yere dokunarak yer değiştir."
+	if _secili.begins_with("bos:"): return "Boş yer seçildi: yedeklerden bir oyuncuya dokun."
+	return String(veri._oyuncu_bilgi(_secili).get("ad", "")) + " seçildi: yer değiştireceği oyuncuya dokun."
+
+func _kadro_liste(baslik: String, liste: Array, ilk: bool) -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 14, Color(1, 1, 1, 0.06), 12, 10))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.size_flags_stretch_ratio = 1.5 if ilk else 1.0
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 3); p.add_child(v)
+	v.add_child(_e(baslik, 17, VURGU))
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(kay)
+	var l := VBoxContainer.new(); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.add_theme_constant_override("separation", 3); kay.add_child(l)
+	for x in liste:
+		var bi: Dictionary = x.b
+		var anahtar: String = x.id if bi.size() > 0 else "bos:%d" % x.i
+		var sec := _secili == anahtar
+		var b := Button.new(); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 34)
+		b.text = ("%-4s  %s%s" % [x.yer, ("%s  " % bi.no) if bi.get("no", "") != "" else "", bi.get("ad", "— boş —")]) if ilk else ("%s%s" % [("%s  " % bi.no) if bi.get("no", "") != "" else "", bi.get("ad", "")])
+		if bi.get("kaptan", false): b.text += "  (K)"
+		if bi.size() > 0: b.text += "   · %s · %d" % [bi.mevki, bi.guc]
+		_dugme(b, Color(VURGU, 0.22) if sec else (YUZEY2 if bi.size() > 0 else Color(YUZEY2, 0.4)), VURGU if sec else Color(1, 1, 1, 0.06), METIN if bi.size() > 0 else SOLUK, 15)
+		b.pressed.connect(_dokun.bind(anahtar, ilk, x.i))
+		l.add_child(b)
+	return p
+
+func _dokun(anahtar: String, ilk: bool, yer: int):
+	if _mesgul: return
+	if _secili == "" or _secili == anahtar: _secili = "" if _secili == anahtar else anahtar; _ac("takim"); return
+	var ham: Dictionary = veri.kadro_ham()
+	var a_ilk: bool = _secili.begins_with("bos:") or ham.ilk11.has(_secili)
+	if a_ilk == ilk: _secili = anahtar; _ac("takim"); return   # aynı listeden: yalnız seçimi değiştir
+	# farklı listeler: yer değiştir (ilk11'deki yer sabit kalır, yedekteki oyuncu oraya girer)
+	var ilk_anahtar := _secili if a_ilk else anahtar
+	var yed_id := anahtar if a_ilk else _secili
+	var i: int = int(ilk_anahtar.substr(4)) if ilk_anahtar.begins_with("bos:") else ham.ilk11.find(ilk_anahtar)
+	var ilk11: Array = ham.ilk11.duplicate(); var yedek: Array = ham.yedek.duplicate()
+	var cikan: String = ilk11[i]
+	ilk11[i] = yed_id
+	var yi := yedek.find(yed_id)
+	if cikan != "": yedek[yi] = cikan
+	else: yedek.remove_at(yi)
+	_secili = ""
+	await _kadro_kaydet(ilk11, yedek)
+
+func _yer_degis(id: String, hedef: String):
+	var ham: Dictionary = veri.kadro_ham()
+	var ilk11: Array = ham.ilk11.map(func(x): return "" if x == id else x)
+	var yedek: Array = ham.yedek.filter(func(x): return x != id)
+	if hedef == "ilk11":
+		var bos := ilk11.find("")
+		if bos < 0: _bilgi.text = "İlk 11 dolu — önce birini yedeğe al."; return
+		ilk11[bos] = id
+	else:
+		if yedek.size() >= 7: _bilgi.text = "Yedek kulübesi dolu (7 kişi)."; return
+		yedek.append(id)
+	_secili = ""
+	await _kadro_kaydet(ilk11, yedek)
+
+func _kadro_kaydet(ilk11: Array, yedek: Array):
+	_mesgul = true; _bilgi.text = "Kaydediliyor…"
+	var ok: bool = await veri.kadro_yaz(ilk11, yedek)
+	_mesgul = false
+	_ac("takim")
+	if not ok: _bilgi.text = "Kadro kaydedilemedi (bağlantı ya da izin sorunu)."
+
+func _dizilis_sec(d: String):
+	if _mesgul: return
+	_mesgul = true
+	var ok: bool = await veri.dizilis_yaz(d)
+	_mesgul = false; _ac("takim")
+	if not ok: _bilgi.text = "Diziliş kaydedilemedi."
+
+func _kaptan(id: String):
+	if _mesgul: return
+	_mesgul = true
+	var ok: bool = await veri.kaptan_yaz(id)
+	_mesgul = false; _ac("takim")
+	if not ok: _bilgi.text = "Kaptan kaydedilemedi."
 
 func _liste(baslik: String, liste: Array, genis: bool) -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 14, Color(1, 1, 1, 0.06), 14, 12))

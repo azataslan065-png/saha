@@ -9,7 +9,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
 - [x] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) — zorunlu güncelleme 14. adıma (APK geçişi) bırakıldı
 - [x] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
-- [ ] 7. Takım: kadro, diziliş (5), kaptan, forma (renk), transfer piyasası, SL
+- [ ] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [ ] 7b forma rengi (sahaFormalar) · [ ] 7c transfer piyasası (satın al, satışa çıkar/iptal, ilan tamamlama, paraKanit)
 - [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
 - [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
 - [ ] 10. Antrenman modları (saha.html'deki 16 mod)
@@ -18,7 +18,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 7: Takım — kadro düzenleme, diziliş (5), kaptan, forma rengi, transfer piyasası, SL. Menü testi: --ornek --menu-goster --giris-atla [--sekme=takim|antrenman|ayarlar] [--hemen-mac=rastgele|serbest]
+Adım 7b: forma rengi (sahaFormalar/<tid> = {ic:{a,b,sort,...}, dep:{...}}; saha.html 17440–17470). Takım testi: --ornek --menu-goster --giris-atla [--sec=p05] [--diz=4-2-3-1] [--degis]
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.
@@ -30,4 +30,5 @@ Adım 7: Takım — kadro düzenleme, diziliş (5), kaptan, forma rengi, transfe
 - Veri yolları (saha.html ile aynı): test/sahaVeri/activeDisplayLeague → leaguesMeta yedeği → test/sahaVeri/leagues/<lig>/teams (name, kitHome1/2, kitAway1/2, kitShortsHome/Away, squad.starting[{name,number,position}], formation), test/sahaFormalar/<tid> {ic:{a,b,sort}, dep:{...}}. Okuma için anonim oturum (refresh token user://oturum.cfg).
 - Giriş (adım 5): profil = "v_" + tr küçük ad ([^a-z0-9çğıöşü]→_), userProfiles/<profil>.authEposta + şifre "SAHA·"+pw → Identity Toolkit signInWithPassword; kimlik/<uid> = {p, ts}; yenileme anahtarı user://oturum.cfg [k]. Bakım: globalConfig/maintenanceSaha (manualState/enabled/startAt/endAt) + bakimSahaIzinli/<profil> + allowedUsers. Giriş görseli: sahaGorunum/girisArkaplan, yedek assets/arayuz/giris.jpg.
 - Menü (adım 6): kendi kadro = kullanicilar/<profil>/kadro{ilk11,yedek} → oyuncuHavuzu/<id>{ad,mevki,guc,hiz,sut,pas,kaptan}; SL = kullanicilar/<profil>/para; takım = takimId. Ayarlar user://ayarlar.cfg (fps, radar, kalite). HUD ⟲ = menüye dön.
+- Yazma (7a): tek PATCH {DB}/test.json çok-yollu (saha.html fbDb.ref().update ile aynı). kadro/ilk11 her zaman 11 eleman ("" boş), yedek ≤7; dizilis; oyuncuHavuzu/<id>/kaptan = profil (tek kaptan). Maçta ilk11[i] → DIZILISLER[diz][i] (SAHA_SLOT sırası).
 - Hızlar: koşu 5,0, depar 7,0, topla 4,5 / 6,3 m/s.

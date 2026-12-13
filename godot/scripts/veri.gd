@@ -254,22 +254,102 @@ func benim_takim() -> Dictionary:
 		if t.id == tid: return t
 	return {}
 
+func _dizi(v) -> Array:
+	if v is Array: return v.duplicate()
+	if v is Dictionary:   # Firebase seyrek diziyi nesne olarak döndürebilir: {"0": "id", "3": "id"}
+		var en := -1
+		for k in v: en = max(en, int(k))
+		var a := []; a.resize(en + 1); a.fill("")
+		for k in v: a[int(k)] = v[k] if v[k] != null else ""
+		return a
+	return []
+
+# Ham kadro (saha.html kdIlkDizi/sahaDizi ile aynı): ilk11 her zaman 11 eleman ("" = boş yer), yedek boşluksuz
+func kadro_ham() -> Dictionary:
+	var kd = kayit.get("kadro", {})
+	if not (kd is Dictionary): kd = {}
+	var ilk := _dizi(kd.get("ilk11", [])).slice(0, 11).map(func(x): return String(x) if x != null else "")
+	while ilk.size() < 11: ilk.append("")
+	var yed := _dizi(kd.get("yedek", [])).filter(func(x): return x != null and String(x) != "").map(func(x): return String(x))
+	return {"ilk11": ilk, "yedek": yed}
+
+func kendi_kadro_var() -> bool:
+	return kullanici_oturumu and kayit.get("kadro") is Dictionary and not havuz.is_empty()
+
+func dizilis() -> String:
+	var d := String(kayit.get("dizilis", ""))
+	return d if d in ["4-4-2", "4-3-3", "5-3-2", "4-2-3-1", "4-3-2-1"] else "4-4-2"
+
+func _oyuncu_bilgi(id: String) -> Dictionary:
+	var o = havuz.get(id)
+	if not (o is Dictionary): return {}
+	var fn = o.get("formaNo")
+	var no := ""
+	if fn is Dictionary and int(fn.get("n", 0)) >= 1 and String(fn.get("u", "")) == String(o.get("sahip", "")): no = str(int(fn.n))
+	return {"id": id, "ad": String(o.get("ad", "Oyuncu")), "no": no, "mevki": String(o.get("mevki", "")),
+		"guc": int(o.get("guc", 40)), "hiz": float(o.get("hiz", 1.0)), "sut": float(o.get("sut", 1.0)), "pas": float(o.get("pas", 1.0)),
+		"kaptan": profil != "" and String(o.get("kaptan", "")) == profil}
+
 # Kullanıcının SAHA kadrosu (oyuncuHavuzu'ndaki kendi oyuncuları); yoksa lig takımının kadrosu
 func benim_kadrom() -> Array:
-	var kd = kayit.get("kadro", {})
-	if kd is Dictionary and not havuz.is_empty():
+	if kendi_kadro_var():
+		var h := kadro_ham()
 		var sonuc := []
-		for grup in ["ilk11", "yedek"]:
-			var g = kd.get(grup, [])
-			var dizi: Array = g.values() if g is Dictionary else (g if g is Array else [])
-			var i := 0
-			for id in dizi:
-				var o = havuz.get(String(id)) if id != null else null
-				if o is Dictionary:
-					sonuc.append({"ad": String(o.get("ad", "Oyuncu")), "no": String(o.get("no", "")), "mevki": String(o.get("mevki", "")),
-						"guc": int(o.get("guc", 40)), "hiz": float(o.get("hiz", 1.0)), "sut": float(o.get("sut", 1.0)), "pas": float(o.get("pas", 1.0)),
-						"ilk11": grup == "ilk11" and i < 11, "kaptan": o.get("kaptan", false) == true})
-				i += 1
+		for i in 11:
+			var b := _oyuncu_bilgi(h.ilk11[i])
+			if not b.is_empty(): b["ilk11"] = true; b["yer"] = i; sonuc.append(b)
+		for id in h.yedek:
+			var b2 := _oyuncu_bilgi(id)
+			if not b2.is_empty(): b2["ilk11"] = false; b2["yer"] = -1; sonuc.append(b2)
 		if sonuc.size() > 0: return sonuc
 	var t := benim_takim()
 	return t.get("oyuncular", []) if not t.is_empty() else []
+
+# ───────── YAZMA (adım 7a): saha.html ile aynı yollar, tek atomik çok-yollu güncelleme ─────────
+func _guncelle(g: Dictionary) -> bool:
+	if durum == "ornek": return true   # yerel deneme: ağ yok
+	if not await _oturum(): return false
+	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
+	var govde := {}
+	for k in g: govde[k] = g[k]
+	if h.request("%s/%s.json?auth=%s" % [DB, ONEK.trim_suffix("/"), _id_token], ["Content-Type: application/json"], HTTPClient.METHOD_PATCH, JSON.stringify(govde)) != OK:
+		h.queue_free(); return false
+	var r = await h.request_completed
+	h.queue_free()
+	return r[0] == HTTPRequest.RESULT_SUCCESS and r[1] >= 200 and r[1] < 300
+
+# saha.html kadroYer: değişiklik anında yazılır (Kaydet düğmesi yok)
+func kadro_yaz(ilk11: Array, yedek: Array) -> bool:
+	if not kendi_kadro_var(): return false
+	var k := "kullanicilar/%s/kadro/" % profil
+	var ok: bool = await _guncelle({k + "ilk11": ilk11, k + "yedek": yedek})
+	if ok:
+		var kd = kayit.get("kadro", {}); if not (kd is Dictionary): kd = {}
+		kd["ilk11"] = ilk11.duplicate(); kd["yedek"] = yedek.duplicate(); kayit["kadro"] = kd
+	return ok
+
+# saha.html dizilisSec
+func dizilis_yaz(ad_: String) -> bool:
+	if profil == "": return false
+	var ok: bool = await _guncelle({"kullanicilar/%s/dizilis" % profil: ad_})
+	if ok: kayit["dizilis"] = ad_
+	return ok
+
+# saha.html kaptanYap: takımda tek kaptan; aynı oyuncuya tekrar basmak bandı çıkarır
+func kaptan_yaz(id: String) -> bool:
+	var o = havuz.get(id)
+	if not (o is Dictionary) or String(o.get("sahip", "")) != profil: return false
+	var eski := ""
+	for k in havuz:
+		var x = havuz[k]
+		if x is Dictionary and String(x.get("sahip", "")) == profil and String(x.get("kaptan", "")) == profil: eski = k; break
+	var kaldir := String(o.get("kaptan", "")) == profil
+	var g := {}
+	if eski != "" and eski != id: g["oyuncuHavuzu/%s/kaptan" % eski] = null
+	g["oyuncuHavuzu/%s/kaptan" % id] = null if kaldir else profil
+	var ok: bool = await _guncelle(g)
+	if ok:
+		if eski != "" and eski != id: havuz[eski].erase("kaptan")
+		if kaldir: o.erase("kaptan")
+		else: o["kaptan"] = profil
+	return ok
