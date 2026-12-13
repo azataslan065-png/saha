@@ -122,6 +122,9 @@ func _ready():
 		_menu_goster()
 		for a in args:
 			if a.begins_with("--sekme="): menu._ac(a.substr(8))
+			if a.begins_with("--alt="): menu._alt = a.substr(6); menu._ac("takim")
+			if a.begins_with("--desen="): menu._forma = veri.forma_taslak(); menu._forma.ic.desen = a.substr(8); menu._forma.dep.desen = "yatay"; menu._ac("takim")
+			if a == "--palet": menu._palet_ac("ic", "b", "İç saha · İkinci renk")
 			if a.begins_with("--sec="): menu._secili = a.substr(6); menu._ac("takim")
 			if a.begins_with("--diz="): await menu._dizilis_sec(a.substr(6))
 			if a == "--degis": await menu._dokun("p11", false, -1)
@@ -296,8 +299,13 @@ func _forma(renk: Color, sort: Color, tozluk: Color) -> Dictionary:
 		if orj == null: continue
 		var yeni: StandardMaterial3D = (orj as StandardMaterial3D).duplicate() if orj is StandardMaterial3D else null
 		if yeni == null: continue
+		if String(mi.name) == "Forma":   # desenli forma (adım 7b): doku kıvrımları + iki renk + desen
+			var fm := ShaderMaterial.new(); fm.shader = load("res://scripts/forma.gdshader")
+			fm.set_shader_parameter("doku", (orj as StandardMaterial3D).albedo_texture)
+			fm.set_shader_parameter("renk_a", renk); fm.set_shader_parameter("renk_b", Color.WHITE); fm.set_shader_parameter("desen", 0)
+			d["Forma"] = fm
+			continue
 		match String(mi.name):
-			"Forma": yeni.albedo_color = renk
 			"Sort": yeni.albedo_color = sort
 			"Tozluk": yeni.albedo_color = tozluk
 			_: continue
@@ -866,18 +874,21 @@ func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	_dizilis_uygula(ev, String(ev_t.get("dizilis_kendi", ev_t.get("dizilis", "4-4-2"))))
 	_dizilis_uygula(dep, String(dep_t.get("dizilis", "4-4-2")))
 	# deplasman forması: iç saha rengi ev sahibine çok yakınsa deplasman forması giyilir
-	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort
-	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep
-	_boya(1, ev_t.ic, ev_t.sort); _boya(-1, dep_renk, dep_sort)
+	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort; var dep_2: Color = dep_t.get("ic2", Color.WHITE); var dep_d: String = dep_t.get("ic_desen", "duz")
+	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep; dep_2 = dep_t.get("dep2", Color.BLACK); dep_d = dep_t.get("dep_desen", "duz")
+	_boya(1, ev_t.ic, ev_t.sort, ev_t.get("ic2", Color.WHITE), ev_t.get("ic_desen", "duz")); _boya(-1, dep_renk, dep_sort, dep_2, dep_d)
 	for o in oyuncular: o.ad = ""; o.forma_no = ""
 	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
 
 func _renk_farki(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
-func _boya(t: int, forma: Color, sort: Color):
+const DESEN_KOD := {"duz": 0, "dikey": 1, "yatay": 2, "yarim": 3, "bant": 4, "capraz": 5}
+func _boya(t: int, forma: Color, sort: Color, forma2 := Color.WHITE, desen := "duz"):
 	var m: Dictionary = _mat[t]
-	if m.has("Forma"): m["Forma"].albedo_color = forma
+	if m.has("Forma"):
+		m["Forma"].set_shader_parameter("renk_a", forma); m["Forma"].set_shader_parameter("renk_b", forma2)
+		m["Forma"].set_shader_parameter("desen", DESEN_KOD.get(desen, 0))
 	if m.has("Tozluk"): m["Tozluk"].albedo_color = forma
 	if m.has("Sort"): m["Sort"].albedo_color = sort
 

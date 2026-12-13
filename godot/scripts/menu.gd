@@ -88,7 +88,24 @@ var _secili := ""          # seçili oyuncu id'si ya da "bos:<yer>"
 var _mesgul := false
 var _bilgi: Label
 
+var _alt := "kadro"
 func _takim() -> Control:
+	var dis := VBoxContainer.new(); dis.add_theme_constant_override("separation", 10)
+	var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 8); dis.add_child(ah)
+	for a in [["kadro", "Kadro"], ["forma", "Forma"], ["transfer", "Transferler"]]:
+		var b := Button.new(); b.text = a[1]; var sec: bool = _alt == a[0]
+		_dugme(b, Color(VURGU2, 0.35) if sec else YUZEY, VURGU if sec else Color(1, 1, 1, 0.08), METIN, 16)
+		b.pressed.connect(func(): _alt = a[0]; _secili = ""; _ac("takim")); ah.add_child(b)
+	var ic: Control
+	match _alt:
+		"forma": ic = _forma_editor()
+		"transfer": ic = _e("Transfer piyasası bir sonraki adımda (7c) geliyor.", 17, SOLUK)
+		_: ic = _kadro()
+	ic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dis.add_child(ic)
+	return dis
+
+func _kadro() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10)
 	var duzen: bool = veri.kendi_kadro_var()
 	# diziliş
@@ -226,6 +243,119 @@ func _liste(baslik: String, liste: Array, genis: bool) -> Control:
 		if o.has("guc"): var g := _e(str(o.guc), 15, VURGU2); g.custom_minimum_size = Vector2(34, 0); g.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; s.add_child(g)
 		l.add_child(s)
 	return p
+
+# ── Forma (adım 7b): saha.html forma editörü — iç saha/deplasman, ana + ikinci renk, şort, 6 desen; sahaFormalar/<takım> ──
+const FORMA_DESEN := [["duz", "Düz"], ["dikey", "Dikey çizgili"], ["yatay", "Yatay çizgili"], ["yarim", "Yarım"], ["bant", "Göğüs bandı"], ["capraz", "Çapraz şerit"]]
+const FORMA_HAZIR := ["#d8443a", "#b3161b", "#f2c230", "#f08c1e", "#2f9e6b", "#0f5c3a", "#3d7fd4", "#123a7a", "#6b3fa0", "#111318", "#f4f4f2", "#8a1538", "#41c7e0", "#9aa3ad"]
+var _forma := {}
+var _palet: Control
+
+func _forma_editor() -> Control:
+	if _forma.is_empty(): _forma = veri.forma_taslak()
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10)
+	if _forma.is_empty():
+		v.add_child(_e("Forma tasarlamak için önce takımının atanması gerekiyor.", 17, SOLUK)); return v
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(h)
+	for yan in [["ic", "İç saha"], ["dep", "Deplasman"]]: h.add_child(_forma_kart(yan[0], yan[1]))
+	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 10); v.add_child(alt)
+	_bilgi = _e("Renge dokun, paletten seç. Kaydedince maçta, tribünde ve Puan Tablosu'nda bu forma kullanılır.", 14, SOLUK)
+	_bilgi.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _bilgi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; alt.add_child(_bilgi)
+	if _forma.get("kayitli", false):
+		var sif := Button.new(); sif.text = "Lig renklerine dön"; _dugme(sif, YUZEY2, Color(1, 1, 1, 0.25), METIN, 16); sif.pressed.connect(_forma_sifirla); alt.add_child(sif)
+	var kay := Button.new(); kay.text = "Kaydet"; _dugme(kay, Color(VURGU, 0.92), VURGU, Color("#06140b"), 16); kay.pressed.connect(_forma_kaydet); alt.add_child(kay)
+	return v
+
+func _forma_kart(yan: String, baslik: String) -> Control:
+	var f: Dictionary = _forma[yan]
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 14, Color(1, 1, 1, 0.06), 12, 10)); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); p.add_child(h)
+	var on := FormaCiz.new(); on.f = f; on.custom_minimum_size = Vector2(120, 150); h.add_child(on)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+	v.add_child(_e(baslik, 17, VURGU))
+	for alan in [["a", "Ana renk"], ["b", "İkinci renk"], ["sort", "Şort"]]:
+		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); v.add_child(r)
+		var l := _e(alan[1], 15, METIN); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+		var sw := Button.new(); sw.custom_minimum_size = Vector2(58, 30)
+		_dugme(sw, Color.html(f[alan[0]]), Color(1, 1, 1, 0.5), METIN, 12)
+		sw.pressed.connect(_palet_ac.bind(yan, alan[0], baslik + " · " + alan[1])); r.add_child(sw)
+	var ak := HFlowContainer.new(); ak.add_theme_constant_override("h_separation", 6); ak.add_theme_constant_override("v_separation", 6); v.add_child(ak)
+	for d in FORMA_DESEN:
+		var b := Button.new(); b.text = d[1]; var sec: bool = f.desen == d[0]
+		_dugme(b, Color(VURGU, 0.9) if sec else YUZEY2, VURGU if sec else Color(1, 1, 1, 0.1), Color("#06140b") if sec else METIN, 13)
+		b.pressed.connect(func(): _forma[yan]["desen"] = d[0]; _ac("takim")); ak.add_child(b)
+	return p
+
+func _palet_ac(yan: String, alan: String, baslik: String):
+	if _palet: _palet.queue_free()
+	var cc := CenterContainer.new(); cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(cc); _palet = cc
+	var perde := ColorRect.new(); perde.color = Color(0, 0, 0, 0.55); perde.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cc.add_child(perde)
+	perde.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: cc.queue_free(); _palet = null)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 16, Color(VURGU, 0.5), 18, 14)); cc.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	v.add_child(_e(baslik, 18, VURGU))
+	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
+	for hx in FORMA_HAZIR:
+		var b := Button.new(); b.custom_minimum_size = Vector2(46, 40); _dugme(b, Color.html(hx), Color(1, 1, 1, 0.35) if hx != _forma[yan][alan] else VURGU, METIN, 12)
+		b.pressed.connect(_renk_sec.bind(yan, alan, hx)); g.add_child(b)
+	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 10); v.add_child(alt)
+	alt.add_child(_e("Serbest seç", 15, METIN))
+	var serbest := ColorPickerButton.new(); serbest.color = Color.html(_forma[yan][alan]); serbest.edit_alpha = false
+	serbest.custom_minimum_size = Vector2(90, 40); serbest.popup_closed.connect(func(): _renk_sec(yan, alan, "#" + serbest.color.to_html(false)))
+	alt.add_child(serbest)
+	var vaz := Button.new(); vaz.text = "Vazgeç"; _dugme(vaz, YUZEY2, Color(1, 1, 1, 0.25), METIN, 15); vaz.pressed.connect(func(): cc.queue_free(); _palet = null); alt.add_child(vaz)
+
+func _renk_sec(yan: String, alan: String, hx: String):
+	_forma[yan][alan] = hx.to_lower()
+	if _palet: _palet.queue_free(); _palet = null
+	_ac("takim")
+
+func _forma_kaydet():
+	if _mesgul: return
+	_mesgul = true; _bilgi.text = "Kaydediliyor…"
+	var ic: Dictionary = _forma.ic.duplicate(); var dep: Dictionary = _forma.dep.duplicate()
+	var ok: bool = await veri.forma_yaz(ic, dep)
+	_mesgul = false
+	if ok: _forma = {}
+	_ac("takim")
+	_bilgi.text = "Forma kaydedildi." if ok else "Forma kaydedilemedi (bağlantı ya da izin sorunu)."
+
+func _forma_sifirla():
+	if _mesgul: return
+	_mesgul = true
+	var ok: bool = await veri.forma_sil()
+	_mesgul = false; _forma = {}
+	_ac("takim")
+	_bilgi.text = "Lig renklerine dönüldü." if ok else "Sıfırlanamadı."
+
+# Forma önizlemesi: forma + şort, seçilen desen ikinci renkle
+class FormaCiz extends Control:
+	var f := {}
+	const GOVDE := [Vector2(30, 10), Vector2(42, 6), Vector2(50, 12), Vector2(58, 6), Vector2(70, 10), Vector2(92, 28), Vector2(80, 42), Vector2(72, 36), Vector2(72, 92), Vector2(28, 92), Vector2(28, 36), Vector2(20, 42), Vector2(8, 28)]
+	const SORT := [Vector2(29, 94), Vector2(71, 94), Vector2(74, 120), Vector2(53, 120), Vector2(50, 108), Vector2(47, 120), Vector2(26, 120)]
+	func _desen_parcalari(d: String) -> Array:
+		var p := []
+		match d:
+			"dikey": for x in range(0, 100, 12): p.append(PackedVector2Array([Vector2(x + 3, 0), Vector2(x + 9, 0), Vector2(x + 9, 100), Vector2(x + 3, 100)]))
+			"yatay": for y in range(8, 100, 14): p.append(PackedVector2Array([Vector2(0, y), Vector2(100, y), Vector2(100, y + 7), Vector2(0, y + 7)]))
+			"yarim": p.append(PackedVector2Array([Vector2(50, 0), Vector2(100, 0), Vector2(100, 100), Vector2(50, 100)]))
+			"bant": p.append(PackedVector2Array([Vector2(0, 38), Vector2(100, 38), Vector2(100, 49), Vector2(0, 49)]))
+			"capraz": p.append(PackedVector2Array([Vector2(22, 84), Vector2(36, 92), Vector2(80, 30), Vector2(66, 22)]))
+		return p
+	func _draw():
+		if f.is_empty(): return
+		var o: float = min(size.x / 100.0, size.y / 122.0)
+		var kay := Vector2((size.x - 100 * o) / 2.0, (size.y - 122 * o) / 2.0)
+		var tr := func(arr):
+			var c := PackedVector2Array()
+			for v in arr: c.append(kay + v * o)
+			return c
+		var govde := PackedVector2Array(GOVDE)
+		draw_colored_polygon(tr.call(SORT), Color.html(f.sort))
+		draw_colored_polygon(tr.call(govde), Color.html(f.a))
+		for parca in _desen_parcalari(f.desen):
+			for kesit in Geometry2D.intersect_polygons(parca, govde): draw_colored_polygon(tr.call(kesit), Color.html(f.b))
+		var cizgi: PackedVector2Array = tr.call(govde); cizgi.append(cizgi[0])
+		draw_polyline(cizgi, Color(0, 0, 0, 0.45), 1.5, true)
 
 # ── Antrenman (saha.html ile aynı sıra; çalışmayanlar sonraki adımlarda açılır) ──
 func _antrenman() -> Control:

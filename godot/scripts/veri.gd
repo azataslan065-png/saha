@@ -79,6 +79,12 @@ func _isle(ham: Dictionary, formalar: Dictionary, lig_adi: String):
 			# saha.html formaAc ile aynı öncelik: kullanıcı forması (sahaFormalar) > lig renkleri (kitHome1/kitAway1) > varsayılan
 			"ic": _renk(ic.get("a", t.get("kitHome1", t.get("kitHome", ""))), Color.html("#d8443a")),
 			"ic2": _renk(ic.get("b", t.get("kitHome2", "")), Color.html("#ffffff")),
+			"ic_desen": String(ic.get("desen", t.get("kitDesen", "duz"))),
+			"dep2": _renk(dep.get("b", t.get("kitAway2", "")), Color.html("#111318")),
+			"dep_desen": String(dep.get("desen", t.get("kitAwayDesen", "duz"))),
+			"lig_kit": {"ic": {"a": _hex(t.get("kitHome1", ""), "#d8443a"), "b": _hex(t.get("kitHome2", ""), "#ffffff"), "desen": String(t.get("kitDesen", "duz")), "sort": _hex(t.get("kitShortsHome", t.get("kitShorts", "")), "#24242a")},
+				"dep": {"a": _hex(t.get("kitAway1", ""), "#f4f4f2"), "b": _hex(t.get("kitAway2", ""), "#111318"), "desen": String(t.get("kitAwayDesen", "duz")), "sort": _hex(t.get("kitShortsAway", t.get("kitShorts", "")), "#24242a")}},
+			"kayitli_forma": f.duplicate(true),
 			"dep": _renk(dep.get("a", t.get("kitAway1", t.get("kitAway", ""))), Color.html("#f4f4f2")),
 			"sort": _renk(ic.get("sort", t.get("kitShortsHome", t.get("kitShorts", ""))), Color.html("#24242a")),
 			"sort_dep": _renk(dep.get("sort", t.get("kitShortsAway", t.get("kitShorts", ""))), Color.html("#24242a")),
@@ -88,6 +94,11 @@ func _isle(ham: Dictionary, formalar: Dictionary, lig_adi: String):
 	liste.sort_custom(func(a, b): return a.ad.naturalnocasecmp_to(b.ad) < 0)
 	takimlar = liste; self.lig_adi = lig_adi
 	emit_signal("hazir", liste, lig_adi)
+
+func _hex(v, yedek: String) -> String:   # saha.html hx6
+	var s := String(v).strip_edges() if v != null else ""
+	var c := s.trim_prefix("#")
+	return ("#" + c).to_lower() if c.length() == 6 and c.is_valid_hex_number() else yedek
 
 func _renk(v, yedek: Color) -> Color:
 	var s := String(v).strip_edges() if v != null else ""
@@ -353,3 +364,50 @@ func kaptan_yaz(id: String) -> bool:
 		if kaldir: o.erase("kaptan")
 		else: o["kaptan"] = profil
 	return ok
+
+# ───────── FORMA (adım 7b): saha.html formaKaydet / formaSifirla ─────────
+func _yaz(yol: String, deger, yontem := HTTPClient.METHOD_PUT) -> bool:
+	if durum == "ornek": return true
+	if not await _oturum(): return false
+	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
+	if h.request("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token], ["Content-Type: application/json"], yontem, JSON.stringify(deger) if deger != null else "") != OK:
+		h.queue_free(); return false
+	var r = await h.request_completed
+	h.queue_free()
+	return r[0] == HTTPRequest.RESULT_SUCCESS and r[1] >= 200 and r[1] < 300
+
+# Düzenlenecek forma: kayıtlı tasarım varsa o, yoksa lig renkleri (saha.html _formaTaslakKur)
+func forma_taslak() -> Dictionary:
+	var t := benim_takim()
+	if t.is_empty(): return {}
+	var lig: Dictionary = t.lig_kit
+	var k: Dictionary = t.get("kayitli_forma", {})
+	var sonuc := {}
+	for yan in ["ic", "dep"]:
+		var kk: Dictionary = k.get(yan, {}) if k.get(yan) is Dictionary else {}
+		sonuc[yan] = {"a": _hex(kk.get("a", lig[yan].a), lig[yan].a), "b": _hex(kk.get("b", lig[yan].b), lig[yan].b),
+			"desen": String(kk.get("desen", lig[yan].desen)), "sort": _hex(kk.get("sort", lig[yan].sort), lig[yan].sort)}
+	sonuc["kayitli"] = not k.is_empty()
+	return sonuc
+
+func forma_yaz(ic: Dictionary, dep: Dictionary) -> bool:
+	var t := benim_takim()
+	if t.is_empty() or profil == "": return false
+	var v := {"ic": ic, "dep": dep, "sort": ic.sort, "uid": profil, "ad": String(kayit.get("ad", "")).substr(0, 40), "ts": Time.get_unix_time_from_system() * 1000.0}
+	var ok: bool = await _yaz("sahaFormalar/" + t.id, v)
+	if ok: _forma_yerelde(t, v)
+	return ok
+
+func forma_sil() -> bool:
+	var t := benim_takim()
+	if t.is_empty(): return false
+	var ok: bool = await _yaz("sahaFormalar/" + t.id, null, HTTPClient.METHOD_DELETE)
+	if ok: _forma_yerelde(t, {})
+	return ok
+
+func _forma_yerelde(t: Dictionary, v: Dictionary):
+	t["kayitli_forma"] = v.duplicate(true)
+	var lig: Dictionary = t.lig_kit
+	var ic: Dictionary = v.get("ic", lig.ic); var dp: Dictionary = v.get("dep", lig.dep)
+	t["ic"] = Color.html(ic.a); t["ic2"] = Color.html(ic.b); t["ic_desen"] = ic.desen; t["sort"] = Color.html(ic.sort)
+	t["dep"] = Color.html(dp.a); t["dep2"] = Color.html(dp.b); t["dep_desen"] = dp.desen; t["sort_dep"] = Color.html(dp.sort)

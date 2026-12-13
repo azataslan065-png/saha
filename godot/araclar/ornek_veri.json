@@ -1,7 +1,7 @@
 {
   "leagueName": "Örnek Lig (yerel deneme)",
   "teams": {
-    "t1": { "name": "Azatspor FK", "kitHome1": "#c8102e", "kitHome2": "#ffffff", "kitAway1": "#ffffff", "kitShortsHome": "#ffffff", "formation": "4-4-2",
+    "t1": { "name": "Azatspor FK", "kitHome1": "#c8102e", "kitHome2": "#ffffff", "kitDesen": "dikey", "kitAway1": "#ffffff", "kitShortsHome": "#ffffff", "formation": "4-4-2",
       "squad": { "starting": [
         {"name":"Kaleci Azat","number":"1","position":"GK"},{"name":"Demir","number":"2","position":"RB"},{"name":"Kaya","number":"4","position":"CB"},
         {"name":"Yıldız","number":"5","position":"CB"},{"name":"Çelik","number":"3","position":"LB"},{"name":"Aslan","number":"7","position":"RM"},
