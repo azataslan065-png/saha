@@ -5,6 +5,7 @@
 # Okuma kuralı "auth != null" → anonim oturum (Identity Toolkit REST). Yenileme anahtarı cihazda saklanır,
 # her açılışta yeni anonim hesap açılmaz.
 extends Node
+const KadroEsitle = preload("res://scripts/kadro_esitle.gd")
 
 const API_KEY := "AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY"
 const DB := "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app"
@@ -22,13 +23,16 @@ var uid := ""
 var kullanici_oturumu := false
 var takimlar := []             # son okunan lig takımları (_isle biçiminde)
 var lig_adi := ""
+var lig_id := ""
+var ham_takimlar := {}        # leagues/<lig>/teams ham hali (squad, squadKaynak, squadGercek, formation)
+var _son_squad_yazim := ""
 var kayit := {}                # kullanicilar/<profil>: takimId, para (SL), kadro{ilk11,yedek}, dizilis
 var havuz := {}                # oyuncuHavuzu # true: isim/şifreyle girilmiş hesap; false: anonim
 
 func baslat(ornek_dosya := ""):
 	if ornek_dosya != "":
 		var j = JSON.parse_string(FileAccess.get_file_as_string(ornek_dosya))
-		durum = "ornek"
+		durum = "ornek"; lig_id = "ornek"
 		_isle(j.get("teams", {}), j.get("formalar", {}), String(j.get("leagueName", "Örnek lig")))
 		return
 	durum = "baglaniyor"
@@ -40,6 +44,7 @@ func baslat(ornek_dosya := ""):
 		lig = _son_sezon(meta if meta is Dictionary else {})
 	if lig == null or String(lig) == "":
 		durum = "cevrimdisi"; emit_signal("hata", "Lig bulunamadı"); return
+	lig_id = String(lig)
 	var takimlar = await _oku("sahaVeri/leagues/%s/teams" % String(lig))
 	var ad = await _oku("sahaVeri/leagues/%s/leagueName" % String(lig))
 	var formalar = await _oku("sahaFormalar")
@@ -58,6 +63,7 @@ func _son_sezon(meta: Dictionary):
 
 # Takım listesini oyunun kullanacağı düz biçime çevirir
 func _isle(ham: Dictionary, formalar: Dictionary, lig_adi: String):
+	ham_takimlar = ham
 	var liste := []
 	for tid in ham:
 		var t = ham[tid]
@@ -337,13 +343,14 @@ func kadro_yaz(ilk11: Array, yedek: Array) -> bool:
 	if ok:
 		var kd = kayit.get("kadro", {}); if not (kd is Dictionary): kd = {}
 		kd["ilk11"] = ilk11.duplicate(); kd["yedek"] = yedek.duplicate(); kayit["kadro"] = kd
+		kadro_tabloya_yaz_zamanla()
 	return ok
 
 # saha.html dizilisSec
 func dizilis_yaz(ad_: String) -> bool:
 	if profil == "": return false
 	var ok: bool = await _guncelle({"kullanicilar/%s/dizilis" % profil: ad_})
-	if ok: kayit["dizilis"] = ad_
+	if ok: kayit["dizilis"] = ad_; kadro_tabloya_yaz_zamanla()
 	return ok
 
 # saha.html kaptanYap: takımda tek kaptan; aynı oyuncuya tekrar basmak bandı çıkarır
@@ -363,6 +370,7 @@ func kaptan_yaz(id: String) -> bool:
 		if eski != "" and eski != id: havuz[eski].erase("kaptan")
 		if kaldir: o.erase("kaptan")
 		else: o["kaptan"] = profil
+		kadro_tabloya_yaz_zamanla()
 	return ok
 
 # ───────── FORMA (adım 7b): saha.html formaKaydet / formaSifirla ─────────
@@ -411,3 +419,40 @@ func _forma_yerelde(t: Dictionary, v: Dictionary):
 	var ic: Dictionary = v.get("ic", lig.ic); var dp: Dictionary = v.get("dep", lig.dep)
 	t["ic"] = Color.html(ic.a); t["ic2"] = Color.html(ic.b); t["ic_desen"] = ic.desen; t["sort"] = Color.html(ic.sort)
 	t["dep"] = Color.html(dp.a); t["dep2"] = Color.html(dp.b); t["dep_desen"] = dp.desen; t["sort_dep"] = Color.html(dp.sort)
+
+# ───────── PUAN TABLOSU KADRO EŞİTLEME (saha.html sahaKadroTabloyaYaz) ─────────
+var _esitle_sayac := 0
+func kadro_tabloya_yaz_zamanla():
+	_esitle_sayac += 1
+	var benim := _esitle_sayac
+	await get_tree().create_timer(1.2).timeout   # art arda değişikliklerde tek yazım (saha.html 1200 ms)
+	if benim == _esitle_sayac: await kadro_tabloya_yaz()
+
+var son_squad := {}   # test/teşhis için son üretilen squad
+func kadro_tabloya_yaz() -> bool:
+	if lig_id == "" or profil == "" or not kendi_kadro_var(): return false
+	var tid := String(kayit.get("takimId", ""))
+	var t = ham_takimlar.get(tid)
+	if tid == "" or not (t is Dictionary): return false
+	var kd: Dictionary = kayit.get("kadro", {})
+	if KadroEsitle.ilk_dizi(kd).filter(func(x): return x != "").is_empty() or havuz.is_empty(): return false
+	var sq: Dictionary = KadroEsitle.squad_kur(KadroEsitle.uygun_kadro(kd, havuz), havuz, t.get("squad"), profil, dizilis())
+	son_squad = sq
+	if sq.starting.is_empty(): return false
+	var diz = dizilis() if String(kayit.get("dizilis", "")) in KadroEsitle.TABLO_DIZILIS else null
+	var yeni: String = KadroEsitle.kanonik(sq) + "|" + (diz if diz != null else "")
+	var mevcut: String = KadroEsitle.kanonik(t.get("squad", {})) + "|" + (String(t.get("formation", "")) if diz != null else "")
+	if String(t.get("squadKaynak", "")) == "saha" and yeni == mevcut: return true
+	if yeni == _son_squad_yazim: return true
+	_son_squad_yazim = yeni
+	var kok := "sahaVeri/leagues/%s/teams/%s/" % [lig_id, tid]
+	var g := {kok + "squad": sq, kok + "squadKaynak": "saha"}
+	if String(t.get("squadKaynak", "")) != "saha" and t.get("squadGercek") == null and KadroEsitle.tum(t.get("squad")).size() > 0: g[kok + "squadGercek"] = t.squad
+	if diz != null: g[kok + "formation"] = diz
+	var ok: bool = await _guncelle(g)
+	if ok:
+		t["squad"] = sq; t["squadKaynak"] = "saha"
+		if diz != null: t["formation"] = diz
+	else:
+		_son_squad_yazim = ""
+	return ok

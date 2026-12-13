@@ -1,0 +1,19 @@
+{"profil":"v_azat","diz":"4-2-3-1",
+ "kadro":{"ilk11":["k1","d1","d2","d3","d4","o1","o2","","o4","f1","f2"],"yedek":["y1","y2","y3"]},
+ "havuz":{
+  "k1":{"ad":"Kaleci Azat","mevki":"KL","guc":60,"sahip":"v_azat","formaNo":{"n":1,"u":"v_azat"}},
+  "d1":{"ad":"Demir","mevki":"SLB","guc":55,"sahip":"v_azat"},
+  "d2":{"ad":"Kaya","mevki":"STP","guc":58,"sahip":"v_azat","kaptan":"v_azat","alisTs":1765000000000},
+  "d3":{"ad":"Yıldız","mevki":"STP","guc":52,"sahip":"v_azat","ceza":{"mac":1,"tur":"kirmizi"}},
+  "d4":{"ad":"Çelik","mevki":"SĞB","guc":50,"sahip":"v_azat"},
+  "o1":{"ad":"Aslan","mevki":"DOS","guc":61,"sahip":"v_azat","formaNo":{"n":10,"u":"v_azat"}},
+  "o2":{"ad":"Şahin","mevki":"MOS","guc":57,"sahip":"v_azat","ceza":{"mac":2,"tur":"sakat"}},
+  "o4":{"ad":"Güneş","mevki":"SĞK","guc":49,"sahip":"v_azat","foto":"https://x/y.jpg"},
+  "f1":{"ad":"Ateş","mevki":"SF","guc":63,"sahip":"v_azat"},
+  "f2":{"ad":"Polat","mevki":"XYZ","guc":44,"sahip":"v_azat"},
+  "y1":{"ad":"Uçar","mevki":"STP2","guc":53,"sahip":"v_azat"},
+  "y2":{"ad":"Bozkurt","mevki":"OOS","guc":56,"sahip":"v_azat"},
+  "y3":{"ad":"Akın","mevki":"SF","guc":41,"sahip":"baskasi"}
+ },
+ "eski":{"starting":[{"name":"Demir","number":"3","position":"SLB","status":"injured","statusKaynak":"admin","photo":"https://e/d.jpg"},{"name":"Eski Oyuncu","number":"7","yerTutucu":true}],"bench":[{"name":"Uçar","number":"15","havuzId":"y1","statusKaynak":"saha","status":"cards","statusMac":1}]}
+}
