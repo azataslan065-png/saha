@@ -9,7 +9,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 4. Firebase (REST): takımlar, kadrolar, oyuncu adları, formalar SAHA veritabanından (test/ öneki)
 - [x] 5. Giriş ekranı (görsel, dokun-başla, isim/şifre girişi saha.html ile aynı hesap) + bakım (izinli kullanıcı) — zorunlu güncelleme 14. adıma (APK geçişi) bırakıldı
 - [x] 6. Ana menü: Takım · Antrenman · Ayarlar (Lig/Arkadaş gizli, kodda duruyor — saha.html ile aynı)
-- [ ] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [ ] 7c transfer piyasası (satın al, satışa çıkar/iptal, ilan tamamlama, paraKanit)
+- [ ] 7. Takım: [x] 7a kadro düzenleme + diziliş (5, SAHA_SLOT sırası) + kaptan · [x] 7b forma (iç/dep: ana+ikinci renk, şort, 6 desen; sahaFormalar; sahada desen gölgelendiricisi) · [x] 7c-1 transfer (satın al + süzgeç, satışa çıkar/iptal, ilan tamamlama 5 sn döngü, başlangıç çıkar, piyasa akışı, kadro dışı listesi) · [ ] 7c-2 açık artırma (teklif=ETag'li koşullu yazım, sonuçlandırma, ödeme tahsili)
 - [ ] 8. Maç: faul, kart, ofsayt, devre arası/taraf değişimi, oyuncu değişikliği, duraklatma, maç sonu ekranı
 - [ ] 9. Ses: düdük, tribün, spiker/yorumcu kayıtları, isim sesleri, stat anonsu, müzik (SAHA veritabanındaki kayıtlar)
 - [ ] 10. Antrenman modları (saha.html'deki 16 mod)
@@ -18,7 +18,7 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 7c: transfer piyasası — saha.html magazaCiz/satın alma (paraKanit kuralı!), _oyuncuSatOnayli (satisIlan 1 saat), satisIptal, satisIlanlariniTamamla, baslangicOyuncusuCikar; artırma/teklif. Kural dosyası futbol-ligi/database.rules.json oyuncuHavuzu + kullanicilar/para. Forma testi: --alt=forma [--desen=dikey] [--palet]
+Adım 7c-2: açık artırma (saha.html 18150–18330: artirmaAktif, _artirmaMin, artirmaTeklif transaction, _artirmaSonuclandir, _artirmaOdemeTahsil, artirmaDenetle 5 sn). Transfer testi: --ornek --menu-goster --giris-atla --tr=al|sat|piyasa [--al-sor] [--sec=d1]
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.
@@ -32,5 +32,6 @@ Adım 7c: transfer piyasası — saha.html magazaCiz/satın alma (paraKanit kura
 - Menü (adım 6): kendi kadro = kullanicilar/<profil>/kadro{ilk11,yedek} → oyuncuHavuzu/<id>{ad,mevki,guc,hiz,sut,pas,kaptan}; SL = kullanicilar/<profil>/para; takım = takimId. Ayarlar user://ayarlar.cfg (fps, radar, kalite). HUD ⟲ = menüye dön.
 - Yazma (7a): tek PATCH {DB}/test.json çok-yollu (saha.html fbDb.ref().update ile aynı). kadro/ilk11 her zaman 11 eleman ("" boş), yedek ≤7; dizilis; oyuncuHavuzu/<id>/kaptan = profil (tek kaptan). Maçta ilk11[i] → DIZILISLER[diz][i] (SAHA_SLOT sırası).
 - Kadro eşitleme (7a eki): kadro/diziliş/kaptan değişince 1,2 sn sonra sahaVeri/leagues/<lig>/teams/<tid>/{squad,squadKaynak,squadGercek,formation} yazılır (saha.html sahaKadroTabloyaYaz). scripts/kadro_esitle.gd = saha.html ortak blok birebir; doğrulama: node araclar/esitle/calistir.js ile godot -s araclar/esitle_testi.gd çıktısı aynı (4 durum).
+- Transfer (7c-1): satın al = tek PATCH (sahip, alisTs, alisFiyat, katilimKaybi, satista:false, maclar:null, macSayisi:0, puanToplam:0, para {.sv increment -fiyat}, harcamaKayit/<push>); satış ilanı satisIlan{fiyat,bitis(+1sa),sahip}; tamamlama sahibi yapar (para +, paraKanit{tur:satis,ref,tutar,ts:.sv}, kadrodan çıkar); en az 18 oyuncu kilidi; sahaTransferAkis push. Fiyat/katılım kaybı JS ile aynı (araclar/ekonomi_testi.gd).
 - Forma (7b): sahaFormalar/<tid> = {ic:{a,b,desen,sort}, dep:{...}, sort, uid, ad, ts} (PUT), sıfırla = DELETE. Renk Arama Motoru (ortak.js sözlüğü) henüz yok: 14 hazır renk + serbest seçici.
 - Hızlar: koşu 5,0, depar 7,0, topla 4,5 / 6,3 m/s.

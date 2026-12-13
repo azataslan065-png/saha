@@ -285,10 +285,14 @@ func _dizi(v) -> Array:
 func kadro_ham() -> Dictionary:
 	var kd = kayit.get("kadro", {})
 	if not (kd is Dictionary): kd = {}
-	var ilk := _dizi(kd.get("ilk11", [])).slice(0, 11).map(func(x): return String(x) if x != null else "")
+	var benim := func(id): return id != "" and havuz.get(id) is Dictionary and String(havuz[id].get("sahip", "")) == profil
+	var ilk := _dizi(kd.get("ilk11", [])).slice(0, 11).map(func(x): return String(x) if x != null and benim.call(String(x)) else "")
 	while ilk.size() < 11: ilk.append("")
-	var yed := _dizi(kd.get("yedek", [])).filter(func(x): return x != null and String(x) != "").map(func(x): return String(x))
-	return {"ilk11": ilk, "yedek": yed}
+	var yed := _dizi(kd.get("yedek", [])).map(func(x): return String(x) if x != null else "").filter(func(x): return benim.call(x) and not ilk.has(x)).slice(0, 7)
+	# kadro dışı: sahibi olduğum ama ilk 11'de ve yedekte olmayanlar (güce göre)
+	var dis := havuz.keys().filter(func(id): return benim.call(String(id)) and not ilk.has(String(id)) and not yed.has(String(id))).map(func(x): return String(x))
+	dis.sort_custom(func(a, b): return float(havuz[a].get("guc", 0)) > float(havuz[b].get("guc", 0)))
+	return {"ilk11": ilk, "yedek": yed, "dis": dis}
 
 func kendi_kadro_var() -> bool:
 	return kullanici_oturumu and kayit.get("kadro") is Dictionary and not havuz.is_empty()
@@ -456,3 +460,197 @@ func kadro_tabloya_yaz() -> bool:
 	else:
 		_son_squad_yazim = ""
 	return ok
+
+# ───────── TRANSFER (adım 7c-1): saha.html oyuncuSatinAl / _oyuncuSatOnayli / satisIptal / satisIlanlariniTamamla /
+#           baslangicOyuncusuCikar / transferAkisYaz — aynı yollar, aynı tek atomik yazım ─────────
+const SATIS_SURE_MS := 3600000.0      # SAHA_SATIS_SURE_MS: 1 saat
+const KADRO_EN_AZ := 18               # SAHA_KADRO_EN_AZ: 11 ilk + 7 yedek
+const PUSH_HARF := "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+var _push_son := 0.0
+var _push_rnd := []
+
+static func simdi_ms() -> float:
+	return floor(Time.get_unix_time_from_system() * 1000.0)
+
+# Firebase push anahtarı (zaman sıralı, 20 karakter) — sahaTransferAkis ve harcamaKayit için
+func push_anahtar() -> String:
+	var t := simdi_ms()
+	var ayni := t == _push_son
+	_push_son = t
+	var s := ""
+	var tt := int(t)
+	for i in 8:
+		s = PUSH_HARF[tt % 64] + s; tt = tt / 64
+	if not ayni or _push_rnd.size() != 12:
+		_push_rnd = []
+		for i in 12: _push_rnd.append(randi() % 64)
+	else:
+		var i := 11
+		while i >= 0 and _push_rnd[i] == 63: _push_rnd[i] = 0; i -= 1
+		if i >= 0: _push_rnd[i] += 1
+	for i in 12: s += PUSH_HARF[_push_rnd[i]]
+	return s
+
+static func sv_artir(n: float) -> Dictionary: return {".sv": {"increment": n}}
+const SV_ZAMAN := {".sv": "timestamp"}
+
+func tazele_ekonomi() -> bool:
+	if profil == "" or not await _oturum(): return false
+	var k = await _oku("kullanicilar/" + profil)
+	var h = await _oku("oyuncuHavuzu")
+	if k is Dictionary: kayit = k
+	if h is Dictionary: havuz = h
+	return k is Dictionary and h is Dictionary
+
+func askida() -> Dictionary:
+	var a = kayit.get("askida")
+	if a is Dictionary and (float(a.get("bitis", -1)) == 0.0 or float(a.get("bitis", 0)) > simdi_ms()): return a
+	return {}
+
+static func katilim_kaybi(fiyat, guc) -> int:   # sahaKatilimKaybi
+	var f: float = max(0.0, float(fiyat if fiyat != null else 0))
+	var g0 := float(guc) if guc != null and float(guc) != 0.0 else 50.0   # JS: Number(guc) || 50
+	var g: float = clamp(g0, 1.0, 99.0)
+	var k: float = 75.0 + 25.0 * min(1.0, f / 2000.0) - 25.0 * ((g - 50.0) / 49.0)
+	return int(round(clamp(k, 50.0, 100.0)))
+
+static func satis_ilani(o) -> Dictionary:   # satisIlaniniOku
+	var i = o.get("satisIlan") if o is Dictionary else null
+	if not (i is Dictionary) or i.get("bitis") == null or float(i.bitis) == 0.0: return {}
+	return {"fiyat": max(0.0, float(i.get("fiyat", 0))), "bitis": float(i.bitis), "kalan": float(i.bitis) - simdi_ms()}
+
+static func satis_fiyati(o) -> int:   # satisFiyati
+	if not (o is Dictionary) or o.get("baslangic", false): return 0
+	var alis: float = max(0.0, float(o.get("alisFiyat", 0)))
+	if alis == 0.0: return 0
+	var mac := float(o.get("macSayisi", 0))
+	if o.get("katilimKaybi") != null:
+		var taban: float = max(0.0, alis - float(o.katilimKaybi))
+		if mac == 0.0: return int(taban)
+		var ort := float(o.get("puanToplam", 0)) / mac
+		return int(round(taban * clamp(1.0 + (ort - 6.0) * 0.15, 0.35, 1.8)))
+	return -1   # eski kural: aşağıdaki _satis_fiyati_eski
+
+func satis_degeri(o) -> int:
+	var v := satis_fiyati(o)
+	return v if v >= 0 else satis_fiyati_eski(o)
+
+func satis_fiyati_eski(o) -> int:   # katilimKaybi olmayan eski alımlar — saha.html satisFiyati'nın kalan kısmı
+	var alis: float = max(0.0, float(o.get("alisFiyat", 0)))
+	var mac := float(o.get("macSayisi", 0))
+	if mac == 0.0: return int(round(alis * 0.85))
+	var ort := float(o.get("puanToplam", 0)) / mac
+	return int(round(alis * clamp(1.0 + (ort - 6.0) * 0.15, 0.35, 1.8)))   # maç varsa 0,85 YOK (saha.html ile aynı)
+
+func kalan_oyuncu() -> int:   # sahaKalanOyuncu
+	var n := 0
+	for id in havuz:
+		var o = havuz[id]
+		if o is Dictionary and String(o.get("sahip", "")) == profil and satis_ilani(o).is_empty(): n += 1
+	return n
+
+func satis_kilitli() -> bool: return kalan_oyuncu() <= KADRO_EN_AZ
+
+func _sonuc(ok: bool, m: String) -> Dictionary: return {"ok": ok, "mesaj": m}
+
+func satin_al(id: String) -> Dictionary:
+	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	await tazele_ekonomi()
+	var o = havuz.get(id)
+	if not (o is Dictionary) or not kendi_kadro_var(): return _sonuc(false, "Oyuncu bulunamadı")
+	if o.get("sahip") != null and String(o.sahip) != "": return _sonuc(false, "Bu oyuncu başka bir takımla anlaştı")
+	if not o.get("satista", false): return _sonuc(false, "Bu oyuncu şu an satışta değil")
+	var a = o.get("artirma")
+	if a is Dictionary and a.get("bitis") != null and a.get("durum") == null: return _sonuc(false, "Bu oyuncu açık artırmada")
+	var fiyat := float(o.get("fiyat", 0)); var para := float(kayit.get("para", 0))
+	if para < fiyat: return _sonuc(false, "Paran yetmiyor: %d SL gerekli, bakiyen %d SL" % [fiyat, para])
+	var P := "oyuncuHavuzu/%s/" % id
+	var g := {P + "sahip": profil, P + "alisTs": simdi_ms(), P + "alisFiyat": fiyat, P + "katilimKaybi": katilim_kaybi(fiyat, o.get("guc")),
+		P + "satista": false, P + "maclar": null, P + "macSayisi": 0, P + "puanToplam": 0,
+		"kullanicilar/%s/para" % profil: sv_artir(-fiyat),
+		"kullanicilar/%s/harcamaKayit/%s" % [profil, push_anahtar()]: {"tur": "alis", "tutar": fiyat, "oyuncu": String(o.get("ad", "")).substr(0, 40), "ts": simdi_ms()}}
+	if not await _guncelle(g): return _sonuc(false, "İşlem başarısız; para düşmedi")
+	await tazele_ekonomi()
+	transfer_akis_yaz("alis", o, fiyat)
+	return _sonuc(true, "%s ile sözleşme imzalandı" % String(o.get("ad", "")))
+
+func satisa_cikar(id: String) -> Dictionary:
+	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	var o = havuz.get(id)
+	if not (o is Dictionary) or String(o.get("sahip", "")) != profil or not satis_ilani(o).is_empty(): return _sonuc(false, "Oyuncu satışa çıkarılamaz")
+	if o.get("baslangic", false): return await baslangic_cikar(id)
+	if satis_kilitli(): return _sonuc(false, "Kadronda %d oyuncu var; en az %d gerekir" % [kalan_oyuncu(), KADRO_EN_AZ])
+	var fiyat := satis_degeri(o)
+	var ok: bool = await _guncelle({"oyuncuHavuzu/%s/satisIlan" % id: {"fiyat": fiyat, "bitis": simdi_ms() + SATIS_SURE_MS, "sahip": profil}})
+	if ok: await tazele_ekonomi()
+	return _sonuc(ok, ("%s satışta · %d SL · 1 saat" % [String(o.get("ad", "")), fiyat]) if ok else "Satışa çıkarılamadı")
+
+func satis_iptal(id: String) -> Dictionary:
+	var o = havuz.get(id)
+	if not (o is Dictionary) or String(o.get("sahip", "")) != profil or satis_ilani(o).is_empty(): return _sonuc(false, "İlan yok")
+	var ok: bool = await _yaz("oyuncuHavuzu/%s/satisIlan" % id, null, HTTPClient.METHOD_DELETE)
+	if ok: await tazele_ekonomi()
+	return _sonuc(ok, ("%s satıştan çekildi" % String(o.get("ad", ""))) if ok else "İptal edilemedi")
+
+func _gecmis_sil(g: Dictionary, id: String):
+	var P := "oyuncuHavuzu/%s/" % id
+	g[P + "sahip"] = null; g[P + "alisTs"] = null; g[P + "satista"] = false
+	for a in ["maclar", "alisFiyat", "katilimKaybi"]: g[P + a] = null
+	g[P + "macSayisi"] = 0; g[P + "puanToplam"] = 0
+
+func _kadrodan_cikar(g: Dictionary, id: String):
+	var h := kadro_ham()
+	g["kullanicilar/%s/kadro/ilk11" % profil] = h.ilk11.map(func(x): return "" if x == id else x)
+	g["kullanicilar/%s/kadro/yedek" % profil] = h.yedek.filter(func(x): return x != id)
+
+func baslangic_cikar(id: String) -> Dictionary:
+	var o = havuz.get(id)
+	if not (o is Dictionary) or String(o.get("sahip", "")) != profil: return _sonuc(false, "Oyuncu bulunamadı")
+	if satis_kilitli(): return _sonuc(false, "Kadronda %d oyuncu var; en az %d gerekir" % [kalan_oyuncu(), KADRO_EN_AZ])
+	var g := {}
+	_gecmis_sil(g, id); _kadrodan_cikar(g, id)
+	var ok: bool = await _guncelle(g)
+	if ok: await tazele_ekonomi(); kadro_tabloya_yaz_zamanla()
+	return _sonuc(ok, ("%s kadrodan çıktı" % String(o.get("ad", ""))) if ok else "İşlem başarısız")
+
+# Süresi dolan kendi ilanlarımı tamamla (sunucu işi yok: satış, sahibi uygulamayı açınca tamamlanır)
+var _tamamlandi := {}
+func satislari_tamamla() -> int:
+	if profil == "" or not kendi_kadro_var(): return 0
+	var n := 0
+	for id in havuz.keys():
+		var o = havuz[id]
+		if not (o is Dictionary) or String(o.get("sahip", "")) != profil: continue
+		var ilan := satis_ilani(o)
+		if ilan.is_empty() or ilan.kalan > 0 or _tamamlandi.get(id, false): continue
+		_tamamlandi[id] = true
+		var alis_once := float(o.get("alisFiyat", 0)); var kopya := {"ad": o.get("ad", ""), "mevki": o.get("mevki", ""), "guc": o.get("guc", 0)}
+		var g := {}
+		_gecmis_sil(g, id); g["oyuncuHavuzu/%s/satisIlan" % id] = null
+		if ilan.fiyat > 0:
+			g["kullanicilar/%s/para" % profil] = sv_artir(ilan.fiyat)
+			g["kullanicilar/%s/paraKanit" % profil] = {"tur": "satis", "ref": String(id), "tutar": ilan.fiyat, "ts": SV_ZAMAN}
+		g["kullanicilar/%s/harcamaKayit/%s" % [profil, push_anahtar()]] = {"tur": "satis", "tutar": ilan.fiyat, "oyuncu": String(o.get("ad", "")).substr(0, 40), "ts": simdi_ms()}
+		_kadrodan_cikar(g, id)
+		if await _guncelle(g):
+			n += 1
+			transfer_akis_yaz("satis", kopya, ilan.fiyat, alis_once)
+		else:
+			_tamamlandi[id] = false
+	if n > 0: await tazele_ekonomi(); kadro_tabloya_yaz_zamanla()
+	return n
+
+func transfer_akis_yaz(tur: String, o: Dictionary, tutar: float, alis := 0.0):
+	var mevki := ""
+	for c in String(o.get("mevki", "")): if not c.is_valid_int(): mevki += c
+	await _yaz("sahaTransferAkis/" + push_anahtar(), {"tur": tur, "kim": String(kayit.get("ad", "Oyuncu")).substr(0, 40), "oyuncu": String(o.get("ad", "")).substr(0, 40),
+		"mevki": mevki, "guc": float(o.get("guc", 0)), "tutar": tutar, "alis": alis, "ts": SV_ZAMAN})
+
+func piyasa_oku() -> Array:
+	if durum == "ornek": return []
+	if not await _oturum(): return []
+	var v = await _istek('%s/%ssahaTransferAkis.json?orderBy="$key"&limitToLast=60&auth=%s' % [DB, ONEK, _id_token])
+	if not (v is Dictionary): return []
+	var l: Array = v.values().filter(func(x): return x is Dictionary and x.get("ts") != null)
+	l.sort_custom(func(a, b): return float(a.ts) > float(b.ts))
+	return l

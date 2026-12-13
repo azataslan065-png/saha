@@ -116,6 +116,14 @@ func _ready():
 			var p: Dictionary = oy[i] if i < oy.size() else {"ad": yedek_adlar[i - oy.size()], "mevki": ["STP", "OOS", "SF"][i - oy.size()], "no": str(14 + i)}
 			veri.havuz[id] = {"ad": p.ad, "mevki": String(p.mevki).replace("GK", "KL").replace("ST", "SF").replace("CB", "STP").replace("RB", "SĞB").replace("LB", "SLB").replace("CM", "OOS").replace("RM", "SĞK").replace("LM", "SLK"), "guc": 38 + (i * 7) % 20, "sahip": "v_azat_aslan", "formaNo": {"n": int(p.no) if String(p.no).is_valid_int() else 0, "u": "v_azat_aslan"}}
 		veri.havuz["p09"]["kaptan"] = "v_azat_aslan"
+		# transfer testi: satıştaki oyuncular, ilandaki ve başlangıç oyuncularım, kadro dışı
+		var pz := [["Mertens", "OOS", 72, 1400], ["Kalkan", "KL", 61, 650], ["Sönmez", "SĞB", 58, 900], ["Arda", "SF", 77, 2600], ["Doğan", "STP", 64, 1100]]
+		for j in pz.size(): veri.havuz["m%d" % j] = {"ad": pz[j][0], "mevki": pz[j][1], "guc": pz[j][2], "fiyat": pz[j][3], "satista": true}
+		veri.havuz["m4"]["artirma"] = {"bas": 900, "adim": 50, "bitis": veri.simdi_ms() + 3600000}
+		for j in 11: veri.havuz["p%02d" % j]["baslangic"] = true
+		veri.havuz["p12"].erase("baslangic"); veri.havuz["p12"]["alisFiyat"] = 800; veri.havuz["p12"]["katilimKaybi"] = 70; veri.havuz["p12"]["macSayisi"] = 5; veri.havuz["p12"]["puanToplam"] = 36.5
+		veri.havuz["p13"]["alisFiyat"] = 1200; veri.havuz["p13"]["katilimKaybi"] = 90; veri.havuz["p13"]["satisIlan"] = {"fiyat": 1110, "bitis": veri.simdi_ms() + 2400000, "sahip": "v_azat_aslan"}
+		veri.havuz["d1"] = {"ad": "Yeni Transfer", "mevki": "SLA", "guc": 69, "sahip": "v_azat_aslan", "alisFiyat": 1500, "katilimKaybi": 60}
 		veri.kayit = {"para": 12500, "takimId": "t1", "dizilis": "4-4-2", "kadro": {"ilk11": ids.slice(0, 11), "yedek": ids.slice(11)}}
 		if giris_katman: giris_katman.queue_free(); giris_katman = null
 		await get_tree().process_frame
@@ -127,7 +135,9 @@ func _ready():
 			if a == "--palet": menu._palet_ac("ic", "b", "İç saha · İkinci renk")
 			if a.begins_with("--sec="): menu._secili = a.substr(6); menu._ac("takim")
 			if a.begins_with("--diz="): await menu._dizilis_sec(a.substr(6))
-			if a == "--degis": await menu._dokun("p11", false, -1)
+			if a == "--degis": await menu._dokun("p11", "yed", -1)
+			if a.begins_with("--tr="): menu._alt = "transfer"; menu._tr_alt = a.substr(5); menu._ac("takim")
+			if a == "--al-sor": menu._al_sor("m0")
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
 	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
@@ -933,6 +943,8 @@ func _menu_goster():
 		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
 		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar)
 		menu.mac_baslat.connect(_mac_baslat)
+		var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
+		dongu.timeout.connect(_ekonomi_dongu)
 		menu.cikis_istendi.connect(_cikis)
 		veri.hazir.connect(func(_t, _l): if menu: menu.tazele())
 	else:
@@ -983,3 +995,19 @@ func _dizilis_uygula(takim: Array, ad: String):
 		var o = takim[i]
 		o.mevki = y[i][1]; o.set_meta("yer", y[i][0])
 		o.taban = y[i][2] * Vector3(o.takim, 1, o.takim)
+
+
+# Ekonomi döngüsü (saha.html satisIlanlariniTamamla / artirmaDenetle, 5 sn): menü açıkken bakiye ve havuz tazelenir,
+# süresi dolan kendi satış ilanlarım tamamlanır. Maç sırasında çalışmaz (takılma olmasın).
+var _ekonomi_t := 0.0
+var _ekonomi_suruyor := false
+func _ekonomi_dongu():
+	if _ekonomi_suruyor or oyun_acik or menu_katman == null or not menu_katman.visible or not veri.kendi_kadro_var() or veri.durum == "ornek": return
+	_ekonomi_suruyor = true
+	if Time.get_unix_time_from_system() - _ekonomi_t > 15.0:
+		_ekonomi_t = Time.get_unix_time_from_system()
+		await veri.tazele_ekonomi()
+		if menu and not menu.has_meta("onay_acik") and not menu._mesgul: menu.tazele()
+	var n: int = await veri.satislari_tamamla()
+	if n > 0 and menu: menu.tazele(); hud.goster("SATILDI", 2.0)
+	_ekonomi_suruyor = false
