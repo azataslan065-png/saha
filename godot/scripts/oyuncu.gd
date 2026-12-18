@@ -244,3 +244,53 @@ func kaptan_bant(goster: bool):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ba.add_child(mi); _bant = ba
 	if _bant: _bant.visible = goster
+
+# ── HAKEM / YAN HAKEM (adım 8c): kol işareti, bayrak, kart ──
+var _kol: Node = null
+var _isaret_sure := 0.0
+var _bayrak: Node3D
+var _kart: MeshInstance3D
+func isaret(sag: Vector3, sol := Vector3.ZERO, sure := 2.0):
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	if _kol == null:
+		_kol = load("res://scripts/kol_poz.gd").new(); _kol.name = "KolPoz"; sk.add_child(_kol)
+	_kol.sag_yon = sag; _kol.sol_yon = sol; _isaret_sure = sure
+	if _kart: _kart.remove_meta("goster")
+
+func isaret_adim(dt: float):
+	if _kol == null: return
+	_isaret_sure -= dt
+	var hedef := 1.0 if _isaret_sure > 0.0 else 0.0
+	_kol.agirlik = move_toward(_kol.agirlik, hedef, dt * 4.0)
+	if _kart: _kart.visible = _kol.agirlik > 0.5 and _isaret_sure > 0.0 and _kart.has_meta("goster")
+
+func _el_ek(ad: String) -> BoneAttachment3D:
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var ba := BoneAttachment3D.new(); ba.bone_name = "RightHand"; ba.name = ad; sk.add_child(ba)
+	return ba
+
+# yan hakemin sağ elinde sarı-kırmızı damalı bayrak (saha.html _yanBayrakTak)
+func bayrak_tak():
+	if _bayrak: return
+	var ba := _el_ek("Bayrak")
+	var g := Node3D.new(); ba.add_child(g); g.position = Vector3(0, 0.08, 0.02)
+	var sap := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.012; cm.bottom_radius = 0.012; cm.height = 0.55; sap.mesh = cm
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.16, 0.16, 0.16); sap.material_override = sm
+	sap.position = Vector3(0, 0.2, 0); g.add_child(sap)
+	var img := Image.create(4, 3, false, Image.FORMAT_RGB8)
+	for i in 4:
+		for j in 3: img.set_pixel(i, j, Color("#f2d21b") if (i + j) % 2 else Color("#e1261c"))
+	var bez := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.3, 0.24); bez.mesh = qm
+	var bm := StandardMaterial3D.new(); bm.albedo_texture = ImageTexture.create_from_image(img); bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bez.material_override = bm; bez.position = Vector3(0.16, 0.36, 0); g.add_child(bez)
+	_bayrak = ba
+
+# hakemin elindeki kart (sarı/kırmızı)
+func kart_goster(renk: Color, sure := 1.8):
+	if _kart == null:
+		var ba := _el_ek("Kart")
+		_kart = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.09, 0.13, 0.006); _kart.mesh = bm
+		_kart.material_override = StandardMaterial3D.new(); _kart.position = Vector3(0, 0.12, 0.03); ba.add_child(_kart)
+	(_kart.material_override as StandardMaterial3D).albedo_color = renk
+	isaret(Vector3(0.15, 1.0, 0.1), Vector3.ZERO, sure)
+	_kart.set_meta("goster", true); _kart.visible = false

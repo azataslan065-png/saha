@@ -386,6 +386,7 @@ func _takimlar():
 			o.kur(sahne, (ev_k if o.mevki == "K" else ev_r) if t == 1 else (dep_k if o.mevki == "K" else dep_r))
 			oyuncular.append(o)
 			(ev if t == 1 else dep).append(o)
+	_hakemleri_kur(sahne)
 	halka = MeshInstance3D.new()
 	var tm := TorusMesh.new(); tm.inner_radius = 0.55; tm.outer_radius = 0.68; tm.rings = 32; tm.ring_segments = 6
 	halka.mesh = tm; halka.scale = Vector3(1, 0.05, 1)
@@ -484,6 +485,7 @@ func _out_oldu(p: Vector3, son):
 	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
 	if alan == 1 and not demo: kontrol = en
 	if duran_tur == "korner": istat[alan].korner += 1; _olay("corner", en)
+	if duran_tur == "tac": _yan_hakem_tac(nokta.x, alan)
 	if duran_tur == "kale" and _son_sut_takim == son_takim:
 		ses.olay("kacti", son_takim == 1, {"yakin": abs(p.z) < 9.0}); _s("kacti", son, {"yakin": abs(p.z) < Top.KALE_YARI + 2.5 and p.y < 3.94})
 	else: _s({"tac": "tac", "kale": "kale", "korner": "korner"}[duran_tur], en)
@@ -514,6 +516,7 @@ func _physics_process(dt: float):
 	faul_cd = max(0.0, faul_cd - dt)
 	for k in _kay_cd.keys(): _kay_cd[k] = max(0.0, _kay_cd[k] - dt)
 	_kondisyon_adim(dt)
+	if hakem != null and not get_tree().paused: _hakemler_adim(dt)
 	if durum == "oyun" and ant_tur == "":
 		for t in [1, -1]: moral[t] += (moral_taban[t] - moral[t]) * min(1.0, dt * 0.012)
 	_nit_t += dt
@@ -1495,6 +1498,7 @@ func _ofs_hesapla(t: int, pasci):
 		if px > cizgi + 0.4 and px > top_x + 0.4 and px > 0.0: _ofs_aday.append(o)
 
 func _ofs_cal(p):
+	_bayrak_kaldir(p.position.x)
 	istat[p.takim].ofsayt += 1
 	_olay("offside", p)
 	ses.duduk(false); ses.olay("ofsayt", p.takim == 1); _s("ofsayt", p)
@@ -1560,6 +1564,7 @@ func _faul(magdur, ihlalci, agir: bool):
 		_kart_ver(ihlalci, agir, ("dogsoSari" if pen else "dogsoKirmizi") if dg == "dogso" else ("spa" if dg == "spa" and not pen else ""))
 	if randf() < (0.12 if agir else 0.035) + (0.03 if magdur.kond < 45.0 else 0.0):   # saha.html: sert faulde daha sık, yorgunda biraz daha
 		get_tree().create_timer(0.9).timeout.connect(_sakatlik_ver.bind(magdur))
+	if pen: _hakem_gosterir(Vector3(d * (SAHA_X - 11.0), 0, 0))
 	if pen: _duran_baslat("penalti", magdur.takim, Vector3(d * (SAHA_X - 11.0), 0, 0))
 	else: _duran_baslat("serbest", magdur.takim, Vector3(clamp(x, -SAHA_X + 3, SAHA_X - 3), 0, clamp(z, -SAHA_Z + 2, SAHA_Z - 2)))
 
@@ -1568,19 +1573,19 @@ func _kart_ver(p, agir: bool, ozel := ""):
 	if ozel == "dogsoKirmizi": _kirmizi(p, p.sari); return
 	if ozel == "dogsoSari" or (ozel == "spa" and randf() < 0.7):
 		if p.sari >= 1: _kirmizi(p, p.sari); return
-		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _kart_ses("sari", p); return
+		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _hakem_kart(Color("#f0c14b")); _kart_ses("sari", p); return
 	var onceki: int = p.sari
 	var r := randf()
 	var kirmizi_esik := 0.05 if agir else 0.0
 	var sari_esik := 0.42 if agir else 0.10
 	if r < kirmizi_esik or (p.sari >= 1 and r < sari_esik): _kirmizi(p, onceki)
 	elif r < sari_esik:
-		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _kart_ses("sari", p)
+		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _hakem_kart(Color("#f0c14b")); _kart_ses("sari", p)
 
 func _kirmizi(p, onceki: int):
 	p.sari = 2; p.dis = true; istat[p.takim].kirmizi += 1
 	_olay("yellow2red" if onceki >= 1 else "red", p)
-	hud.kart(Color("#d8443a"))
+	hud.kart(Color("#d8443a")); _hakem_kart(Color("#d8443a"))
 	set_meta("kirmizi_ilk", (ev if p.takim == 1 else dep).filter(func(q): return q.dis).size() == 1)
 	_kart_ses("yellow2red" if onceki >= 1 else "kirmizi", p)
 	if top.sahip == p: top.sahip = null
@@ -2764,3 +2769,151 @@ func _elde_test():
 	for i in 10:
 		await get_tree().create_timer(1.0).timeout
 		print("ELDE_TEST t=%d durum=%s tur=%s sahip=%s top_y=%.2f elde=%s" % [i + 1, durum, duran_tur, top.sahip.ad if top.sahip else "-", top.position.y, g.get_meta("elde_t", -1.0)])
+
+# ═════════════════════════ HAKEMLER (adım 8c; saha.html hakemleriGuncelle / resmiHareket) ═════════════════════════
+# Orta hakem siyah, yan hakemler sarı formalı; aynı oyuncu modeli. Oyun mantığında yer almazlar (oyuncular dizisinde değiller).
+var hakem = null
+var yan_hakemler := []
+const YAN_Z := [SAHA_Z + 0.75, -SAHA_Z - 1.8]
+
+func _hakemleri_kur(sahne: PackedScene):
+	var hm := _forma(Color(0.106, 0.11, 0.125), Color(0.08, 0.082, 0.098), Color(0.106, 0.11, 0.125))
+	var ym := _forma(Color(0.91, 0.84, 0.29), Color(0.106, 0.11, 0.125), Color(0.106, 0.11, 0.125))
+	var konum := [Vector3(0, 0, 10), Vector3(-20, 0, YAN_Z[0]), Vector3(20, 0, YAN_Z[1])]
+	for i in 3:
+		var r = Oyuncu.new()
+		r.takim = 0; r.mevki = "H"; r.name = "Hakem%d" % i
+		add_child(r)
+		r.kur(sahne, hm if i == 0 else ym)
+		r.position = konum[i]; r.rotation.y = PI if i == 1 else 0.0
+		r.hiz_kat = 1.0; r.ivme_kat = 0.4      # kalkış ~3,6 m/sn² (saha.html resmiHareket)
+		r.set_meta("yh", konum[i])
+		if i == 0: hakem = r
+		else: yan_hakemler.append(r); r.bayrak_tak()
+
+# resmiHareket: hedefe yaklaşırken yavaşlar; orta hakem hızlıyken koşu yönüne, yavaşken topa bakar; yan hakem yavaşken sahaya dönük yan adım atar
+func _resmi_hareket(r, hedef: Vector3, hiz: float, dt: float, bak: Vector3, yan: bool):
+	var d: Vector3 = hedef - r.position; d.y = 0
+	var uz := d.length()
+	var istenen := 0.0
+	if uz > 0.35: istenen = min(hiz, uz * 1.25, 4.2 if (yan and uz < 6.0) else 99.0)
+	r.kos = istenen > 5.0
+	var once: float = r.rotation.y
+	r.surus(dt, d.normalized() * istenen if uz > 0.01 else Vector3.ZERO, false)
+	var sp: float = r.hiz.length()
+	var b: Vector3 = bak - r.position; b.y = 0
+	var hedef_aci: float = atan2(b.x, b.z) if b.length() > 0.1 else once
+	var esik := 3.5 if yan else 3.0
+	if sp > esik:
+		var k: float = min(1.0, (sp - esik) / 1.5)
+		hedef_aci = lerp_angle(hedef_aci, atan2(r.hiz.x, r.hiz.z), k)
+	r.rotation.y = lerp_angle(once, hedef_aci, clamp(dt * 6.0, 0.0, 1.0))
+	r.isaret_adim(dt)
+
+# yumuşatılmış hedef (1 sn)
+func _hk_yumusat(r, h: Vector3, dt: float, tau: float) -> Vector3:
+	var y: Vector3 = r.get_meta("yh")
+	y = y.lerp(h, 1.0 - exp(-dt / tau)); r.set_meta("yh", y)
+	return y
+
+# ofsayt çizgisi: savunan takımın son ikinci oyuncusu ya da top (hangisi kale çizgisine yakınsa); orta çizgiyi geçmez
+func _ofs_cizgi_x(i: int) -> float:
+	# i = 0: -x yarısı, 1: +x yarısı; o yarının kalesini savunan takım
+	var sav: Array = ev if hy(1) * (-1.0 if i == 0 else 1.0) < 0.0 else dep
+	var xs := []
+	for q in sav:
+		if not q.dis: xs.append(q.position.x)
+	xs.sort()
+	if i == 1: xs.reverse()
+	var cz: float = xs[1] if xs.size() > 1 else 0.0
+	var bx: float = top.position.x
+	return clamp(min(cz, bx), -SAHA_X + 1.0, 0.0) if i == 0 else clamp(max(cz, bx), 0.0, SAHA_X - 1.0)
+
+func _hakemler_adim(dt: float):
+	var bx: float = top.position.x; var bz: float = top.position.z
+	var sahip = top.sahip
+	var ht: int = sahip.takim if sahip != null else (top.son_dokunan.takim if top.son_dokunan != null else 1)
+	var yon: float = hy(ht)
+	# ÇAPRAZ SİSTEM: hücum edenin 5 m gerisinde, topun o yarıdaki yan hakemin karşı tarafında ~12 m yanında
+	var sy := -1.0 if bx < 0.0 else 1.0
+	var tz: float = bz + sy * 12.0
+	if abs(clamp(tz, -SAHA_Z + 4.0, SAHA_Z - 4.0) - bz) < 7.0: tz = bz - sy * 9.0
+	var tx: float = bx - yon * 5.0
+	var dt_tur := ""
+	if durum == "duran" and duran_tur != "tac" and duran_oyuncu != null:
+		var dd: float = hy(duran_oyuncu.takim)
+		var gx: float = dd * SAHA_X
+		var yan_s := -1.0 if bz > 0.0 else 1.0
+		match duran_tur:
+			"korner": tx = gx - dd * 17.0; tz = yan_s * 8.0; dt_tur = "k"
+			"penalti": tx = gx - dd * 13.0; tz = (1.0 if bz >= 0.0 else -1.0) * 5.0 + (-5.0 if abs(bz) < 0.5 else 0.0); dt_tur = "p"
+			"kale": tx = bx + dd * 42.0; tz = yan_s * 10.0; dt_tur = "g"
+			"serbest":
+				var baraj: Array = get_meta("baraj", [])
+				if not baraj.is_empty():
+					var u := Vector2(gx - bx, -bz).normalized()
+					tx = bx + u.x * 6.0 + (-u.y) * 5.0 * yan_s; tz = bz + u.y * 6.0 + u.x * 5.0 * yan_s; dt_tur = "s"
+		if dt_tur != "" and abs(tz - bz) < 2.0: tz += 3.0
+	tx = clamp(tx, -SAHA_X + 5.0, SAHA_X - 5.0); tz = clamp(tz, -SAHA_Z + 4.0, SAHA_Z - 4.0)
+	var Y := _hk_yumusat(hakem, Vector3(tx, 0, tz), dt, 1.0)
+	var g := Y
+	for q in oyuncular:   # oyuncuya basma
+		if q.dis: continue
+		var dv: Vector3 = g - q.position; dv.y = 0
+		var dl := dv.length()
+		if dl < 1.6: g += dv * ((1.6 - dl) / max(0.2, dl))
+	var hp: Vector3 = hakem.position
+	var uz_h := Vector2(g.x - hp.x, g.z - hp.z).length()
+	var git: bool = hakem.get_meta("git", false)
+	if (uz_h < 1.5) if git else (uz_h > 5.0): git = not git
+	hakem.set_meta("git", git)
+	var hz_h := 2.4 if uz_h < 8.0 else (4.6 if uz_h < 18.0 else 7.4)
+	var hh: Vector3 = g if git else hp
+	if not git:   # dururken üstüne gelen oyuncudan çekilir
+		for q in oyuncular:
+			if q.dis: continue
+			var dv2: Vector3 = hp - q.position; dv2.y = 0
+			var dl2 := dv2.length()
+			if dl2 < 1.8: hh += dv2 * ((2.6 - dl2) / max(0.2, dl2))
+	hakem.hiz_kat = hz_h / Oyuncu.SPRINT if hz_h > Oyuncu.KOSU else 1.0
+	_resmi_hareket(hakem, hh, hz_h, dt, top.position, false)
+	# yan hakemler: kendi yarısında ofsayt çizgisi (0,4 m ölü bölge)
+	var o0 := _ofs_cizgi_x(0); var o1 := _ofs_cizgi_x(1)
+	if dt_tur == "k" or dt_tur == "p":
+		if bx < 0.0: o0 = -SAHA_X + 0.5
+		else: o1 = SAHA_X - 0.5
+	for i in 2:
+		var r = yan_hakemler[i]
+		var hx: float = o0 if i == 0 else o1
+		var px: float = r.position.x
+		var yg: bool = r.get_meta("git", false)
+		if (abs(hx - px) < 0.15) if yg else (abs(hx - px) > 0.4): yg = not yg
+		r.set_meta("git", yg)
+		if yg: r.set_meta("hx", hx)
+		var hedef := Vector3(float(r.get_meta("hx", px)), 0, YAN_Z[i])
+		r.hiz_kat = 8.0 / Oyuncu.SPRINT
+		_resmi_hareket(r, hedef, 8.0, dt, Vector3(r.position.x, 0, 0), true)
+		r.position.z = clamp(r.position.z, -36.5, 36.5)
+
+# kartta hakem kolunu kaldırıp kartı gösterir
+func _hakem_kart(renk: Color):
+	if hakem: hakem.kart_goster(renk, 1.8)
+
+# penaltıda kolunu penaltı noktasına uzatır
+func _hakem_gosterir(nokta: Vector3):
+	if hakem == null: return
+	var d: Vector3 = nokta - hakem.position; d.y = 0
+	hakem.isaret((d.normalized() + Vector3(0, -0.15, 0)).normalized(), Vector3.ZERO, 2.2)
+
+# ofsaytta YALNIZCA o yarıdaki yan hakem bayrağı havaya kaldırır
+func _bayrak_kaldir(x: float):
+	for i in yan_hakemler.size():
+		if (x <= 0.0) if i == 0 else (x >= 0.0): yan_hakemler[i].isaret(Vector3(-0.1, 1.0, 0.15), Vector3.ZERO, 2.6)
+
+# TAÇ: topun çıktığı yarıdaki yan hakem bayrağı kaldırır, sonra taçı kullanacak takımın hücum yönüne indirir
+func _yan_hakem_tac(x: float, takim: int):
+	for i in yan_hakemler.size():
+		if not ((x <= 0.5) if i == 0 else (x >= -0.5)): continue
+		var r = yan_hakemler[i]
+		r.isaret(Vector3(-0.1, 1.0, 0.15), Vector3.ZERO, 0.8)
+		get_tree().create_timer(0.8).timeout.connect(func(): r.isaret(Vector3(hy(takim), 0.08, 0), Vector3.ZERO, 1.6))
