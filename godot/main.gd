@@ -165,6 +165,7 @@ func _ready():
 			if a == "--oto": set_meta("oto", true)
 			if a == "--kond-olc": set_meta("kond_olc", [0.0, 0.0, 0.0])
 			if a == "--sakat-test": get_tree().create_timer(6.0).timeout.connect(_sakat_test)
+			if a == "--elde-test": get_tree().create_timer(5.0).timeout.connect(_elde_test)
 	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
@@ -577,6 +578,9 @@ func _kullanici(dt: float):
 		kontrol.surus(dt, yon * 8.0, false)
 		if yon.length() < 0.1: kontrol.bak(top.position, dt)
 		return
+	if kontrol.mevki == "K" and toplu and kontrol.has_meta("elde_t"):
+		_kullanici_kaleci_elde(dt, yon)
+		return
 	if kontrol.mevki == "K" and not toplu:   # kaleyi sen korursun (penaltı kurtarma): çizgide kay, tuşla seçtiğin yöne uç
 		_kullanici_kaleci(dt, j)
 		return
@@ -724,6 +728,9 @@ func _kapali(a: Vector3, b: Vector3, rakip: int) -> float:
 func _top_kontrol(dt: float):
 	if durum == "gol" or durum == "bitti": return
 	var s = top.sahip
+	if s != null and s.mevki == "K" and s.has_meta("elde_t"):
+		_kaleci_elde(s, dt)
+		return
 	if s != null:
 		# sürme: top ayağın önünde; hızlanınca daha önde (kaptırması kolaylaşır)
 		var h: float = s.hiz.length()
@@ -789,7 +796,13 @@ func _top_kontrol(dt: float):
 		elif en.mevki == "K" and durum == "oyun": _s("kaleciAldi", en)
 		_son_sut_takim = 0
 		top.sahip = en; top.son_dokunan = en
-		if en.mevki == "K": en.tek("Kaleci_Top_Tutma", 0.8); _ist["kaleci"] += 1
+		if en.mevki == "K":
+			en.tek("Kaleci_Top_Tutma", 0.8); _ist["kaleci"] += 1
+			if _ceza_sahasinda(en, top.position): en.set_meta("elde_t", 0.0); en.remove_meta("elde_say")
+			_ofs_temizle()
+			if en.takim == 1 and not demo and not has_meta("oto") and ant_tur == "":   # kullanıcının kalecisi: top, Pas ya da Şut'a basana kadar elde
+				kontrol = en
+				hud.goster("Kaleci topu tutuyor · Pas: elle at · Şut: uzağa vur", 2.2)
 		if en.takim == 1 and not demo: kontrol = en if en.mevki != "K" else kontrol
 
 func _ceza_sahasinda(o, p: Vector3) -> bool:
@@ -922,6 +935,7 @@ func _kaleci(o, dt: float):
 		o.surus(dt, Vector3.ZERO, true)
 		if _karar[o] <= 0.0:
 			_karar[o] = 1.2
+			o.remove_meta("elde_t")
 			_pas(o, Vector3(hy(o.takim), 0, randf_range(-0.6, 0.6)))
 		return
 	var hedef: Vector3 = kale + (top.position - kale).normalized() * clamp(top.position.distance_to(kale) * 0.12, 1.0, 5.0)
@@ -2695,3 +2709,58 @@ func _sakat_test():
 	print("SAKAT_TEST ad=%s sakat=%s hiz %.2f→%.2f kuyruk=%d" % [p.ad, p.sakat, once, p.hiz_kat, deg_kuyruk.size()])
 	_degisim_uygula()
 	print("SAKAT_TEST sonra ad=%s sakat=%s kond=%d hak=%d" % [p.ad, p.sakat, int(p.kond), deg_hak[1]])
+
+# ── KALECİ TOPU ELİNDE (saha.html gkEldeAdim): top göğüs hizasında, rakip alamaz.
+#    KURAL 12.3 (IFAB 2025/26): kaleci topu elinde 8 sn'den fazla tutarsa rakip, kalecinin bulunduğu tarafa en yakın köşeden korner kullanır.
+func _kaleci_elde(g, dt: float):
+	var hedef: Vector3 = g.position + g.ileri() * 0.34 + Vector3(0, 1.02, 0)
+	top.position = top.position.lerp(hedef, clamp(16.0 * dt, 0.0, 1.0)); top.hiz = g.hiz
+	if durum != "oyun" or ant_tur != "":
+		g.remove_meta("elde_t"); return
+	var t: float = float(g.get_meta("elde_t")) + dt
+	g.set_meta("elde_t", t)
+	if g == kontrol and not demo and not has_meta("oto"):   # son 3 saniyede geri sayım
+		var kal := int(ceil(8.0 - t))
+		if t > 5.0 and kal > 0 and kal != int(g.get_meta("elde_say", -1)):
+			g.set_meta("elde_say", kal); hud.goster("KALECİ · %d sn içinde Pas ya da Şut" % kal, 0.9)
+	if t > 8.0:
+		g.remove_meta("elde_t"); g.remove_meta("elde_say")
+		ses.duduk(false)
+		hud.goster("8 SANİYE · KORNER", 1.6)
+		_out_oldu(Vector3(-hy(g.takim) * (SAHA_X + 1.0), Top.R, (1.0 if g.position.z >= 0.0 else -1.0) * 10.0), g)
+
+func _kullanici_kaleci_elde(dt: float, yon: Vector3):
+	var g = kontrol
+	if float(g.get_meta("elde_t")) > 0.35 and yon.length() > 0.1:   # ceza sahası içinde yürür; elle taşıyarak dışarı çıkamaz
+		g.surus(dt, yon.normalized() * 4.2 * min(1.0, yon.length()), true)
+		var kale: float = -hy(g.takim) * SAHA_X
+		g.position.x = kale + clamp(g.position.x - kale, -15.9, 15.9)
+		g.position.z = clamp(g.position.z, -19.6, 19.6)
+	else:
+		g.surus(dt, Vector3.ZERO, true)
+	if hud.pas_bas:   # elle atış: en uygun arkadaşa
+		hud.pas_bas = false
+		g.remove_meta("elde_t"); g.remove_meta("elde_say")
+		_pas(g, yon)
+		g.tek("Pas", 0.45, 1.3)
+	elif hud.sut_birakti >= 0.0:   # uzağa vuruş (yarım vole)
+		var guc: float = hud.sut_birakti; hud.sut_birakti = -1.0
+		g.remove_meta("elde_t"); g.remove_meta("elde_say")
+		var d := Vector3(hy(g.takim), 0, 0)
+		if yon.length() > 0.25: d = (d * 1.4 + Vector3(0, 0, yon.normalized().z)).normalized()
+		var hz: float = lerp(20.0, 27.0, guc) * (0.85 + 0.15 * g.nSut)
+		set_meta("son_pasci", g); _ofs_hesapla(g.takim, g)
+		ses.vurus(0.6); _s("kaleciPas", g)
+		g.tek("Sut_1", 0.6, 1.2); g.vurus_bekle = 0.4
+		top.position = g.position + g.ileri() * 0.5 + Vector3(0, 0.9, 0)
+		top.vur(d * hz * 0.82 + Vector3.UP * hz * 0.55, Vector3.ZERO, g)
+
+func _elde_test():
+	var g = ev[0]
+	durum = "oyun"
+	g.position = Vector3(-hy(1) * (SAHA_X - 6.0), 0, 2.0)
+	top.sahip = g; top.son_dokunan = g; g.set_meta("elde_t", 0.0); kontrol = g
+	print("ELDE_TEST basla durum=%s" % durum)
+	for i in 10:
+		await get_tree().create_timer(1.0).timeout
+		print("ELDE_TEST t=%d durum=%s tur=%s sahip=%s top_y=%.2f elde=%s" % [i + 1, durum, duran_tur, top.sahip.ad if top.sahip else "-", top.position.y, g.get_meta("elde_t", -1.0)])
