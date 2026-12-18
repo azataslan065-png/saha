@@ -824,3 +824,40 @@ func artirma_denetle() -> Array:
 		elif _art_onde.get(id, false) and t is Dictionary:
 			_art_onde[id] = false; bildirim.append("⚖ %s için teklifin geçildi: %d SL" % [String(o.get("ad", "")), float(t.get("tutar", 0))])
 	return bildirim
+
+# ───────── OYUNCU GELİŞİMİ (adım 12a; saha.html GELISIM / sahaGelisimEkle / gelisimAntrenman) ─────────
+var gelisim_ayar := {"max": 10, "xpGuc": 100}
+
+func gelisim_ayar_oku():
+	if durum == "ornek" or not await _oturum(): return
+	var v = await _oku("globalAdminSettings/sahaGelisim")
+	if v is Dictionary:
+		var m = v.get("max"); var x = float(v.get("xpGuc", 100))
+		gelisim_ayar = {"max": clampi(int(round(float(m))), 0, 40) if m != null else 10, "xpGuc": int(round(x)) if x >= 20 and x <= 2000 else 100}
+
+# harita: havuz kimliği → eklenecek XP; yalnız sahibi olunan oyunculara yazılır
+func gelisim_ekle(harita: Dictionary, _neden := ""):
+	if profil == "" or not (int(gelisim_ayar.max) > 0): return
+	var g := {}
+	for id in harita:
+		var o = havuz.get(id)
+		var ek := clampi(int(round(float(harita[id]))), 0, 200)
+		if not (o is Dictionary) or String(o.get("sahip", "")) != profil or ek <= 0: continue
+		var yeni: float = preload("res://scripts/nitelik.gd").gelisim_xp(o) + ek
+		g["oyuncuHavuzu/%s/gelisim" % id] = {"u": profil, "xp": yeni}
+		o["gelisim"] = {"u": profil, "xp": yeni}   # iyimser
+	if g.is_empty() or durum == "ornek": return
+	await _guncelle(g)
+
+# Antrenman başarısı: oyuncuya +3 XP, günde en çok 60
+func gelisim_antrenman(id: String):
+	if id == "" or not (int(gelisim_ayar.max) > 0): return
+	var gun := Time.get_date_string_from_system()
+	var k = {}
+	if FileAccess.file_exists("user://gelisim_gun.json"): k = JSON.parse_string(FileAccess.get_file_as_string("user://gelisim_gun.json"))
+	if not (k is Dictionary) or k.get("gun") != gun: k = {"gun": gun, "top": 0}
+	if int(k.top) >= 60: return
+	k.top = int(k.top) + 3
+	var f := FileAccess.open("user://gelisim_gun.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(k)); f.close()
+	gelisim_ekle({id: 3}, "antrenman")

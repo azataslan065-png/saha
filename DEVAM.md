@@ -19,11 +19,13 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [ ] 10c. Kontrol eğitimi (adım adım), korner paneli (köşe/atıcı seçimi), gelişim (gelisimAntrenman) — gelişim sistemi port edilince
 - [x] 11. Ayarlar (saha.html sayAyarCiz bölümleri): Ses (genel, efekt, spiker/yorumcu, anlatım sıklığı, spiker düzeyi, menü tuş sesi, müzik), Maç (zorluk=rakip hızı hiz_kat + şut sapması, kamera Yayın/Yakın/Arkadan/Kuşbakışı, kontrol yardımı tam/yarı/manuel, rakip dizilişi, takım ağırlığı, başlangıç baskısı, forma tercihleri, dinamik zorluk + user://gecmis.json), Dokunmatik (hassasiyet, parlaklık, boyut), konsol kolu varsayılan eşleme, Görüntü (grafik, yazı boyutu, radar, FPS), Hesap. Test: --ayar=anahtar=değer
 - [ ] 11b. Hava + hava değişimi, VAR, gol tekrarı, beraberlikte penaltı, oyuncu talimatları, kontrol yerleşimi düzenleme, kol tuş ataması, geri bildirim, maç içi kamera düğmesi — ilgili özelliklerle
+- [x] 12a. Oyuncu nitelikleri ve gelişim (saha.html nitelikAta birebir: güç → g01; hız, ivme, şut gücü/isabeti, pas hatası, sürme/kapma yarışı, kayma, kalecilik, penaltı, kafa; mevki uyumu, takım uyumu, haftalık form (FNV, isoHafta JS ile aynı çıktı doğrulandı), gelişim bonusu (globalAdminSettings/sahaGelisim). Maç sonu oyuncu başına XP (en çok 60; antrenman/serbest maçta yok), antrenman başarısı +3 (günde 60). Kadro listesinde etkin güç + form oku + gelişim artısı)
+- [ ] 12b. Moral (son 5 sonuçtan taban, golle değişen, ±%5) ve kondisyon (8b ile birlikte)
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 12: lig/arkadaş (gizli) + çevrimiçi + canlı izleme + Puan Tablosu'na sonuç yazımı. 9b kullanıcı onayı bekliyor.
+12a bitti. Sıradaki: Adım 12: lig/arkadaş (gizli) + çevrimiçi + canlı izleme + Puan Tablosu'na sonuç yazımı. 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

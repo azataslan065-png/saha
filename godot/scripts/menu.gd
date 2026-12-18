@@ -2,6 +2,7 @@
 # Lig ve Arkadaş maçı şimdilik GİZLİ (saha.html SAHA_GIZLI_SAYFA ile aynı), kodda duruyor; gizliyken açılış sekmesi Takım.
 extends Control
 const KadroEsitleM = preload("res://scripts/kadro_esitle.gd")
+const Nitelik = preload("res://scripts/nitelik.gd")
 
 signal mac_baslat(tur: String)     # "serbest" | "rastgele"
 signal cikis_istendi
@@ -176,9 +177,23 @@ func _kadro_liste(baslik: String, liste: Array, tur: String) -> Control:
 		var b := Button.new(); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 34)
 		b.text = ("%-4s  %s%s" % [x.yer, ("%s  " % bi.no) if bi.get("no", "") != "" else "", bi.get("ad", "— boş —")]) if ilk else ("%s%s" % [("%s  " % bi.no) if bi.get("no", "") != "" else "", bi.get("ad", "")])
 		if bi.get("kaptan", false): b.text += "  (K)"
-		if bi.size() > 0: b.text += "   · %s · %d" % [bi.mevki, bi.guc]
+		var h = veri.havuz.get(x.id) if bi.size() > 0 else null
+		if bi.size() > 0 and not (h is Dictionary): b.text += "   · %s · %d" % [bi.mevki, bi.guc]
+		elif bi.size() > 0: b.text += "   · %s" % bi.mevki
 		_dugme(b, Color(VURGU, 0.22) if sec else (YUZEY2 if bi.size() > 0 else Color(YUZEY2, 0.4)), VURGU if sec else Color(1, 1, 1, 0.06), METIN if bi.size() > 0 else SOLUK, 15)
 		b.pressed.connect(_dokun.bind(anahtar, tur, x.i))
+		if h is Dictionary:   # saha.html _kdKart: etkin güç (gelişim, yer uyumu, form) + form oku + gelişim artısı
+			var fb: Array = Nitelik.form_bilgi(x.id, h)
+			var yer := String(x.get("yer", "")) if ilk else ""
+			var uy: float = Nitelik.uyum(String(h.get("mevki", "")), yer) if yer != "" else 1.0
+			var gb: int = Nitelik.gelisim_bonus(h, veri.gelisim_ayar)
+			var sag := HBoxContainer.new(); sag.add_theme_constant_override("separation", 5); sag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); sag.offset_right = -12; sag.alignment = BoxContainer.ALIGNMENT_END
+			if gb > 0: var gl := _e("+%d" % gb, 12, Color("#7dd3a0")); gl.tooltip_text = "Gelişim"; sag.add_child(gl)
+			var gg := _e(str(Nitelik.kart_guc(x.id, h, veri.gelisim_ayar, yer)), 16, Color("#ffb35c") if uy < 1.0 else VURGU2); sag.add_child(gg)
+			var fl := _e(String(fb[1]), 16, Color(String(fb[3]))); fl.tooltip_text = String(fb[4]); sag.add_child(fl)
+			for c in sag.get_children(): c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(sag)
 		l.add_child(b)
 	return p
 

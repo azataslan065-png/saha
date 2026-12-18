@@ -20,7 +20,18 @@ var sari := 0             # adım 8: kart
 var dis := false          # kırmızı kartla oyundan çıktı
 var kayma_vurdu := false  # bu kaymada temas (top ya da rakip) oldu mu
 var havuz_id := ""
-var hiz_kat := 1.0         # adım 11: zorluk (rakip hızı) — saha.html zorKat
+var hiz_kat := 1.0         # hız katsayısı: nitelik nHiz × zorluk (rakipte)
+var ivme_kat := 1.0        # gucIvme
+# adım 12a: nitelikler (saha.html nitelikAta) — varsayılanlar güç bilinmezken
+var guc := 38.0
+var g01 := 0.384
+var nHiz := 1.0
+var nSut := 1.0
+var nPas := 1.0
+var nSur := 1.0
+var nKap := 1.0
+var nIsb := 0.4
+var nKal := 0.4
 var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım yönüne göre)
 var hiz := Vector3.ZERO
 var insan := false
@@ -168,7 +179,7 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 	azami *= hiz_kat
 	if hedef.length() > azami: hedef = hedef.normalized() * azami
 	var fark := hedef - hiz
-	var a := IVME if hedef.length() > hiz.length() * 0.9 else FREN
+	var a := IVME * ivme_kat if hedef.length() > hiz.length() * 0.9 else FREN
 	hiz += fark.limit_length(a * dt)
 	position += hiz * dt
 	_sinirla()

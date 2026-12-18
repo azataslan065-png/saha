@@ -9,6 +9,8 @@ const Giris = preload("res://scripts/giris.gd")
 const Menu = preload("res://scripts/menu.gd")
 const Ayarlar = preload("res://scripts/ayarlar.gd")
 const Ses = preload("res://scripts/ses.gd")
+const Nitelik = preload("res://scripts/nitelik.gd")
+const KadroEsitle = preload("res://scripts/kadro_esitle.gd")
 
 const SAHA_X := 52.5
 const SAHA_Z := 34.0
@@ -131,6 +133,7 @@ func _ready():
 			var p: Dictionary = oy[i] if i < oy.size() else {"ad": yedek_adlar[i - oy.size()], "mevki": ["STP", "OOS", "SF"][i - oy.size()], "no": str(14 + i)}
 			veri.havuz[id] = {"ad": p.ad, "mevki": {"GK": "KL", "CB": "STP", "RB": "SĞB", "LB": "SLB", "CM": "OOS", "RM": "SĞK", "LM": "SLK", "ST": "SF", "RW": "SĞA", "LW": "SLA"}.get(String(p.mevki), String(p.mevki)), "guc": 38 + (i * 7) % 20, "sahip": "v_azat_aslan", "formaNo": {"n": int(p.no) if String(p.no).is_valid_int() else 0, "u": "v_azat_aslan"}}
 		veri.havuz["p09"]["kaptan"] = "v_azat_aslan"
+		veri.havuz["p09"]["gelisim"] = {"u": "v_azat_aslan", "xp": 340}; veri.havuz["p10"]["gelisim"] = {"u": "v_azat_aslan", "xp": 120}   # gelişim gösterimi testi
 		# transfer testi: satıştaki oyuncular, ilandaki ve başlangıç oyuncularım, kadro dışı
 		var pz := [["Mertens", "OOS", 72, 1400], ["Kalkan", "KL", 61, 650], ["Sönmez", "SĞB", 58, 900], ["Arda", "SF", 77, 2600], ["Doğan", "STP", 64, 1100]]
 		for j in pz.size(): veri.havuz["m%d" % j] = {"ad": pz[j][0], "mevki": pz[j][1], "guc": pz[j][2], "fiyat": pz[j][3], "satista": true}
@@ -432,6 +435,7 @@ func _gol_oldu(taraf: int):
 	if atan == 1: ses.tezahurat(true)
 	if son != null and son.takim == atan:
 		istat[atan].isabet += 1
+		_oyist(son, "sutIs")
 		var asist: String = String(_onceki_d.ad) if _onceki_d != null and _onceki_d != son and _onceki_d.takim == atan else ""
 		_olay("pen_goal" if son == _penalti_vurucu else "goal", son, {"player2": "" if son == _penalti_vurucu else asist})
 		_s("gol", son, {"fark": (skor[0] - skor[1]) * atan}); ses.anons_olay("goal", String(son.ad), {"ev": son.takim == 1, "no": int(son.forma_no) if String(son.forma_no).is_valid_int() else 0})
@@ -530,6 +534,9 @@ func _physics_process(dt: float):
 	_top_kontrol(dt)
 	top.adim(dt)
 	_dokunus_izle()
+	if durum == "oyun" and ant_tur == "":
+		for q in ev:
+			if not q.dis: _oyist(q, "sn", dt)
 	if ant_tur in HRK_TURLER: _hrk_adim(dt)
 	elif ant_tur != "": _ant_adim(dt)
 	_kamera(dt)
@@ -632,6 +639,9 @@ func _pas(o, yon: Vector3):
 	var hedef: Vector3
 	if en != null:
 		hedef = en.position + en.hiz * 0.55
+		var np: float = (0.6 + o.nKal) if o.mevki == "K" else o.nPas   # beceriye bağlı isabet (saha.html: 0,4 + max(0, 1,1-np)·mesafe·0,07)
+		var hata: float = 0.4 + max(0.0, 1.1 - np) * o.position.distance_to(hedef) * 0.07
+		hedef += Vector3(randf_range(-hata, hata), 0, randf_range(-hata, hata))
 		if o.takim == 1 and not demo and o == kontrol: kontrol = en
 	else:
 		hedef = o.position + bak * 18.0
@@ -652,6 +662,7 @@ func _pas(o, yon: Vector3):
 	if o.mevki == "K": _s("kaleciPas", o)
 	else: _s("uzunPas" if mesafe > 32.0 else "pas", o)
 	_ofs_hesapla(o.takim, o)
+	set_meta("son_pasci", o)
 	o.tek("Pas", 0.45, 1.3)
 	o.vurus_bekle = 0.35
 	top.position = o.position + o.ileri() * 0.45 + Vector3(0, Top.R, 0)
@@ -659,20 +670,24 @@ func _pas(o, yon: Vector3):
 
 func _sut(o, guc: float, yon: Vector3, tam_yardim := false):
 	var hx: float = SAHA_X * hy(o.takim)
-	var sap: float = (2.0 - zor_kat) if o.takim == -1 else 1.0          # saha.html: rakibin sapması (2 - zorKat)
-	var nisan_z: float = clamp(o.position.z * -0.15 + (yon.z * 3.2 if yon.length() > 0.2 else randf_range(-2.5, 2.5) * sap), -3.4, 3.4)
+	var sapma: float = (2.0 - (zor_kat if o.takim == -1 else 1.0)) * 1.2   # saha.html: sapma = (2 - zorKat) · 1,2
+	var ai_sap: float = (randf() - 0.5) * Top.KALE_YARI * sapma * (1.35 - o.nIsb * 0.7)   # isabet niteliği
+	var nisan_z: float = clamp(o.position.z * -0.15 + (yon.z * 3.2 if yon.length() > 0.2 else ai_sap), -3.4, 3.4)
 	if tam_yardim:   # Kontrol yardımı TAM: şut kalenin köşesine (çubuk hangi taraftaysa o köşe, değilse uzak köşe), sapma yarıya iner
 		var taraf: float = sign(yon.z) if abs(yon.z) > 0.2 else (-sign(o.position.z) if abs(o.position.z) > 0.5 else (1.0 if randf() < 0.5 else -1.0))
 		nisan_z = taraf * (Top.KALE_YARI - 0.7) + randf_range(-0.4, 0.4)
 	var hedef := Vector3(hx, 0, nisan_z)
 	var d: Vector3 = hedef - o.position; d.y = 0
-	var hz: float = lerp(15.0, 31.0, guc)
+	var hz: float = lerp(15.0, 31.0, guc) * (0.72 + 0.28 * o.nSut)   # şut gücü niteliği
 	var yuk: float = lerp(0.6, 6.0, guc * guc) + d.length() * 0.035
-	var v: Vector3 = d.normalized() * hz + Vector3.UP * yuk
+	var yd: Vector3 = d.normalized()
+	if o == kontrol and not demo:   # kullanıcının şutunda isabete bağlı açısal sapma (saha.html: max(0,02, 1-nIsb)·0,22·(0,6+güç·0,6), tam yardımda yarı)
+		yd = yd.rotated(Vector3.UP, max(0.02, 1.0 - o.nIsb) * 0.22 * (0.6 + guc * 0.6) * randf_range(-1.0, 1.0) * (0.5 if tam_yardim else 1.0))
+	var v: Vector3 = yd * hz + Vector3.UP * yuk
 	var falso := Vector3(0, -sign(nisan_z - o.position.z) * 6.0 * guc, 0)
 	_ist["sut"] += 1
 	if not istat[o.takim].is_empty(): istat[o.takim].sut += 1
-	_son_sut_takim = o.takim; _sut_no += 1
+	_son_sut_takim = o.takim; _sut_no += 1; set_meta("son_sutcu", o)
 	ses.vurus(0.8); _s("sut", o)
 	set_meta("sut_k", [o.takim, o.position, Time.get_ticks_msec()])   # gol haritası: golü getiren şutun yeri (saha.html _sutGolK)
 	_ofs_hesapla(o.takim, o)
@@ -718,10 +733,10 @@ func _top_kontrol(dt: float):
 				continue
 			if d < 1.05:
 				var yuz: float = r.ileri().dot((top.position - r.position).normalized())
-				var olas: float = 2.2 * dt * (1.0 if yuz > 0.3 else 0.35) * (1.6 if s.kos else 1.0)
+				var olas: float = 2.2 * dt * (1.0 if yuz > 0.3 else 0.35) * (1.6 if s.kos else 1.0) * clamp(r.nKap / max(0.6, s.nSur), 0.4, 1.8)
 				if randf() < olas:
 					_ist["kapma"] += 1
-					ses.vurus(0.2); _s("kapma", r)
+					ses.vurus(0.2); _s("kapma", r); _oyist(r, "kap")
 					top.sahip = r; top.son_dokunan = r; r.vurus_bekle = 0.0; s.vurus_bekle = 0.5
 					if r.takim == 1 and not demo: kontrol = r
 					return
@@ -734,7 +749,7 @@ func _top_kontrol(dt: float):
 		var menzil := 0.8
 		if o.mevki == "K" and _ceza_sahasinda(o, top.position):
 			# saha.html: erişim 1,45 + güç·0,5 m, plonjonda +0,45 + güç·0,55; gövdeye göre (göğüs/baş hizası) ölçülür
-			var kk := NITELIK_VARSAYILAN
+			var kk: float = o.nKal
 			menzil = 1.45 + kk * 0.5 + ((0.45 + kk * 0.55) if o.dalis > 0.0 else 0.0)
 			var gyv: float = max(0.0, abs(top.position.y - 1.0) - 1.15)
 			d = Vector2(d, gyv).length()
@@ -750,16 +765,18 @@ func _top_kontrol(dt: float):
 		if goreli > 24.0 and o.mevki != "K": continue
 		if d < menzil and d < ed: ed = d; en = o
 	if en != null:
-		var kk2 := NITELIK_VARSAYILAN
+		var kk2: float = en.nKal
 		var erisim: float = ed / (1.45 + kk2 * 0.5 + ((0.45 + kk2 * 0.55) if en.dalis > 0.0 else 0.0))
 		var celme: float = clamp(0.08 + erisim * 0.55 + (0.18 if en.dalis > 0.0 else 0.0) - kk2 * 0.3 + max(0.0, top.hiz.length() - 20.0) * 0.02, 0.05, 0.9)
 		if en.mevki == "K" and Vector2(top.hiz.x, top.hiz.z).length() > 12.0 and randf() < celme:   # sert şutta çelme (saha.html: erişime, dalışa ve hıza bağlı)
+			if _son_sut_takim == -en.takim: _oyist(_sutcu(), "sutIs"); _oyist(en, "kurt")
 			ses.olay("kurtaris", en.takim == 1); _s("kurtaris", en)
 			top.hiz = Vector3(-top.hiz.x * 0.3, abs(top.hiz.y) * 0.3 + 2.0, top.hiz.z * 0.4 + randf_range(-4, 4))
 			top.son_dokunan = en; en.vurus_bekle = 0.4
 			return
 		if en.mevki == "K" and _son_sut_takim == -en.takim and top.hiz.length() > 8.0:
 			istat[-en.takim].isabet += 1
+			_oyist(_sutcu(), "sutIs"); _oyist(en, "kurt")
 			ses.olay("kurtaris", en.takim == 1); _s("kurtaris", en)
 		elif en.mevki == "K" and durum == "oyun": _s("kaleciAldi", en)
 		_son_sut_takim = 0
@@ -906,7 +923,7 @@ func _kaleci(o, dt: float):
 	if top.sahip == null and sign(v.x) == sign(kale.x) and abs(v.x) > 8.0 and o.dalis <= 0.0 and _pen_bekle <= 0.0:
 		var t: float = (kale.x - top.position.x) / v.x
 		# TEPKİ SÜRESİ (saha.html 2026-10-04-B): kaleci şutu ancak 0,12-0,36 sn gecikmeyle fark eder; bu sürede eski açı kapatma hedefinde kalır
-		if t > 0.0 and t < 1.2 and not o.has_meta("tepki"): o.set_meta("tepki", 0.12 + (1.0 - NITELIK_VARSAYILAN) * 0.2 + randf() * 0.06)
+		if t > 0.0 and t < 1.2 and not o.has_meta("tepki"): o.set_meta("tepki", 0.12 + (1.0 - min(1.0, o.nKal)) * 0.2 + randf() * 0.06)
 		if o.has_meta("tepki") and o.get_meta("tepki") > 0.0:
 			o.set_meta("tepki", o.get_meta("tepki") - dt); t = -1.0
 		if t > 0.0 and t < 1.2:
@@ -1112,8 +1129,10 @@ func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	if fb == "dep" and ev_t.get("dep") != null: _boya(1, ev_t.dep, ev_t.sort_dep, ev_t.get("dep2", Color.BLACK), ev_t.get("dep_desen", "duz"))
 	else: _boya(1, ev_t.ic, ev_t.sort, ev_t.get("ic2", Color.WHITE), ev_t.get("ic_desen", "duz"))
 	_boya(-1, dep_renk, dep_sort, dep_2, dep_d)
-	for o in oyuncular: o.ad = ""; o.forma_no = ""
+	for o in oyuncular: o.ad = ""; o.forma_no = ""; o.havuz_id = ""
 	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
+	set_meta("ev_diz", String(ev_t.get("dizilis_kendi", "")))   # mevki uyumu yalnız kendi kadrosu olan kullanıcıda (saha.html: benimKayit)
+	_nitelik_ata()
 	for t in [1, -1]:   # kulübe: ilk 11 dışındakiler (saha.html yedekler, en çok 7)
 		var l: Array = (ev_t if t == 1 else dep_t).oyuncular
 		var sahadaki := (ev if t == 1 else dep).map(func(o): return o.ad)
@@ -1170,7 +1189,7 @@ func _menu_goster():
 	hud.visible = false
 	if ses:
 		ses.mac_ortami(false)
-		if not ses._yuklendi: ses.veri_yukle()
+		if not ses._yuklendi: ses.veri_yukle(); veri.gelisim_ayar_oku()
 		else: ses.muzik_denetle()
 	if menu_katman == null:
 		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
@@ -1201,14 +1220,15 @@ func _mac_baslat(tur: String):
 	if not ev_t.is_empty():
 		ev_t = ev_t.duplicate(); ev_t["oyuncular"] = veri.benim_kadrom() if veri.benim_kadrom().size() > 0 else ev_t.oyuncular
 		if veri.kendi_kadro_var(): ev_t["dizilis_kendi"] = veri.dizilis()
+		set_meta("kur_ant", ant)
 		_takimlari_kur(ev_t, dep_t)
 	menu_katman.visible = false
 	hud.visible = true
 	_mac_sifirla()
 	hud.duraklat_simge = true
 	zor_kat = float(ayarlar.al("zor", 1.0)) * (dinamik_kat() if ant == "" else 1.0)
-	for q in dep: q.hiz_kat = zor_kat
-	for q in ev: q.hiz_kat = 1.0
+	set_meta("mac_tur", tur)
+	_hiz_katlari()
 	ses.ev_slug = Ses.slug(String(ev_t.get("ad", "")))
 	ses.mac_ortami(true); ses.anlatim = ant == ""
 	if ant == "": ses.mac_onu()
@@ -1317,7 +1337,7 @@ func _yon_ayarla(k: int):
 func _mac_sifirla():
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = []; faul_cd = 0.0
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = []; faul_cd = 0.0; oyist = {}
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0; _son_d = null; _onceki_d = null; _son_sut_takim = 0
 	deg_hak = {1: 5, -1: 5}; deg_kuyruk = []; cikanlar = {1: [], -1: []}; _kay_cd = {}
 	for o in oyuncular:
@@ -1415,7 +1435,7 @@ func _mac_bitti():
 		olaylar.append({"type": "extra_time", "min": 90, "extraMin": ek_dk, "half": 2, "player": "", "player2": "", "team": "home"})
 	olaylar.append({"type": "full_time", "min": 90, "player": "", "player2": "", "team": "home"})
 	durum = "bitti"; durum_sure = 4.0
-	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1])
+	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu()
 	ses.mac_sonu(sign(skor[0] - skor[1])); _s("son")
 	if demo or OS.get_cmdline_user_args().has("--durum-yaz"):
 		print("BITTI skor %s istat %s" % [skor, istat])
@@ -1464,6 +1484,9 @@ func _dokunus_izle():
 	var p = top.son_dokunan
 	if p == null or p == _son_d: return
 	_onceki_d = _son_d; _son_d = p
+	if _onceki_d != null and has_meta("son_pasci") and get_meta("son_pasci") == _onceki_d:
+		if _onceki_d.takim == p.takim: _oyist(_onceki_d, "pasOk")
+		remove_meta("son_pasci")
 	if _onceki_d != null and _onceki_d.takim == p.takim and durum == "oyun" and ses: ses.spk("pasAlindi", {"ad": String(p.ad), "dk": mac_dakika()})
 	if _dolayli != null and p != _dolayli: _dolayli = null
 	if durum != "oyun": return
@@ -1557,7 +1580,7 @@ func _kayma_temas(r):
 		if rakip != null:
 			var sy: Vector3 = rakip.ileri()
 			var arkadan: bool = y.dot(sy) > 0.5 and (r.position - rakip.position).dot(sy) < -0.2
-			var ks: float = clamp(0.8 * (0.55 if arkadan else 1.0), 0.3, 0.95)
+			var ks: float = clamp(0.8 * r.nKap / max(0.6, rakip.nSur) * (0.55 if arkadan else 1.0), 0.3, 0.95)
 			var zar := randf()
 			if zar < ks:
 				_sek(r, y, hz); rakip.vurus_bekle = 0.6
@@ -1568,7 +1591,7 @@ func _kayma_temas(r):
 		_faul(rakip, r, true)
 
 func _sek(r, y: Vector3, hz: float):
-	ses.vurus(0.25); _s("kayma", r)
+	ses.vurus(0.25); _s("kayma", r); _oyist(r, "kap")
 	var a := randf_range(-0.3, 0.3); var v: float = min(12.0, hz * 0.8 + 3.5)
 	var yy := y.rotated(Vector3.UP, a)
 	top.sahip = null
@@ -1589,7 +1612,7 @@ func _ai_kayma(o, s, dt: float):
 	if (t.x * o.hiz.x + t.z * o.hiz.z) / (td * pv) < 0.8: return
 	var sy: Vector3 = s.ileri()
 	if (o.position - s.position).dot(sy) < -0.4: return                                # arkadan kaymaz
-	if randf() > (0.15 if o.sari > 0 else 0.4) * dt: return
+	if randf() > (0.15 if o.sari > 0 else 0.4) * min(1.3, o.nKap) * dt: return
 	_kay_cd[o] = 8.0
 	o.rotation.y = atan2(t.x, t.z)
 	o.kay()
@@ -1678,6 +1701,10 @@ func _degisim_uygula():
 		var cikan: String = p.ad
 		cikanlar[p.takim].append({"ad": cikan, "no": p.forma_no})
 		p.ad = String(y.get("ad", "")); p.forma_no = String(y.get("no", "")); p.havuz_id = String(y.get("id", "")); p.sari = 0
+		var ti: int = (ev if p.takim == 1 else dep).find(p)
+		var sl: Array = KadroEsitle.SAHA_SLOT.get(String(get_meta("ev_diz", "")), [])
+		Nitelik.ata(p, ti, veri.havuz, veri.gelisim_ayar, sl[ti] if p.takim == 1 and ti < sl.size() else "")
+		p.ivme_kat = Nitelik.ivme(p); p.hiz_kat = p.nHiz * (zor_kat if p.takim == -1 else 1.0)
 		deg_hak[p.takim] -= 1
 		durma[devre] += 30.0
 		_olay("sub", p, {"player2": cikan})
@@ -1820,6 +1847,7 @@ func _ant_sonuc(sonuc: String):
 	var kurtarma := ant_tur == "kurtaris"
 	var basari := (sonuc != "gol") if kurtarma else (sonuc == "gol")
 	if basari: ANT.gol += 1
+	if basari and kontrol != null: veri.gelisim_antrenman(String(kontrol.havuz_id))
 	ANT.faz = "sonuc"; ANT.t = 0.0
 	top.hiz = Vector3.ZERO
 	var baslik: String = {"gol": "GOL!", "kurtaris": "KURTARIŞ", "direk": "DİREK!", "disari": "DIŞARI", "zaman": "SÜRE DOLDU", "kesildi": "TOP KESİLDİ", "uzaklasti": "UZAKLAŞTIRILDI"}.get(sonuc, "")
@@ -1900,7 +1928,7 @@ func _kamera_dunya(j: Vector2) -> Vector3:
 const NITELIK_VARSAYILAN := 0.4
 func _penalti_vur(o, insan: bool, secim_z: float, guc: float):
 	var GH: float = Top.KALE_YARI
-	var isb := NITELIK_VARSAYILAN
+	var isb: float = o.nIsb
 	var pz: float; var py: float
 	if insan:
 		pz = clamp(secim_z * GH * 1.05, -(GH + 0.6), GH + 0.6)
@@ -1914,7 +1942,7 @@ func _penalti_vur(o, insan: bool, secim_z: float, guc: float):
 		if q.mevki == "K" and not q.dis: sav = q
 	_ist["sut"] += 1
 	if not istat[o.takim].is_empty(): istat[o.takim].sut += 1
-	_son_sut_takim = o.takim; _sut_no += 1
+	_son_sut_takim = o.takim; _sut_no += 1; set_meta("son_sutcu", o)
 	ses.vurus(0.8); _s("sut", o)
 	_pen_bekle = 2.5
 	o.tek("Sut_1", 0.6, 1.25); o.vurus_bekle = 0.4
@@ -1923,9 +1951,9 @@ func _penalti_vur(o, insan: bool, secim_z: float, guc: float):
 	top.position.y = Top.R
 	top.vur(_hedef_hiz(top.position, Vector3(kale_x, py, pz), 30.0), Vector3.ZERO, o)
 	if sav != null:
-		var kk := NITELIK_VARSAYILAN
+		var kk: float = sav.nKal
 		var insan_gk: bool = sav.takim == 1 and not demo and not has_meta("oto") and sav == kontrol
-		var sec = get_meta("pen_secim", null) if insan_gk else null
+		var sec = get_meta("pen_secim") if insan_gk and has_meta("pen_secim") else null
 		remove_meta("pen_secim")
 		var taraf: float; var boy: float
 		if sec != null: taraf = sign(sec) if sec != 0.0 else 1.0; boy = 1.2 + abs(sec) * 2.2
@@ -2148,6 +2176,7 @@ func _hrk_sonuc(basari: bool, metin: String):
 	HRK.deneme += 1
 	if basari: HRK.basari += 1
 	if HRK.tur == "pasAlis" and basari: HRK.sureTop += HRK.t
+	if basari and HRK.get("atan") != null: veri.gelisim_antrenman(String(HRK.atan.havuz_id))
 	HRK.faz = "sonuc"; HRK.t = 0.0
 	if basari: ses.tribun(0.2, 1.4)
 	else: ses.ohh(0.5)
@@ -2163,6 +2192,7 @@ func _hrk_seri_sonuc(basari: bool, puan: int, metin: String):
 	HRK.deneme += 1
 	if basari: HRK.basari += 1
 	HRK.puan += puan
+	if basari and HRK.get("atan") != null: veri.gelisim_antrenman(String(HRK.atan.havuz_id))
 	HRK.faz = "sonuc"; HRK.t = 0.0; HRK.seriBitti = HRK.deneme >= 10
 	if basari: ses.tribun(0.2, 1.4)
 	else: ses.ohh(0.5)
@@ -2215,14 +2245,14 @@ func _hrk_kafa_vur(o):
 	var tz: float
 	if abs(d.x) > 0.15 and d.x * hy(o.takim) > 0.0: tz = top.position.z + d.z / d.x * ux
 	else: tz = -(Top.KALE_YARI - 0.8) if top.position.z > 0.0 else (Top.KALE_YARI - 0.8)
-	var sap: float = max(0.05, 1.0 - NITELIK_VARSAYILAN) * 1.4
+	var sap: float = max(0.05, 1.0 - o.nIsb) * 1.4
 	tz = clamp(tz + randf_range(-1.0, 1.0) * sap, -(Top.KALE_YARI + 1.2), Top.KALE_YARI + 1.2)
 	var ty: float = clamp(0.5 + randf() * 1.3, 0.3, Top.KALE_H + 0.4)
 	top.sahip = null
-	top.vur(_hedef_hiz(top.position, Vector3(gx, ty, tz), 18.0), Vector3.ZERO, o)
+	top.vur(_hedef_hiz(top.position, Vector3(gx, ty, tz), 15.0 + o.nSut * 3.0), Vector3.ZERO, o)
 	o.tek("Kafa_1", 0.7); o.vurus_bekle = 0.4
 	ses.vurus(0.45); _s("kafa", o)
-	_ist["sut"] += 1; istat[1].sut += 1; _son_sut_takim = o.takim; _sut_no += 1
+	_ist["sut"] += 1; istat[1].sut += 1; _son_sut_takim = o.takim; _sut_no += 1; set_meta("son_sutcu", o)
 
 # Alıştırma yapay zekâsı: hedefe koş (topu varsa sürerek); savunma rakibi ve top koruma rakibi
 func _hrk_ai(o, dt: float):
@@ -2468,6 +2498,7 @@ func _pas_manuel(o, yon: Vector3):
 	else: v2 = d * min(sqrt(25.0 + 2.0 * (Top.YUVARLANMA + 0.5) * al_u), 26.0)
 	_ist["pas"] += 1; istat[o.takim].pas += 1
 	_ofs_hesapla(o.takim, o)
+	set_meta("son_pasci", o)
 	ses.vurus(0.5 if al_u > 32.0 else 0.25); _s("uzunPas" if al_u > 32.0 else "pas", o)
 	o.tek("Pas", 0.45, 1.3); o.vurus_bekle = 0.3
 	top.position = o.position + o.ileri() * 0.5 + Vector3(0, Top.R, 0)
@@ -2491,3 +2522,58 @@ func _kamera_modu(yer: Vector3, bak: Vector3, fov: float) -> Array:
 	var asp: float = vp.x / max(1.0, vp.y)
 	var hf := 2.0 * atan(tan(atan((gen / 2.0) / uz)) / asp)
 	return [yer, bak, clamp(rad_to_deg(hf), 30.0, 75.0)]
+
+# ═════════════════════════ NİTELİKLER VE GELİŞİM (adım 12a) ═════════════════════════
+# Her oyuncuya gücüne göre nitelik (saha.html nitelikAta); kendi takımında dizilişteki yer koduna göre mevki uyumu
+func _nitelik_ata():
+	var slotlar: Array = KadroEsitle.SAHA_SLOT.get(String(get_meta("ev_diz", "")), [])
+	var uk := _takim_uyum_kat()
+	for t in [1, -1]:
+		var takim: Array = ev if t == 1 else dep
+		for i in takim.size():
+			var o = takim[i]
+			Nitelik.ata(o, i, veri.havuz, veri.gelisim_ayar, slotlar[i] if t == 1 and i < slotlar.size() else "", uk if t == 1 else 1.0)
+			o.ivme_kat = Nitelik.ivme(o)
+	_hiz_katlari()
+
+func _hiz_katlari():
+	for q in ev: q.hiz_kat = q.nHiz
+	for q in dep: q.hiz_kat = q.nHiz * zor_kat
+
+# OYUNCU İSTATİSTİĞİ (saha.html OYIST): sahada kalınan süre, isabetli şut, başarılı pas, kapma, kurtarış → maç sonu gelişim XP'si
+var oyist := {}
+func _oyist(o, k: String, ek := 1.0):
+	if o == null: return
+	var a: Dictionary = oyist.get(o, {"sn": 0.0, "sutIs": 0, "pasOk": 0, "kap": 0, "kurt": 0, "id": ""})
+	a[k] = a.get(k, 0) + ek; a["id"] = o.havuz_id
+	oyist[o] = a
+
+# gelisimMacSonu: kendi takımın her oyuncusuna maçtaki katkısına göre XP (en çok 60); antrenman ve serbest maçta yok
+func _gelisim_mac_sonu():
+	if demo or ant_tur != "" or get_meta("mac_tur", "") == "serbest" or veri.profil == "": return
+	var sonuc_ek := 8.0 if skor[0] > skor[1] else (4.0 if skor[0] == skor[1] else 0.0)
+	var toplam: float = max(60.0, 2.0 * HALF)
+	var harita := {}
+	for o in oyist:
+		var st: Dictionary = oyist[o]
+		if o.takim != 1 or String(st.id) == "" or float(st.sn) < 30.0: continue
+		var xp: float = 8.0 + 22.0 * min(1.0, st.sn / toplam) + 3.0 * st.sutIs + 0.4 * st.pasOk + 1.5 * st.kap + 2.0 * st.kurt + sonuc_ek
+		harita[String(st.id)] = min(60, int(round(xp)))
+	if has_meta("test_ant") or has_meta("dyaz"): print("GELISIM ", harita, " oyist ", oyist.values().map(func(a): return [a.id, int(a.sn), a.sutIs, a.pasOk, a.kap, a.kurt]))
+	veri.gelisim_ekle(harita, "mac")
+
+func _sutcu():
+	return get_meta("son_sutcu") if has_meta("son_sutcu") else null
+
+# takimUyumCarpan: birlikte oynadıkça artan takım uyumu (kullanicilar/<profil>/uyum) kendi takımında pas ve sürmeyi %96..%106 yapar; antrenmanda yok
+func _takim_uyum_kat() -> float:
+	if String(get_meta("kur_ant", "")) != "" or ant_tur != "" or veri.kayit.is_empty(): return 1.0
+	var u = veri.kayit.get("uyum", {})
+	if not (u is Dictionary): u = {}
+	var ids := []
+	for o in ev:
+		if o.havuz_id != "": ids.append(o.havuz_id)
+	if ids.is_empty(): return 0.96
+	var t := 0.0
+	for id in ids: t += min(1.0, float(u.get(id, 0)) / 10.0)
+	return 0.96 + 0.10 * t / ids.size()
