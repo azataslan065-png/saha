@@ -15,13 +15,14 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 9a. Ses: scripts/ses.gd — sentez sesleri saha.html parametreleriyle (düdük, vuruş, ağ, ooo, yuha, alkış, zil, tezahürat, tribün; assets/ses/sentez/*.wav, araclar/ses_uret.gd), olay tepkileri (olaySesi), maç önü/sonu, kayıtlı anlatım (liste.json, kayitSec LRU, 45 sn tekrar yok, tür aralığı, söz sırası/öncelik, diyalog, varyant, genel yorumcu Y kuralı, maç önü diyaloğu), isim kayıtları (_isimOlay), stat anonsu (anonsSes, gol anonsu), taraftar klipleri, menü müziği; Ayarlar: Ses/düzey/Spiker/Yorumcu/Müzik
 - [ ] 9b. ONAY BEKLİYOR: m4a/webm kayıtların ogg kopyası (araclar/ses-ogg taslağı → futbol-ligi iş akışı). Onaya kadar bu kayıtlar Godot'ta sessiz geçer (ogg/mp3/wav olanlar çalar)
 - [x] 10a. Antrenman: duran top/şut döngüsü (saha.html ANT_DRILLER: penalti, kurtaris, korner, serbest, sut — kur→vuruş→sonuç→1,6 sn sonra yeniden; rakipten yalnız kaleci), penaltı kuralı duranCalistir'den (isabet/kaleci gücü, insan atıcı sapmasız, kaleci 0,11-0,30 sn sonra atlar, kullanıcı kalecisinde çubuk yalnız dalış yönü), topHedefHiz (_hedef_hiz), menü kartları saha.html açıklamalarıyla. Test: --ant=<tur> --oto
-- [ ] 10b. Beceri ve top sürme modları (hedefSut, kafa, savunma, pasAlis, slalom, kapiAvi, hizSurus, topKoruma), Kontrol eğitimi, korner paneli (köşe/atıcı seçimi)
+- [x] 10b. Beceri/top sürme alıştırmaları (saha.html HRK: pasAlis, slalom, kapiAvi, hizSurus, topKoruma, hedefSut, kafa, savunma; en iyi skor user://hrk_eniyi.json; test sürücüsü _hrk_oto yalnız --oto). Kaleci saha.html modeline göre: tepki 0,12-0,36 sn, erişim 1,45+güç·0,5 (+plonjon), köşeye sert şut kaçışı (şut başına bir kez, _sut_no), çelme erişim/dalış/hıza bağlı. Faul düşme animasyonu adı düzeltildi (Faul_Dusme)
+- [ ] 10c. Kontrol eğitimi (adım adım), korner paneli (köşe/atıcı seçimi), gelişim (gelisimAntrenman) — gelişim sistemi port edilince
 - [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 10b: beceri/top sürme modları (saha.html HRK_TURLER, hrkBasla). 9b kullanıcı onayı bekliyor.
+Adım 11: ayarlar (saha.html AYAR: kamera, kontrol, oyun, grafik, ses ...). 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

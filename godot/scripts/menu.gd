@@ -633,7 +633,7 @@ func _antrenman() -> Control:
 		"savunma": ["Savunma", "Topla gelen rakibi ceza sahasına girmeden durdur"], "pasAlis": ["Pas isabeti", "Parlayan takım arkadaşına doğru pas; isabet ve süre puanı"],
 		"slalom": ["Top sürme slalomu", "Kapılardan topla geç; en iyi süren kaydedilir"], "kapiAvi": ["Kapı avı", "Sırayla beliren 8 kapıdan topla geç; süre yarışı"],
 		"hizSurus": ["Hızlı top sürme", "Koridordan çıkmadan topla 45 m depar; süre yarışı"], "topKoruma": ["Topu koru", "Karedeki rakibe topu 20 saniye kaptırma"]}
-	var ACIK := ["sut", "serbest", "korner", "penalti", "kurtaris"]
+	var ACIK := ["sut", "serbest", "korner", "penalti", "kurtaris", "hedefSut", "kafa", "savunma", "pasAlis", "slalom", "kapiAvi", "hizSurus", "topKoruma"]
 	for grup in [["Beceri", ["sut", "hedefSut", "kafa", "pasAlis", "savunma"]], ["Top sürme", ["slalom", "kapiAvi", "hizSurus", "topKoruma"]], ["Duran toplar", ["serbest", "korner", "penalti", "kurtaris"]]]:
 		v.add_child(_e(grup[0], 18, VURGU))
 		var ak := HFlowContainer.new(); ak.add_theme_constant_override("h_separation", 10); ak.add_theme_constant_override("v_separation", 10); v.add_child(ak)
