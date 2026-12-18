@@ -163,6 +163,8 @@ func _ready():
 			if a == "--ikinci-yari-otomatik": set_meta("ikinci_oto", true)
 			if a == "--durum-yaz": set_meta("dyaz", 0)
 			if a == "--oto": set_meta("oto", true)
+			if a == "--kond-olc": set_meta("kond_olc", [0.0, 0.0, 0.0])
+			if a == "--sakat-test": get_tree().create_timer(6.0).timeout.connect(_sakat_test)
 	_ayar_uygula()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--senaryo="): _senaryo(a.substr(10)); set_meta("kam_ani", 20)
@@ -428,6 +430,7 @@ func _gol_oldu(taraf: int):
 		return
 	if atan == 1: skor[0] += 1
 	else: skor[1] += 1
+	_moral_gol(atan)
 	durum = "gol"; durum_sure = 3.5
 	set_meta("gol_yiyen", -atan)
 	hud.goster("GOL!", 3.0)
@@ -509,6 +512,11 @@ func _physics_process(dt: float):
 		hud.dakika = ""
 	faul_cd = max(0.0, faul_cd - dt)
 	for k in _kay_cd.keys(): _kay_cd[k] = max(0.0, _kay_cd[k] - dt)
+	_kondisyon_adim(dt)
+	if durum == "oyun" and ant_tur == "":
+		for t in [1, -1]: moral[t] += (moral_taban[t] - moral[t]) * min(1.0, dt * 0.012)
+	_nit_t += dt
+	if _nit_t > 0.5: _nit_t = 0.0; _nit_guncelle(); _hud_kond()
 	_saat_adim(dt)
 	if has_meta("dyaz"):
 		set_meta("dyaz", get_meta("dyaz") + 1)
@@ -1131,7 +1139,8 @@ func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	_boya(-1, dep_renk, dep_sort, dep_2, dep_d)
 	for o in oyuncular: o.ad = ""; o.forma_no = ""; o.havuz_id = ""
 	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
-	set_meta("ev_diz", String(ev_t.get("dizilis_kendi", "")))   # mevki uyumu yalnız kendi kadrosu olan kullanıcıda (saha.html: benimKayit)
+	set_meta("ev_diz", String(ev_t.get("dizilis_kendi", "")))
+	set_meta("ev_tid", String(ev_t.get("id", ""))); set_meta("dep_tid", String(dep_t.get("id", "")))   # mevki uyumu yalnız kendi kadrosu olan kullanıcıda (saha.html: benimKayit)
 	_nitelik_ata()
 	for t in [1, -1]:   # kulübe: ilk 11 dışındakiler (saha.html yedekler, en çok 7)
 		var l: Array = (ev_t if t == 1 else dep_t).oyuncular
@@ -1228,7 +1237,8 @@ func _mac_baslat(tur: String):
 	hud.duraklat_simge = true
 	zor_kat = float(ayarlar.al("zor", 1.0)) * (dinamik_kat() if ant == "" else 1.0)
 	set_meta("mac_tur", tur)
-	_hiz_katlari()
+	_moral_sifirla(ant)
+	_nit_guncelle()
 	ses.ev_slug = Ses.slug(String(ev_t.get("ad", "")))
 	ses.mac_ortami(true); ses.anlatim = ant == ""
 	if ant == "": ses.mac_onu()
@@ -1435,7 +1445,7 @@ func _mac_bitti():
 		olaylar.append({"type": "extra_time", "min": 90, "extraMin": ek_dk, "half": 2, "player": "", "player2": "", "team": "home"})
 	olaylar.append({"type": "full_time", "min": 90, "player": "", "player2": "", "team": "home"})
 	durum = "bitti"; durum_sure = 4.0
-	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu()
+	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu(); _yorgunluk_yaz()
 	ses.mac_sonu(sign(skor[0] - skor[1])); _s("son")
 	if demo or OS.get_cmdline_user_args().has("--durum-yaz"):
 		print("BITTI skor %s istat %s" % [skor, istat])
@@ -1534,6 +1544,8 @@ func _faul(magdur, ihlalci, agir: bool):
 	if ihlalci != null:
 		_olay("pen_awarded" if pen else "foul", ihlalci, {"player2": String(magdur.ad)})
 		_kart_ver(ihlalci, agir, ("dogsoSari" if pen else "dogsoKirmizi") if dg == "dogso" else ("spa" if dg == "spa" and not pen else ""))
+	if randf() < (0.12 if agir else 0.035) + (0.03 if magdur.kond < 45.0 else 0.0):   # saha.html: sert faulde daha sık, yorgunda biraz daha
+		get_tree().create_timer(0.9).timeout.connect(_sakatlik_ver.bind(magdur))
 	if pen: _duran_baslat("penalti", magdur.takim, Vector3(d * (SAHA_X - 11.0), 0, 0))
 	else: _duran_baslat("serbest", magdur.takim, Vector3(clamp(x, -SAHA_X + 3, SAHA_X - 3), 0, clamp(z, -SAHA_Z + 2, SAHA_Z - 2)))
 
@@ -1699,12 +1711,14 @@ func _degisim_uygula():
 		var p = k.p; var y: Dictionary = k.yedek
 		if p.dis or deg_hak[p.takim] <= 0: continue
 		var cikan: String = p.ad
-		cikanlar[p.takim].append({"ad": cikan, "no": p.forma_no})
+		cikanlar[p.takim].append({"ad": cikan, "no": p.forma_no, "id": p.havuz_id, "kond": p.kond})
 		p.ad = String(y.get("ad", "")); p.forma_no = String(y.get("no", "")); p.havuz_id = String(y.get("id", "")); p.sari = 0
 		var ti: int = (ev if p.takim == 1 else dep).find(p)
 		var sl: Array = KadroEsitle.SAHA_SLOT.get(String(get_meta("ev_diz", "")), [])
 		Nitelik.ata(p, ti, veri.havuz, veri.gelisim_ayar, sl[ti] if p.takim == 1 and ti < sl.size() else "")
-		p.ivme_kat = Nitelik.ivme(p); p.hiz_kat = p.nHiz * (zor_kat if p.takim == -1 else 1.0)
+		p.ivme_kat = Nitelik.ivme(p)
+		_nit_taban(p); p.kond = 100.0; p.sakat = false   # giren oyuncu dinç ve sağlam
+		_nit_guncelle()
 		deg_hak[p.takim] -= 1
 		durma[devre] += 30.0
 		_olay("sub", p, {"player2": cikan})
@@ -2534,11 +2548,87 @@ func _nitelik_ata():
 			var o = takim[i]
 			Nitelik.ata(o, i, veri.havuz, veri.gelisim_ayar, slotlar[i] if t == 1 and i < slotlar.size() else "", uk if t == 1 else 1.0)
 			o.ivme_kat = Nitelik.ivme(o)
+			_nit_taban(o)
 	_hiz_katlari()
 
 func _hiz_katlari():
-	for q in ev: q.hiz_kat = q.nHiz
-	for q in dep: q.hiz_kat = q.nHiz * zor_kat
+	for q in ev + dep: q.hiz_kat = q.nHiz * _kond_carpan(q) * (zor_kat if q.takim == -1 else 1.0)
+
+const NIT_AD := ["nHiz", "nSut", "nPas", "nSur", "nKap", "nIsb", "nKal"]
+func _nit_taban(o):
+	o.nit0 = {}
+	for k in NIT_AD: o.nit0[k] = o.get(k)
+	var h = veri.havuz.get(o.havuz_id) if o.havuz_id != "" else null
+	o.kaptan = h is Dictionary and h.get("kaptan") != null and h.get("kaptan") == h.get("sahip")
+	o.kaptan_bant(o.kaptan)
+	o.sakat = false
+	var antr: bool = String(get_meta("kur_ant", "")) != "" or ant_tur != ""
+	o.kond = 100.0 if antr else veri.guncel_kond(h)   # sahaBaslangicKond: maçlar arası yorgunluk
+
+# kondCarpan: 100 → 1,00, 25 → 0,74; sakat ×0,55
+func _kond_carpan(o) -> float:
+	return (0.74 + (o.kond - 25.0) / 75.0 * 0.26) * (0.55 if o.sakat else 1.0)
+
+# ── MORAL (saha.html MORAL): takım morali -1..1; tabanı son 5 lig sonucu, golle değişir, yavaşça tabana döner; nitelikler en çok ±%5 ──
+var moral := {1: 0.0, -1: 0.0}
+var moral_taban := {1: 0.0, -1: 0.0}
+var _nit_t := 0.0
+func _moral_sifirla(ant: String):
+	if ant != "":
+		moral = {1: 0.0, -1: 0.0}; moral_taban = {1: 0.0, -1: 0.0}; return
+	moral_taban = {1: veri.takim_formu(String(get_meta("ev_tid", ""))), -1: veri.takim_formu(String(get_meta("dep_tid", "")))}
+	moral = moral_taban.duplicate()
+
+func _moral_gol(t: int):
+	if ant_tur != "": return
+	var fark: int = (skor[0] - skor[1]) * t
+	moral[t] = min(1.0, moral[t] + 0.18 + (0.08 if fark == 0 else 0.0))   # eşitleyen gol daha çok moral verir
+	moral[-t] = max(-1.0, moral[-t] - 0.22)
+
+# moral + kaptan bandı (kaptan sahadayken pas ve şut ×1,02) + kondisyon → etkin nitelik ve hız
+func _nit_guncelle():
+	for t in [1, -1]:
+		var takim: Array = ev if t == 1 else dep
+		var mk: float = 1.0 + clamp(moral[t], -1.0, 1.0) * 0.05
+		var kap: bool = false
+		for q in takim:
+			if q.kaptan and not q.dis: kap = true
+		for q in takim:
+			if q.nit0.is_empty(): continue
+			for k in NIT_AD: q.set(k, q.nit0[k] * mk)
+			if kap:
+				q.nPas *= 1.02; q.nSut *= 1.02
+	_hiz_katlari()
+
+# kondisyonIsle: depar 0,82/sn yorar, hareket 0,25/sn, durunca 0,8/sn toparlanır (kaleci hariç)
+func _kondisyon_adim(dt: float):
+	if ant_tur != "" or durum != "oyun": return
+	for q in ev + dep:
+		if q.dis or q.mevki == "K": continue
+		var v: float = Vector2(q.hiz.x, q.hiz.z).length()
+		# hıza bağlı sürekli eğri; uçlar saha.html kondisyonIsle ile aynı: durma +0,8 · koşu (5 m/s) -0,25 · depar (7 m/s) -0,82
+		var d: float = (0.8 - 1.05 * pow(v / 5.0, 0.7)) if v <= 5.0 else (-0.25 - 0.57 * min(1.0, (v - 5.0) / 2.0))
+		q.kond = clamp(q.kond + d * dt, 25.0, 100.0)
+		if has_meta("kond_olc"):
+			var m: Array = get_meta("kond_olc"); m[0 if d < -0.5 else (1 if d < 0.0 else 2)] += dt
+
+# sakatlikVer: faulde nadiren; sakat oyuncu topallar, hakkı varsa en uygun yedekle ilk ölü topta değişir
+func _sakatlik_ver(p):
+	if p == null or not is_instance_valid(p) or p.mevki == "K" or p.sakat or p.dis or ant_tur != "": return
+	p.sakat = true; _hiz_katlari()
+	hud.goster("SAKATLIK", 2.0)
+	_bildir("🩹 %s sakatlandı" % String(p.ad))
+	var t: int = p.takim
+	if deg_hak[t] - deg_kuyruk.filter(func(k): return k.p.takim == t).size() <= 0: return
+	for k in deg_kuyruk:
+		if k.p == p: return
+	var liste: Array = yedekler[t]
+	if liste.is_empty(): return
+	var yi := 0
+	for i in liste.size():
+		if String(liste[i].get("mevki", "")) != "KL":
+			yi = i; break
+	degisim_iste(p, yi)
 
 # OYUNCU İSTATİSTİĞİ (saha.html OYIST): sahada kalınan süre, isabetli şut, başarılı pas, kapma, kurtarış → maç sonu gelişim XP'si
 var oyist := {}
@@ -2577,3 +2667,31 @@ func _takim_uyum_kat() -> float:
 	var t := 0.0
 	for id in ids: t += min(1.0, float(u.get(id, 0)) / 10.0)
 	return 0.96 + 0.10 * t / ids.size()
+
+# sahaYorgunlukYaz: sahadaki ve oyundan çıkan kendi oyuncularımın maç sonu kondisyonu
+func _yorgunluk_yaz():
+	var l := []
+	for q in ev:
+		if not q.dis and q.havuz_id != "": l.append([q.havuz_id, q.kond])
+	for c in cikanlar[1]:
+		if String(c.get("id", "")) != "": l.append([c.id, float(c.get("kond", 100))])
+	if has_meta("kond_olc"): print("KOND_OLC ", get_meta("kond_olc"))
+	if has_meta("dyaz"): print("YORGUN ", l.map(func(x): return [x[0], int(x[1])]))
+	veri.yorgunluk_yaz(l)
+
+# HUD kondisyon kutusu (saha.html KONDİSYON / DEĞİŞİKLİK / MORAL)
+func _hud_kond():
+	if kontrol == null or ant_tur != "" or demo:
+		hud.kond = -1.0; return
+	hud.kond = kontrol.kond
+	hud.deg_hak = deg_hak[1]
+	var mv: float = moral[1]
+	hud.moral = "Yüksek ▲" if mv > 0.33 else ("Düşük ▼" if mv < -0.33 else "Normal")
+
+func _sakat_test():
+	var p = ev[5]
+	var once: float = p.hiz_kat
+	_sakatlik_ver(p)
+	print("SAKAT_TEST ad=%s sakat=%s hiz %.2f→%.2f kuyruk=%d" % [p.ad, p.sakat, once, p.hiz_kat, deg_kuyruk.size()])
+	_degisim_uygula()
+	print("SAKAT_TEST sonra ad=%s sakat=%s kond=%d hak=%d" % [p.ad, p.sakat, int(p.kond), deg_hak[1]])

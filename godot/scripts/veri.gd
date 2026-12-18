@@ -27,6 +27,7 @@ var lig_id := ""
 var ham_takimlar := {}        # leagues/<lig>/teams ham hali (squad, squadKaynak, squadGercek, formation)
 var _son_squad_yazim := ""
 var kayit := {}                # kullanicilar/<profil>: takimId, para (SL), kadro{ilk11,yedek}, dizilis
+var fikstur := {}              # sahaVeri/leagues/<lig>/matches (moral tabanı için son 5 sonuç)
 var havuz := {}                # oyuncuHavuzu # true: isim/şifreyle girilmiş hesap; false: anonim
 
 func baslat(ornek_dosya := ""):
@@ -48,6 +49,8 @@ func baslat(ornek_dosya := ""):
 	var takimlar = await _oku("sahaVeri/leagues/%s/teams" % String(lig))
 	var ad = await _oku("sahaVeri/leagues/%s/leagueName" % String(lig))
 	var formalar = await _oku("sahaFormalar")
+	var fk = await _oku("sahaVeri/leagues/%s/matches" % String(lig))
+	fikstur = fk if fk is Dictionary else {}
 	if not (takimlar is Dictionary) or takimlar.is_empty():
 		durum = "cevrimdisi"; emit_signal("hata", "Takımlar okunamadı"); return
 	durum = "hazir"
@@ -861,3 +864,47 @@ func gelisim_antrenman(id: String):
 	var f := FileAccess.open("user://gelisim_gun.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(k)); f.close()
 	gelisim_ekle({id: 3}, "antrenman")
+
+
+# _takimFormu: takımın son 5 oynanmış lig maçı → moral tabanı -0,6..0,6
+func takim_formu(tid: String) -> float:
+	if tid == "" or fikstur.is_empty(): return 0.0
+	var l := []
+	for k in fikstur:
+		var m = fikstur[k]
+		if m is Dictionary and m.get("played", false) and (String(m.get("homeId", "")) == tid or String(m.get("awayId", "")) == tid): l.append(m)
+	l.sort_custom(_fikstur_sira)
+	l = l.slice(0, 5)
+	if l.is_empty(): return 0.0
+	var t := 0
+	for m in l:
+		var h := int(m.get("homeGoals", 0)); var a := int(m.get("awayGoals", 0))
+		var ev_mi: bool = String(m.homeId) == tid
+		var ben: int = h if ev_mi else a; var o: int = a if ev_mi else h
+		t += 1 if ben > o else (-1 if ben < o else 0)
+	return clamp(t / 5.0 * 0.6, -0.6, 0.6)
+
+func _fikstur_sira(a, b) -> bool:
+	var wa := float(a.get("week", 0)); var wb := float(b.get("week", 0))
+	if wa != wb: return wa > wb
+	return String(a.get("date", "")) > String(b.get("date", ""))
+
+# sahaGuncelKond: maçlar arası yorgunluk; saatte 6 puan toparlanır, en az 55
+func guncel_kond(o) -> float:
+	if not (o is Dictionary): return 100.0
+	var y = o.get("yorgun")
+	if not (y is Dictionary) or y.get("k") == null: return 100.0
+	var saat: float = max(0.0, (simdi_ms() - float(y.get("ts", 0))) / 3.6e6)
+	return round(min(100.0, max(55.0, float(y.k) + saat * 6.0)))
+
+# sahaYorgunlukYaz: maç sonunda kendi oyuncularımın kondisyonu (yalnız sahibi olduğum)
+func yorgunluk_yaz(liste: Array):
+	if profil == "": return
+	var g := {}; var ts := simdi_ms()
+	for x in liste:
+		var o = havuz.get(String(x[0]))
+		if not (o is Dictionary) or String(o.get("sahip", "")) != profil: continue
+		var k := {"k": int(round(clamp(float(x[1]), 0.0, 100.0))), "ts": ts}
+		g["oyuncuHavuzu/%s/yorgun" % x[0]] = k; o["yorgun"] = k
+	if g.is_empty() or durum == "ornek": return
+	await _guncelle(g)

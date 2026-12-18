@@ -20,12 +20,13 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 11. Ayarlar (saha.html sayAyarCiz bölümleri): Ses (genel, efekt, spiker/yorumcu, anlatım sıklığı, spiker düzeyi, menü tuş sesi, müzik), Maç (zorluk=rakip hızı hiz_kat + şut sapması, kamera Yayın/Yakın/Arkadan/Kuşbakışı, kontrol yardımı tam/yarı/manuel, rakip dizilişi, takım ağırlığı, başlangıç baskısı, forma tercihleri, dinamik zorluk + user://gecmis.json), Dokunmatik (hassasiyet, parlaklık, boyut), konsol kolu varsayılan eşleme, Görüntü (grafik, yazı boyutu, radar, FPS), Hesap. Test: --ayar=anahtar=değer
 - [ ] 11b. Hava + hava değişimi, VAR, gol tekrarı, beraberlikte penaltı, oyuncu talimatları, kontrol yerleşimi düzenleme, kol tuş ataması, geri bildirim, maç içi kamera düğmesi — ilgili özelliklerle
 - [x] 12a. Oyuncu nitelikleri ve gelişim (saha.html nitelikAta birebir: güç → g01; hız, ivme, şut gücü/isabeti, pas hatası, sürme/kapma yarışı, kayma, kalecilik, penaltı, kafa; mevki uyumu, takım uyumu, haftalık form (FNV, isoHafta JS ile aynı çıktı doğrulandı), gelişim bonusu (globalAdminSettings/sahaGelisim). Maç sonu oyuncu başına XP (en çok 60; antrenman/serbest maçta yok), antrenman başarısı +3 (günde 60). Kadro listesinde etkin güç + form oku + gelişim artısı)
-- [ ] 12b. Moral (son 5 sonuçtan taban, golle değişen, ±%5) ve kondisyon (8b ile birlikte)
+- [x] 12b. Moral (lig fikstüründen son 5 sonuç tabanı, golle +0,18/+0,26 eşitleyen, -0,22 yiyen, tabana dönüş; nitelikler ±%5), kaptan bandı (sol kolda sarı bant, sahadayken pas/şut ×1,02), kondisyon (hıza bağlı sürekli eğri, uçlar saha.html ile aynı; ölçüm: forvet ~55, orta ~70, defans ~95 bitiriyor), kondisyon hız çarpanı 0,74-1, sakatlık (faulde %3,5 / sert %12, yorgunda +%3; topallama ×0,55; uygun yedekle otomatik değişiklik), maçlar arası yorgunluk (oyuncuHavuzu/<id>/yorgun, saatte +6, en az 55), HUD kondisyon/değişiklik/moral kutusu
+- [ ] 13b. GÖRÜNÜM EŞLEMESİ (kullanıcı kararı 2026-12-18): yalnız motor değişiyor; tüm özellik ve veriler aktarıldıktan sonra menü düzeni, düğmeler, açılır pencereler (pop-up), HUD ve ekranlar saha.html'deki ESKİ görünüm ve düzenle birebir olacak (renk, yerleşim, sekme sırası, metinler). APK geçişinden (14) önce yapılır.
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-12a bitti. Sıradaki: Adım 12: lig/arkadaş (gizli) + çevrimiçi + canlı izleme + Puan Tablosu'na sonuç yazımı. 9b kullanıcı onayı bekliyor.
+12a, 12b bitti. Sıradaki: Adım 12: lig/arkadaş (gizli) + çevrimiçi + canlı izleme + Puan Tablosu'na sonuç yazımı. 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

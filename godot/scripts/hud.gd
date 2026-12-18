@@ -27,6 +27,9 @@ var hassas := 1.0            # adım 11: çubuk hassasiyeti (saha.html dokunmaHa
 var saydam := 1.0            # düğme ve çubuk parlaklığı (dokSaydam 0,15-1)
 var boyut := 1.0             # düğme boyutu (dokBoyut 0,7-1,5)          # kullanıcı kaleciyi yönetiyor (penaltı kurtarma)
 var mesaj_sure := 0.0
+var kond := -1.0             # adım 12b: kontrol edilen oyuncunun kondisyonu (-1: gizli)
+var deg_hak := 5
+var moral := "Normal"
 
 var _joy_id := -1
 var _joy_merkez := Vector2.ZERO
@@ -142,6 +145,21 @@ func _draw():
 		draw_rect(orr, Color(0.04, 0.06, 0.09, 0.7))
 		draw_rect(Rect2(orr.position, Vector2(4 * o, orr.size.y)), Color(1.0, 0.85, 0.15))
 		draw_string(_font, orr.position + Vector2(12 * o, 20 * o), oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os, Color(1, 1, 1))
+	# kondisyon kutusu (oyuncu adının üstünde)
+	if kond >= 0.0:
+		var kr := Rect2(Vector2(18 * o, size.y - 318 * o), Vector2(150 * o, 62 * o))
+		draw_rect(kr, Color(0.04, 0.06, 0.09, 0.66))
+		var ks := int(11 * o)
+		draw_string(_font, kr.position + Vector2(9 * o, 15 * o), "KONDİSYON", HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.75))
+		draw_string(_font, kr.position + Vector2(9 * o, 15 * o), str(int(round(kond))), HORIZONTAL_ALIGNMENT_RIGHT, kr.size.x - 18 * o, ks, Color(1, 1, 1, 0.9))
+		var bar := Rect2(kr.position + Vector2(9 * o, 21 * o), Vector2(kr.size.x - 18 * o, 4 * o))
+		draw_rect(bar, Color(1, 1, 1, 0.14))
+		var kc := Color("#2fae7a") if kond > 75.0 else (Color("#e4b23c") if kond > 62.0 else Color("#d8443a"))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clamp(kond / 100.0, 0.0, 1.0), bar.size.y)), kc)
+		draw_string(_font, kr.position + Vector2(9 * o, 40 * o), "DEĞİŞİKLİK %d" % deg_hak, HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.6))
+		var mr := Color("#7ee08a") if moral.begins_with("Y") else (Color("#f0a8a2") if moral.begins_with("D") else Color(0.9, 0.93, 0.96))
+		draw_string(_font, kr.position + Vector2(9 * o, 55 * o), "MORAL", HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.75))
+		draw_string(_font, kr.position + Vector2(58 * o, 55 * o), moral, HORIZONTAL_ALIGNMENT_LEFT, -1, ks, mr)
 	# FPS
 	if fps_goster: draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
 	# mesaj

@@ -32,6 +32,10 @@ var nSur := 1.0
 var nKap := 1.0
 var nIsb := 0.4
 var nKal := 0.4
+var nit0 := {}             # moral/kaptan uygulanmadan önceki nitelikler
+var kond := 100.0          # kondisyon (saha.html kondisyonIsle): koştukça düşer, 25 alt sınır
+var sakat := false         # sakat oyuncu topallar (%55 hız)
+var kaptan := false
 var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım yönüne göre)
 var hiz := Vector3.ZERO
 var insan := false
@@ -223,3 +227,20 @@ func _sinirla():
 	position.x = clamp(position.x, -56.0, 56.0)
 	position.z = clamp(position.z, -37.0, 37.0)
 	position.y = 0.0
+
+# Kaptan bandı (saha.html sahaNoKaptanUygula): kaptanın sol pazısında sarı bant
+var _bant: Node3D
+func kaptan_bant(goster: bool):
+	if _bant == null and goster:
+		var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		if sk.find_bone("LeftArm") < 0: return
+		var ba := BoneAttachment3D.new(); ba.bone_name = "LeftArm"; sk.add_child(ba)
+		var mi := MeshInstance3D.new(); var t := TorusMesh.new()
+		t.inner_radius = 0.058; t.outer_radius = 0.084; t.rings = 16; t.ring_segments = 6
+		mi.mesh = t
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#f2c230"); m.roughness = 0.6
+		mi.material_override = m
+		mi.position = Vector3(0, 0.16, 0); mi.scale = Vector3(1, 1.6, 1)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ba.add_child(mi); _bant = ba
+	if _bant: _bant.visible = goster
