@@ -17,12 +17,13 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 - [x] 10a. Antrenman: duran top/şut döngüsü (saha.html ANT_DRILLER: penalti, kurtaris, korner, serbest, sut — kur→vuruş→sonuç→1,6 sn sonra yeniden; rakipten yalnız kaleci), penaltı kuralı duranCalistir'den (isabet/kaleci gücü, insan atıcı sapmasız, kaleci 0,11-0,30 sn sonra atlar, kullanıcı kalecisinde çubuk yalnız dalış yönü), topHedefHiz (_hedef_hiz), menü kartları saha.html açıklamalarıyla. Test: --ant=<tur> --oto
 - [x] 10b. Beceri/top sürme alıştırmaları (saha.html HRK: pasAlis, slalom, kapiAvi, hizSurus, topKoruma, hedefSut, kafa, savunma; en iyi skor user://hrk_eniyi.json; test sürücüsü _hrk_oto yalnız --oto). Kaleci saha.html modeline göre: tepki 0,12-0,36 sn, erişim 1,45+güç·0,5 (+plonjon), köşeye sert şut kaçışı (şut başına bir kez, _sut_no), çelme erişim/dalış/hıza bağlı. Faul düşme animasyonu adı düzeltildi (Faul_Dusme)
 - [ ] 10c. Kontrol eğitimi (adım adım), korner paneli (köşe/atıcı seçimi), gelişim (gelisimAntrenman) — gelişim sistemi port edilince
-- [ ] 11. Ayarlar (ses, oyun, görüntü, kontroller, oyun kolu)
+- [x] 11. Ayarlar (saha.html sayAyarCiz bölümleri): Ses (genel, efekt, spiker/yorumcu, anlatım sıklığı, spiker düzeyi, menü tuş sesi, müzik), Maç (zorluk=rakip hızı hiz_kat + şut sapması, kamera Yayın/Yakın/Arkadan/Kuşbakışı, kontrol yardımı tam/yarı/manuel, rakip dizilişi, takım ağırlığı, başlangıç baskısı, forma tercihleri, dinamik zorluk + user://gecmis.json), Dokunmatik (hassasiyet, parlaklık, boyut), konsol kolu varsayılan eşleme, Görüntü (grafik, yazı boyutu, radar, FPS), Hesap. Test: --ayar=anahtar=değer
+- [ ] 11b. Hava + hava değişimi, VAR, gol tekrarı, beraberlikte penaltı, oyuncu talimatları, kontrol yerleşimi düzenleme, kol tuş ataması, geri bildirim, maç içi kamera düğmesi — ilgili özelliklerle
 - [ ] 12. Lig ve arkadaş maçı (gizli) + çevrimiçi maç + canlı izleme + Puan Tablosu'na sonuç yazma
 - [ ] 13. Performans (M51): LOD, gölge kalitesi, düşük performans modu; teşhis kayıtları
 - [ ] 14. SAHA APK'sını Godot'ya geçir (android/ yerine Godot dışa aktarımı, aynı paket adı) — önce test, kök onayla
 ## Şu an
-Adım 11: ayarlar (saha.html AYAR: kamera, kontrol, oyun, grafik, ses ...). 9b kullanıcı onayı bekliyor.
+Adım 12: lig/arkadaş (gizli) + çevrimiçi + canlı izleme + Puan Tablosu'na sonuç yazımı. 9b kullanıcı onayı bekliyor.
 
 ## Notlar / kararlar
 - AZAT (13 Ara 00:33): saha-futbol başka depo, ona karışılmaz.

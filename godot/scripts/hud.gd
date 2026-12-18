@@ -22,7 +22,10 @@ var mesaj := ""
 var kart_renk := Color.TRANSPARENT   # adım 8: hakemin gösterdiği kart (saha.html #kart, 1,3 sn)
 var kart_sure := 0.0
 var duraklat_simge := false
-var kaleci := false          # kullanıcı kaleciyi yönetiyor (penaltı kurtarma)
+var kaleci := false
+var hassas := 1.0            # adım 11: çubuk hassasiyeti (saha.html dokunmaHassas 0,5-2)
+var saydam := 1.0            # düğme ve çubuk parlaklığı (dokSaydam 0,15-1)
+var boyut := 1.0             # düğme boyutu (dokBoyut 0,7-1,5)          # kullanıcı kaleciyi yönetiyor (penaltı kurtarma)
 var mesaj_sure := 0.0
 
 var _joy_id := -1
@@ -38,7 +41,7 @@ func _ready():
 
 func _dugmeler() -> Dictionary:
 	var s := size
-	var o: float = clamp(s.y / 600.0, 0.8, 1.6)
+	var o: float = clamp(s.y / 600.0, 0.8, 1.6) * boyut
 	return {
 		"sut": [Vector2(s.x - 105 * o, s.y - 105 * o), 60 * o, "ATLA" if kaleci else ("KAY" if savunma else "ŞUT"), Color(0.94, 0.33, 0.3)],
 		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "ATLA" if kaleci else ("BASKI" if savunma else "PAS"), Color(0.18, 0.75, 0.44)],
@@ -64,10 +67,12 @@ func _input(e):
 		queue_redraw()
 	elif e is InputEventScreenDrag:
 		if e.index == _joy_id:
-			var r: float = 70.0 * clamp(size.y / 600.0, 0.8, 1.6)
+			var r: float = 70.0 * clamp(size.y / 600.0, 0.8, 1.6) * boyut
 			var d: Vector2 = e.position - _joy_merkez
 			if d.length() > r: _joy_merkez = e.position - d.normalized() * r; d = d.normalized() * r
-			_joy_uc = e.position; joy = d / r
+			_joy_uc = e.position
+			var mx: float = r / clamp(hassas, 0.5, 2.0)   # yüksek hassasiyet: küçük hareketle tam hız
+			joy = (d / mx).limit_length(1.0)
 			queue_redraw()
 
 func _dugme_bul(p: Vector2) -> String:
@@ -95,6 +100,7 @@ func klavye(dt: float):
 		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 	if _joy_id == -1 and k != Vector2.ZERO: joy = k.normalized()
 	elif _joy_id == -1: joy = Vector2.ZERO
+	_kol(dt)
 	var sp := Input.is_physical_key_pressed(KEY_SPACE)
 	if sp and not sut_basili: sut_basili = true; sut_sure = 0.0; set_meta("klv", true)
 	elif not sp and sut_basili and has_meta("klv"): remove_meta("klv"); sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
@@ -152,25 +158,40 @@ func _draw():
 		draw_rect(Rect2(kr.position + Vector2(4, 5) * o, kr.size), Color(0, 0, 0, 0.35 * a))
 		draw_rect(kr, Color(kart_renk.r, kart_renk.g, kart_renk.b, a))
 	# çubuk
+	var sy: float = clamp(saydam, 0.15, 1.0)
 	if _joy_id != -1:
-		var jr := 70.0 * o
-		draw_circle(_joy_merkez, jr, Color(1, 1, 1, 0.10))
-		draw_arc(_joy_merkez, jr, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0 * o, true)
-		draw_circle(_joy_merkez + joy * jr, 30 * o, Color(1, 1, 1, 0.45))
+		var jr := 70.0 * o * boyut
+		draw_circle(_joy_merkez, jr, Color(1, 1, 1, 0.10 * sy))
+		draw_arc(_joy_merkez, jr, 0, TAU, 48, Color(1, 1, 1, 0.35 * sy), 2.0 * o, true)
+		draw_circle(_joy_merkez + joy * jr, 30 * o * boyut, Color(1, 1, 1, 0.45 * sy))
 	else:
 		var c := Vector2(150, size.y - 140 * o)
-		draw_arc(c, 70 * o, 0, TAU, 48, Color(1, 1, 1, 0.16), 2.0 * o, true)
+		draw_arc(c, 70 * o * boyut, 0, TAU, 48, Color(1, 1, 1, 0.16 * sy), 2.0 * o, true)
 	# düğmeler
 	var D := _dugmeler()
 	for k in D:
 		var d = D[k]
 		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
 		var renk: Color = d[3]
-		draw_circle(d[0], d[1], Color(renk.r, renk.g, renk.b, 0.55 if basili else 0.28))
-		draw_arc(d[0], d[1], 0, TAU, 48, Color(renk.r, renk.g, renk.b, 0.9), 2.5 * o, true)
+		var a2: float = 1.0 if k == "yen" else sy
+		draw_circle(d[0], d[1], Color(renk.r, renk.g, renk.b, (0.55 if basili else 0.28) * a2))
+		draw_arc(d[0], d[1], 0, TAU, 48, Color(renk.r, renk.g, renk.b, 0.9 * a2), 2.5 * o, true)
 		var ls := int(d[1] * (0.42 if k != "yen" else 0.9))
 		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
-		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95))
+		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95 * a2))
 		if k == "sut" and sut_basili:   # güç çubuğu
 			var g: float = clamp(sut_sure / 0.9, 0.0, 1.0)
 			draw_arc(d[0], d[1] + 8 * o, -PI / 2, -PI / 2 + TAU * g, 48, Color(1, 0.85, 0.2), 6 * o, true)
+
+# KONSOL KOLU (varsayılan eşleme): sol çubuk hareket, A pas, B şut (basılı tut: güç), RB koş, LB oyuncu değiştir, Start duraklat
+var _kol_once := {}
+func _kol(_dt: float):
+	if Input.get_connected_joypads().is_empty(): return
+	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if _joy_id == -1 and j.length() > 0.2: joy = j.limit_length(1.0); set_meta("kol_joy", true)
+	elif _joy_id == -1 and has_meta("kol_joy"): joy = Vector2.ZERO; remove_meta("kol_joy")
+	for e in [[JOY_BUTTON_A, "pas"], [JOY_BUTTON_B, "sut"], [JOY_BUTTON_RIGHT_SHOULDER, "kos"], [JOY_BUTTON_LEFT_SHOULDER, "deg"], [JOY_BUTTON_START, "yen"]]:
+		var b := Input.is_joy_button_pressed(0, e[0])
+		if b != _kol_once.get(e[1], false):
+			_kol_once[e[1]] = b
+			_bas(e[1], b)

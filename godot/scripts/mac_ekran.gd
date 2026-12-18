@@ -180,4 +180,5 @@ func _buton(m: String, birincil: bool, f: Callable, boyut := 18) -> Button:
 	b.add_theme_color_override("font_disabled_color", SOLUK)
 	b.add_theme_font_size_override("font_size", boyut)
 	b.pressed.connect(f)
+	b.pressed.connect(func(): get_tree().call_group("ses", "tus"))
 	return b

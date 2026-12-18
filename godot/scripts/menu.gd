@@ -76,6 +76,7 @@ func _ac(ad: String):
 	for k in sekme_dugme:
 		var b: Button = sekme_dugme[k]; b.button_pressed = k == ad
 		_dugme(b, Color(VURGU, 0.92) if k == ad else YUZEY2, VURGU if k == ad else Color(1, 1, 1, 0.12), Color("#06140b") if k == ad else METIN)
+	if is_instance_valid(_ayar_kay): _ayar_y = _ayar_kay.scroll_vertical
 	for c in icerik.get_children(): c.queue_free()
 	match ad:
 		"takim": icerik.add_child(_takim())
@@ -650,32 +651,116 @@ func _kart(baslik: String, alt: String, acik: bool, f: Callable, gen := 0.0) -> 
 	return b
 
 # ── Ayarlar (temel; tam liste 11. adımda) ──
+# AYARLAR (saha.html sayAyarCiz): Ses · Maç · Dokunmatik kontroller · Görüntü · Hesap. Yalnız Godot sürümünde etkisi olan ayarlar;
+# hava, VAR, gol tekrarı, beraberlikte penaltı ve oyuncu talimatları o özellikler gelince eklenir.
+const ZORLUK := [[0.9, "Kolay"], [1.0, "Normal"], [1.12, "Zor"]]
+const KAMERA_MODLAR := [["yayin", "Yayın"], ["yakin", "Yakın"], ["arkadan", "Arkadan"], ["kus", "Kuşbakışı"]]
+const AGIRLIK := [[-6, "Savunma"], [0, "Dengeli"], [7, "Hücum"]]
+const BASKI := [[0, "Düşük"], [7, "Orta"], [13, "Yüksek"]]
+const YARDIM := [["tam", "Tam"], ["yari", "Yarı"], ["manuel", "Manuel"]]
+const YARDIM_ACIK := {"tam": "Pas ve şut hedefe yönlendirilir", "yari": "Pas yardımlı, şut senin yönünde", "manuel": "Pas da şut da tamamen senin yönünde"}
+const SIKLIK := [["az", "Az"], ["normal", "Normal"], ["cok", "Çok"]]
+const YAZI_OLCEK := [[0.9, "Küçük"], [1.0, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]]
+const FORMA_SEC := [["", "Otomatik"], ["ev", "İç saha"], ["dep", "Deplasman"]]
+
+var _ayar_kay: ScrollContainer
+var _ayar_y := 0
 func _ayarlar() -> Control:
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12)
-	v.add_child(_anahtar("FPS göstergesi", "fps", true))
-	v.add_child(_anahtar("Radar", "radar", false))
-	# Ses (saha.html AYAR.ses / sesSeviye / spiker / yorumcu / muzik)
-	v.add_child(_anahtar("Ses", "ses", true))
-	var sd := HBoxContainer.new(); sd.add_theme_constant_override("separation", 10); v.add_child(sd)
-	var sdl := _e("Ses düzeyi", 17, METIN); sdl.custom_minimum_size = Vector2(160, 0); sd.add_child(sdl)
-	var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 100; sl.step = 5; sl.value = float(ayarlar.al("sesSeviye", 70)); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sl.custom_minimum_size = Vector2(0, 32); sd.add_child(sl)
-	var sdy := _e("%d%%" % int(sl.value), 17, METIN); sdy.custom_minimum_size = Vector2(56, 0); sd.add_child(sdy)
-	sl.value_changed.connect(func(x): sdy.text = "%d%%" % int(x))
-	sl.drag_ended.connect(func(_d): ayarlar.yaz("sesSeviye", int(sl.value)))
-	v.add_child(_anahtar("Spiker", "spiker", true))
-	v.add_child(_anahtar("Yorumcu", "yorumcu", true))
-	v.add_child(_anahtar("Menü müziği", "muzik", true))
-	var gk := HBoxContainer.new(); gk.add_theme_constant_override("separation", 10); v.add_child(gk)
-	var gl := _e("Grafik kalitesi", 17, METIN); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gk.add_child(gl)
-	for q in [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]]:
-		var b := Button.new(); b.text = q[1]; var sec: bool = ayarlar.al("kalite", "orta") == q[0]
-		_dugme(b, Color(VURGU, 0.9) if sec else YUZEY2, VURGU if sec else Color(1, 1, 1, 0.12), Color("#06140b") if sec else METIN)
-		b.pressed.connect(func(): ayarlar.yaz("kalite", q[0]); _ac("ayarlar")); gk.add_child(b)
-	var hes := HBoxContainer.new(); v.add_child(hes)
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_ayar_kay = kay
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kay.add_child(v)
+	kay.scroll_vertical = _ayar_y
+	(func(): if is_instance_valid(kay): kay.scroll_vertical = _ayar_y).call_deferred()
+	var iki := HBoxContainer.new(); iki.add_theme_constant_override("separation", 12); v.add_child(iki)
+	var sol := VBoxContainer.new(); sol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sol.add_theme_constant_override("separation", 12); iki.add_child(sol)
+	var sag := VBoxContainer.new(); sag.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sag.add_theme_constant_override("separation", 12); iki.add_child(sag)
+	var ses_k := _ayar_kart("Ses", sol)
+	ses_k.add_child(_ac_kapa("Ses", "Bütün sesler", "ses", true))
+	ses_k.add_child(_kayan("Genel düzey", "Bütün seslerin ana düzeyi", "sesSeviye", 0, 100, 5, 70))
+	ses_k.add_child(_kayan("Oyun efektleri", "Düdük, vuruş, tribün, tezahürat", "sesEfekt", 0, 100, 5, 100))
+	ses_k.add_child(_ac_kapa("Spiker ve yorumcu", "Maçı sesli anlatır ve yorumlar", "spiker", true))
+	ses_k.add_child(_dongu("Anlatım sıklığı", "Ne kadar sık konuşsunlar", "spkSiklik", SIKLIK, "normal"))
+	ses_k.add_child(_ac_kapa("Yorumcu", "Spiker konuşur, yorumcu ayrıca açılıp kapanır", "yorumcu", true))
+	ses_k.add_child(_kayan("Spiker sesi", "Spiker ve yorumcunun düzeyi", "sesSpiker", 0, 100, 5, 100))
+	ses_k.add_child(_kayan("Menü tuş sesi", "Menülerde düğmeye dokunma sesi", "sesTus", 0, 100, 5, 100))
+	ses_k.add_child(_ac_kapa("Arka plan müziği", "Menülerde çalar, maçta susar", "muzik", true))
+	ses_k.add_child(_kayan("Müzik sesi", "Arka plan müziğinin düzeyi", "sesMuzik", 0, 100, 5, 100))
+	var mac_k := _ayar_kart("Maç", sag)
+	mac_k.add_child(_dongu("Zorluk", "Rakip hızı ve isabeti", "zor", ZORLUK, 1.0))
+	mac_k.add_child(_dongu("Kamera", "Maçtaki görüş açısı", "kamera", KAMERA_MODLAR, "yayin"))
+	var yd: String = ayarlar.al("yardim", "yari")
+	mac_k.add_child(_dongu("Kontrol yardımı", YARDIM_ACIK.get(yd, ""), "yardim", YARDIM, "yari"))
+	mac_k.add_child(_dongu("Rakip dizilişi", "Yapay zekâ rakibin", "dizB", [["", "Takımın kendi"], ["4-4-2", "4-4-2"], ["5-3-2", "5-3-2"], ["4-3-3", "4-3-3"], ["4-2-3-1", "4-2-3-1"], ["4-3-2-1", "4-3-2-1"]], ""))
+	mac_k.add_child(_dongu("Takım ağırlığı", "Takımın saha üzerindeki yeri", "agirlik", AGIRLIK, 0))
+	mac_k.add_child(_dongu("Başlangıç baskısı", "İkinci oyuncunun topa basmaya geldiği mesafe", "baski", BASKI, 7))
+	mac_k.add_child(_dongu("Kendi forman", "Yalnızca senin ekranında", "formaBen", FORMA_SEC, ""))
+	mac_k.add_child(_dongu("Rakip forması", "Yalnızca senin ekranında", "formaRakip", FORMA_SEC, ""))
+	var dk := ""
+	if ayarlar.al("dinamikZor", false) and _main and _main.has_method("dinamik_kat"):
+		var k: float = _main.dinamik_kat()
+		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
+	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
+	var dok_k := _ayar_kart("Dokunmatik kontroller", sol)
+	dok_k.add_child(_kayan("Tuş hassasiyeti", "Yüksek değer, küçük hareketle tam hız", "dokunmaHassas", 50, 200, 10, 100, 100.0))
+	dok_k.add_child(_kayan("Parlaklık", "Joystick ve düğmelerin görünürlüğü", "dokSaydam", 15, 100, 5, 100, 100.0))
+	dok_k.add_child(_kayan("Boyut", "Joystick ve düğmelerin büyüklüğü", "dokBoyut", 70, 150, 5, 100, 100.0))
+	var kol := _e("Konsol kolu: sol çubuk hareket · A pas · B şut · RB koş · LB oyuncu değiştir · Start duraklat", 13, SOLUK)
+	kol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dok_k.add_child(kol)
+	var gor_k := _ayar_kart("Görüntü", sag)
+	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
+	gor_k.add_child(_dongu("Yazı boyutu", "Menülerdeki yazıların büyüklüğü (maç ekranı etkilenmez)", "yaziOlcek", YAZI_OLCEK, 1.0))
+	gor_k.add_child(_ac_kapa("Radar", "Alt ortadaki mini saha", "radar", false))
+	gor_k.add_child(_ac_kapa("FPS göstergesi", "Saniyedeki kare sayısı", "fps", true))
+	var hes_k := _ayar_kart("Hesap", sag)
+	var hes := HBoxContainer.new(); hes_k.add_child(hes)
 	var hl := _e("Hesap: " + (String(veri.ad) if veri.ad != "" else "—"), 17, METIN); hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hes.add_child(hl)
 	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
+	return kay
+
+var _main = null   # main.gd (dinamik zorluk önizlemesi için)
+
+func _ayar_kart(baslik: String, ust: Control) -> VBoxContainer:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY, 16, Color(1, 1, 1, 0.08), 16, 12)); ust.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v)
+	v.add_child(_e(baslik, 18, VURGU))
 	return v
+
+func _ayar_satir(et: String, alt: String, sag: Control) -> Control:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
+	var sv := VBoxContainer.new(); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sv.add_theme_constant_override("separation", 0); h.add_child(sv)
+	sv.add_child(_e(et, 16, METIN))
+	if alt != "":
+		var a := _e(alt, 12, SOLUK); a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sv.add_child(a)
+	sag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(sag)
+	return h
+
+func _ac_kapa(et: String, alt: String, k: String, vars: bool) -> Control:
+	var acik: bool = ayarlar.al(k, vars)
+	var b := Button.new(); b.text = "Açık" if acik else "Kapalı"; b.custom_minimum_size = Vector2(110, 40)
+	_dugme(b, Color(VURGU, 0.9) if acik else YUZEY2, VURGU if acik else Color(1, 1, 1, 0.12), Color("#06140b") if acik else METIN, 15)
+	b.pressed.connect(func(): ayarlar.yaz(k, not acik); _ac("ayarlar"))
+	return _ayar_satir(et, alt, b)
+
+func _dongu(et: String, alt: String, k: String, secenekler: Array, vars) -> Control:
+	var deger = ayarlar.al(k, vars)
+	var i := 0
+	for j in secenekler.size():
+		if str(secenekler[j][0]) == str(deger): i = j
+	var b := Button.new(); b.text = String(secenekler[i][1]); b.custom_minimum_size = Vector2(130, 40)
+	_dugme(b, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15)
+	b.pressed.connect(func(): ayarlar.yaz(k, secenekler[(i + 1) % secenekler.size()][0]); _ac("ayarlar"))
+	return _ayar_satir(et, alt, b)
+
+func _kayan(et: String, alt: String, k: String, en_az: int, en_cok: int, adim: int, vars: int, bolen := 1.0) -> Control:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); h.custom_minimum_size = Vector2(220, 0)
+	var sl := HSlider.new(); sl.min_value = en_az; sl.max_value = en_cok; sl.step = adim; sl.custom_minimum_size = Vector2(150, 32)
+	sl.value = float(ayarlar.al(k, vars / bolen if bolen != 1.0 else vars)) * bolen
+	h.add_child(sl)
+	var d := _e("%%%d" % int(sl.value), 15, METIN); d.custom_minimum_size = Vector2(52, 0); h.add_child(d)
+	sl.value_changed.connect(func(x): d.text = "%%%d" % int(x))
+	sl.drag_ended.connect(func(_c): ayarlar.yaz(k, (sl.value / bolen) if bolen != 1.0 else int(sl.value)))
+	return _ayar_satir(et, alt, h)
 
 func _anahtar(etiket: String, anahtar: String, varsayilan: bool) -> Control:
 	var c := CheckButton.new(); c.text = etiket; c.button_pressed = ayarlar.al(anahtar, varsayilan)
@@ -685,7 +770,7 @@ func _anahtar(etiket: String, anahtar: String, varsayilan: bool) -> Control:
 
 # ── yardımcılar ──
 func _e(m: String, b: int, r: Color) -> Label:
-	var l := Label.new(); l.text = m; l.add_theme_font_size_override("font_size", b); l.add_theme_color_override("font_color", r); return l
+	var l := Label.new(); l.text = m; l.add_theme_font_size_override("font_size", int(round(b * float(ayarlar.al("yaziOlcek", 1.0)))) if ayarlar else b); l.add_theme_color_override("font_color", r); return l
 
 func _kutu(z: Color, yc: int, kenar: Color, yat: int, dik: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = z; s.set_corner_radius_all(yc); s.border_color = kenar; s.set_border_width_all(1 if kenar.a > 0 else 0)
@@ -698,4 +783,5 @@ func _dugme(b: Button, z: Color, kenar: Color, yazi: Color, boyut := 17):
 		b.add_theme_stylebox_override(d, s)
 	for k in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, yazi)
-	b.add_theme_font_size_override("font_size", boyut)
+	b.add_theme_font_size_override("font_size", int(round(boyut * float(ayarlar.al("yaziOlcek", 1.0)))) if ayarlar else boyut)
+	if not b.has_meta("tus"): b.set_meta("tus", true); b.pressed.connect(func(): get_tree().call_group("ses", "tus"))

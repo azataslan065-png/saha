@@ -20,6 +20,7 @@ var sari := 0             # adım 8: kart
 var dis := false          # kırmızı kartla oyundan çıktı
 var kayma_vurdu := false  # bu kaymada temas (top ya da rakip) oldu mu
 var havuz_id := ""
+var hiz_kat := 1.0         # adım 11: zorluk (rakip hızı) — saha.html zorKat
 var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım yönüne göre)
 var hiz := Vector3.ZERO
 var insan := false
@@ -164,6 +165,7 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 		_sinirla()
 		return
 	var azami := (SURME_SPRINT if kos else SURME) if toplu else (SPRINT if kos else KOSU)
+	azami *= hiz_kat
 	if hedef.length() > azami: hedef = hedef.normalized() * azami
 	var fark := hedef - hiz
 	var a := IVME if hedef.length() > hiz.length() * 0.9 else FREN

@@ -29,6 +29,7 @@ var _rng := RandomNumberGenerator.new()
 
 func kur(v, a):
 	veri = v; ayarlar = a
+	add_to_group("ses")
 	_rng.randomize()
 	for i in 14:
 		var p := AudioStreamPlayer.new(); add_child(p); _havuz.append(p)
@@ -41,9 +42,18 @@ func kur(v, a):
 	_tribun.stream = _b.tribun; _tribun.volume_db = -80.0; _tribun.play()
 	ayar_uygula()
 
+# Ses kanalları (saha.html 2026-10-06-L): genel ses (açık/kapalı + düzey) hepsine; ayrıca kanal başına düzey
+var _efekt := 1.0
+var _spiker_d := 1.0
+var _tus_d := 1.0
+var _muzik_d := 1.0
 func ayar_uygula():
 	var acik: bool = ayarlar.al("ses", true) if ayarlar else true
 	_ana = (float(ayarlar.al("sesSeviye", 70)) / 100.0 if ayarlar else 0.7) if acik else 0.0
+	if ayarlar:
+		_efekt = float(ayarlar.al("sesEfekt", 100)) / 100.0; _spiker_d = float(ayarlar.al("sesSpiker", 100)) / 100.0
+		_tus_d = float(ayarlar.al("sesTus", 100)) / 100.0; _muzik_d = float(ayarlar.al("sesMuzik", 100)) / 100.0
+	if _muzik and _muzik.playing: _muzik.volume_db = linear_to_db(max(0.00001, _ana * _muzik_d * float(ses_ayar.get("muzikSeviye", 45)) / 100.0))
 
 func _process(dt: float):
 	if _tribun == null: return
@@ -53,7 +63,7 @@ func _process(dt: float):
 	if g < 0.2: _tribun_seviye = lerp(float(_cosku.once), float(_cosku.seviye), g / 0.2)
 	elif g < _cosku.sure: _tribun_seviye = lerp(float(_cosku.seviye), _tribun_taban, (g - 0.2) / max(0.01, _cosku.sure - 0.2))
 	else: _tribun_seviye = move_toward(_tribun_seviye, _tribun_taban, dt / 0.6 * max(0.035, abs(_tribun_seviye - _tribun_taban)))
-	_tribun.volume_db = linear_to_db(max(0.00001, _tribun_seviye * _ana))
+	_tribun.volume_db = linear_to_db(max(0.00001, _tribun_seviye * _ana * _efekt))
 	if macta and t > _tez_sonraki and _tez_sonraki > 0.0:
 		_tez_sonraki = t + 25.0 + _rng.randf() * 20.0
 		tezahurat(false)
@@ -212,7 +222,7 @@ func _cal(akis: AudioStream, kazanc := 1.0, gecikme := 0.0, zorla := false):
 	for q in _havuz:
 		if not q.playing: p = q; break
 	if p == null: p = _havuz[0]
-	p.stream = akis; p.volume_db = linear_to_db(max(0.00001, kazanc * _ana)); p.play()
+	p.stream = akis; p.volume_db = linear_to_db(max(0.00001, kazanc * _ana * _efekt)); p.play()
 
 # ── saha.html karşılıkları ──
 func duduk(uzun := false): _cal(_b.duduk_u if uzun else _b.duduk_k, 1.0, 0.0, true)
@@ -515,7 +525,9 @@ func spk(tur: String, v := {}):
 
 func _spk_soyle(rol: String, tur: String, onemli: bool, aralik: int, dk: int, taban: String):
 	var simdi := Time.get_ticks_msec()
-	var ar := (aralik if aralik > 0 else 6000)
+	var sk: String = ayarlar.al("spkSiklik", "normal") if ayarlar else "normal"
+	if not onemli and sk == "az" and randf() < 0.5: return
+	var ar: float = (aralik if aralik > 0 else 6000) * (2.0 if sk == "az" else (0.6 if sk == "cok" else 1.0))
 	if _spk.sonTur.has(tur) and simdi - int(_spk.sonTur[tur]) < ar: return
 	if rol == "yorumcu" and simdi < float(_spk.dlgBitis): return
 	var haric := []
@@ -569,7 +581,7 @@ func _soyle(x: Dictionary):
 		if a != null: akislar.append(a)
 	if akislar.is_empty() or not macta and not x.get("anons", false): _konusuyor = false; return
 	set_meta("parcalar", akislar)
-	_konusan.stream = akislar.pop_front(); _konusan.volume_db = linear_to_db(max(0.00001, _ana * float(x.get("kazanc", 1.0)))); _konusan.play()
+	_konusan.stream = akislar.pop_front(); _konusan.volume_db = linear_to_db(max(0.00001, _ana * _spiker_d * float(x.get("kazanc", 1.0)))); _konusan.play()
 
 func _konusma_bitti():
 	var kalan: Array = get_meta("parcalar", [])
@@ -659,7 +671,7 @@ func muzik_denetle():
 	var x: Dictionary = _muzik_liste[_muzik_i % _muzik_liste.size()]
 	var a: AudioStream = await akis_al(String(x.url))
 	if a == null or macta or _muzik.playing: return
-	_muzik.stream = a; _muzik.volume_db = linear_to_db(max(0.00001, _ana * float(ses_ayar.get("muzikSeviye", 45)) / 100.0)); _muzik.play()
+	_muzik.stream = a; _muzik.volume_db = linear_to_db(max(0.00001, _ana * _muzik_d * float(ses_ayar.get("muzikSeviye", 45)) / 100.0)); _muzik.play()
 
 func _muzik_sonraki():
 	_muzik_i += 1
@@ -679,3 +691,15 @@ func _mac_onu_diyalog():
 	for k in D:
 		if k.rol == "yorumcu" and ayarlar != null and not ayarlar.al("yorumcu", true): continue
 		_spk.sira.append({"rol": k.rol, "klip": k, "onemli": true, "ts": simdi + 20000, "oncelik": 2}); _spk.klipT[k.id] = simdi; _kson_yaz(k.id)
+
+# Menü tuş sesi (sahaGorunum/ses/tusSesi, tusSeviye; AYAR.sesTus)
+var _tus_akis: AudioStream = null
+func tus():
+	if _ana <= 0.0 or _tus_d <= 0.0: return
+	if _tus_akis == null:
+		var u := String(ses_ayar.get("tusSesi", ""))
+		if u == "": return
+		_tus_akis = await akis_al(u)
+		if _tus_akis == null: return
+	var p: AudioStreamPlayer = _havuz[_havuz.size() - 1]   # efekt düzeyinden bağımsız kanal
+	p.stream = _tus_akis; p.volume_db = linear_to_db(max(0.00001, _ana * _tus_d * float(ses_ayar.get("tusSeviye", 60)) / 100.0)); p.play()

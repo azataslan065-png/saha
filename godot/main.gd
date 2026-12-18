@@ -80,6 +80,13 @@ var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
 
 func _ready():
 	ayarlar = Ayarlar.new(); ayarlar.name = "Ayarlar"; add_child(ayarlar)
+	for a in OS.get_cmdline_user_args():   # test: --ayar=anahtar=değer
+		if a.begins_with("--ayar="):
+			var kv := a.substr(7).split("=")
+			var dv: Variant = kv[1]
+			if kv[1].is_valid_float(): dv = float(kv[1])
+			elif kv[1] in ["true", "false"]: dv = kv[1] == "true"
+			ayarlar.yaz(kv[0], dv)
 	ayarlar.degisti.connect(func(_k, _v): _ayar_uygula())
 	demo = OS.get_cmdline_user_args().has("--demo")
 	for a in OS.get_cmdline_user_args():
@@ -577,10 +584,11 @@ func _kullanici(dt: float):
 		kontrol.surus(dt, yon * 8.0, true)
 		if hud.pas_bas:
 			hud.pas_bas = false
-			_pas(kontrol, yon)
+			if ayarlar.al("yardim", "yari") == "manuel": _pas_manuel(kontrol, yon)
+			else: _pas(kontrol, yon)
 		elif hud.sut_birakti >= 0.0:
 			var g2: float = hud.sut_birakti; hud.sut_birakti = -1.0
-			_sut(kontrol, g2, yon)
+			_sut(kontrol, g2, yon, ayarlar.al("yardim", "yari") == "tam")
 	else:
 		var hedef := yon * 8.0
 		if hud.pas_basili and top.sahip != null and top.sahip.takim == -1:   # BASKI: topa otomatik yaklaş
@@ -649,9 +657,13 @@ func _pas(o, yon: Vector3):
 	top.position = o.position + o.ileri() * 0.45 + Vector3(0, Top.R, 0)
 	top.vur(v, Vector3.ZERO, o)
 
-func _sut(o, guc: float, yon: Vector3):
+func _sut(o, guc: float, yon: Vector3, tam_yardim := false):
 	var hx: float = SAHA_X * hy(o.takim)
-	var nisan_z: float = clamp(o.position.z * -0.15 + (yon.z * 3.2 if yon.length() > 0.2 else randf_range(-2.5, 2.5)), -3.4, 3.4)
+	var sap: float = (2.0 - zor_kat) if o.takim == -1 else 1.0          # saha.html: rakibin sapması (2 - zorKat)
+	var nisan_z: float = clamp(o.position.z * -0.15 + (yon.z * 3.2 if yon.length() > 0.2 else randf_range(-2.5, 2.5) * sap), -3.4, 3.4)
+	if tam_yardim:   # Kontrol yardımı TAM: şut kalenin köşesine (çubuk hangi taraftaysa o köşe, değilse uzak köşe), sapma yarıya iner
+		var taraf: float = sign(yon.z) if abs(yon.z) > 0.2 else (-sign(o.position.z) if abs(o.position.z) > 0.5 else (1.0 if randf() < 0.5 else -1.0))
+		nisan_z = taraf * (Top.KALE_YARI - 0.7) + randf_range(-0.4, 0.4)
 	var hedef := Vector3(hx, 0, nisan_z)
 	var d: Vector3 = hedef - o.position; d.y = 0
 	var hz: float = lerp(15.0, 31.0, guc)
@@ -776,6 +788,9 @@ func _yapay_zeka(dt: float):
 			elif s < es2: ikinci = o; es2 = s
 		_baskici[t] = en
 		_engelci[t] = ikinci if (sahip != null and sahip.takim != t) else null
+		if t == 1 and not demo and _engelci[t] != null:   # saha.html _destekBul: ikinci oyuncu ancak baskı yarıçapında gelir; rakip yarımızda sürüyorsa 20 m
+			var bd: float = max(float(ayarlar.al("baski", 7)), 20.0 if sahip.position.x * hy(1) < 0.0 else 0.0)
+			if _engelci[t].position.distance_to(top.position) > bd: _engelci[t] = null
 	for o in oyuncular:
 		if o.dis: continue
 		if o == kontrol and has_meta("oto") and ant_tur in HRK_TURLER: _hrk_oto(o, dt); continue
@@ -827,6 +842,7 @@ func _bolge(o, hucum: int) -> Vector3:
 	var ileri: float = 0.0
 	if hucum == o.takim: ileri = 13.0 if o.mevki != "D" else 8.0
 	elif hucum == -o.takim: ileri = -3.0
+	if o.takim == 1: ileri += float(ayarlar.al("agirlik", 0)) * 0.5   # takım ağırlığı bloğu yarım ölçüde iter (saha.html tk.ileri*0.5)
 	var x: float = b.x * 0.55 + tx * 0.5 + ileri * hy(o.takim)
 	var z: float = b.z * 0.9 + top.position.z * 0.22
 	if o.mevki == "D":   # savunma hattı kendi yarısında fazla öne çıkmaz
@@ -956,6 +972,7 @@ func _kamera(dt: float):
 	var yer := Vector3(hedef.x, 14.5 + yakin * 5.5, 39.0 + yakin * 5.0)
 	var bak := Vector3(hedef.x, 0.0, hedef.z * 0.8 - 2.0 + yakin * 2.0)
 	var fov := 29.0 + yakin * 3.0
+	var km := _kamera_modu(yer, bak, fov); yer = km[0]; bak = km[1]; fov = km[2]
 	if _duran_bekliyor() or (durum == "oyun" and _duran_kam > 0.0):
 		var dk := _duran_kamera()
 		if dk.size() > 0: yer = dk[0]; bak = dk[1]; fov = dk[2]
@@ -1084,11 +1101,17 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
 	_dizilis_uygula(ev, String(ev_t.get("dizilis_kendi", ev_t.get("dizilis", "4-4-2"))))
-	_dizilis_uygula(dep, String(dep_t.get("dizilis", "4-4-2")))
+	var diz_b: String = ayarlar.al("dizB", "")
+	_dizilis_uygula(dep, diz_b if diz_b != "" else String(dep_t.get("dizilis", "4-4-2")))
 	# deplasman forması: iç saha rengi ev sahibine çok yakınsa deplasman forması giyilir
 	var dep_renk: Color = dep_t.ic; var dep_sort: Color = dep_t.sort; var dep_2: Color = dep_t.get("ic2", Color.WHITE); var dep_d: String = dep_t.get("ic_desen", "duz")
 	if _renk_farki(dep_t.ic, ev_t.ic) < 0.35: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep; dep_2 = dep_t.get("dep2", Color.BLACK); dep_d = dep_t.get("dep_desen", "duz")
-	_boya(1, ev_t.ic, ev_t.sort, ev_t.get("ic2", Color.WHITE), ev_t.get("ic_desen", "duz")); _boya(-1, dep_renk, dep_sort, dep_2, dep_d)
+	var fb: String = ayarlar.al("formaBen", ""); var fr: String = ayarlar.al("formaRakip", "")   # yalnız bu cihazda (saha.html formaBen/formaRakip)
+	if fr == "ev": dep_renk = dep_t.ic; dep_sort = dep_t.sort; dep_2 = dep_t.get("ic2", Color.WHITE); dep_d = dep_t.get("ic_desen", "duz")
+	elif fr == "dep" and dep_t.get("dep") != null: dep_renk = dep_t.dep; dep_sort = dep_t.sort_dep; dep_2 = dep_t.get("dep2", Color.BLACK); dep_d = dep_t.get("dep_desen", "duz")
+	if fb == "dep" and ev_t.get("dep") != null: _boya(1, ev_t.dep, ev_t.sort_dep, ev_t.get("dep2", Color.BLACK), ev_t.get("dep_desen", "duz"))
+	else: _boya(1, ev_t.ic, ev_t.sort, ev_t.get("ic2", Color.WHITE), ev_t.get("ic_desen", "duz"))
+	_boya(-1, dep_renk, dep_sort, dep_2, dep_d)
 	for o in oyuncular: o.ad = ""; o.forma_no = ""
 	_isimler(ev, ev_t.oyuncular); _isimler(dep, dep_t.oyuncular)
 	for t in [1, -1]:   # kulübe: ilk 11 dışındakiler (saha.html yedekler, en çok 7)
@@ -1151,7 +1174,7 @@ func _menu_goster():
 		else: ses.muzik_denetle()
 	if menu_katman == null:
 		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
-		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar)
+		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar); menu._main = self
 		menu.mac_baslat.connect(_mac_baslat)
 		var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
 		dongu.timeout.connect(_ekonomi_dongu)
@@ -1183,6 +1206,9 @@ func _mac_baslat(tur: String):
 	hud.visible = true
 	_mac_sifirla()
 	hud.duraklat_simge = true
+	zor_kat = float(ayarlar.al("zor", 1.0)) * (dinamik_kat() if ant == "" else 1.0)
+	for q in dep: q.hiz_kat = zor_kat
+	for q in ev: q.hiz_kat = 1.0
 	ses.ev_slug = Ses.slug(String(ev_t.get("ad", "")))
 	ses.mac_ortami(true); ses.anlatim = ant == ""
 	if ant == "": ses.mac_onu()
@@ -1201,6 +1227,8 @@ func _cikis():
 
 func _ayar_uygula():
 	if hud: hud.fps_goster = ayarlar.al("fps", true)
+	if hud:
+		hud.hassas = float(ayarlar.al("dokunmaHassas", 1.0)); hud.saydam = float(ayarlar.al("dokSaydam", 1.0)); hud.boyut = float(ayarlar.al("dokBoyut", 1.0))
 	var q: String = ayarlar.al("kalite", "orta")
 	if gunes:
 		gunes.shadow_enabled = q != "dusuk" or true
@@ -1387,6 +1415,7 @@ func _mac_bitti():
 		olaylar.append({"type": "extra_time", "min": 90, "extraMin": ek_dk, "half": 2, "player": "", "player2": "", "team": "home"})
 	olaylar.append({"type": "full_time", "min": 90, "player": "", "player2": "", "team": "home"})
 	durum = "bitti"; durum_sure = 4.0
+	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1])
 	ses.mac_sonu(sign(skor[0] - skor[1])); _s("son")
 	if demo or OS.get_cmdline_user_args().has("--durum-yaz"):
 		print("BITTI skor %s istat %s" % [skor, istat])
@@ -2390,3 +2419,75 @@ func _hrk_oto(o, dt: float):
 	hedef.y = 0
 	o.kos = false
 	o.surus(dt, hedef.normalized() * (4.4 if topta else 7.0) if hedef.length() > 0.2 else Vector3.ZERO, topta)
+
+# ═════════════════════════ AYARLARIN ETKİLERİ (adım 11) ═════════════════════════
+var zor_kat := 1.0
+
+# DİNAMİK ZORLUK (saha.html dinamikKatHesapla): yapay zekâya karşı son 5 maçın sonucuna ve gol farkına göre rakip ±%10
+func dinamik_kat() -> float:
+	if not ayarlar.al("dinamikZor", false): return 1.0
+	var L: Array = _gecmis().filter(func(x): return x.get("tur") == "ai")
+	L = L.slice(max(0, L.size() - 5))
+	if L.size() < 2: return 1.0
+	var p := 0.0
+	for x in L:
+		var f: float = float(x.get("ben", 0)) - float(x.get("rak", 0))
+		p += sign(f) + clamp(f, -3.0, 3.0) * 0.15
+	return snappedf(clamp(1.0 + p * 0.025, 0.9, 1.1), 0.001)
+
+func _gecmis() -> Array:
+	if not FileAccess.file_exists("user://gecmis.json"): return []
+	var j = JSON.parse_string(FileAccess.get_file_as_string("user://gecmis.json"))
+	return j if j is Array else []
+
+func _gecmis_yaz(ben: int, rak: int):
+	var L := _gecmis()
+	L.append({"tur": "ai", "ben": ben, "rak": rak, "ts": int(Time.get_unix_time_from_system())})
+	L = L.slice(max(0, L.size() - 30))
+	var f := FileAccess.open("user://gecmis.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(L)); f.close()
+
+# Manuel pas (saha.html pasManuel): top çubuğun yönüne gider; hız o yöndeki (±35°) en uygun arkadaşın uzaklığına göre; yoksa normal pas
+func _pas_manuel(o, yon: Vector3):
+	var d: Vector3 = (yon if yon.length() > 0.2 else o.ileri()); d.y = 0; d = d.normalized()
+	var al = null; var al_u := 16.0; var en := 1e9
+	for m in ev:
+		if m == o or m.mevki == "K" or m.dis: continue
+		var v: Vector3 = m.position - o.position; v.y = 0
+		var u := v.length()
+		if u < 3.0 or u > 55.0: continue
+		var cs := v.dot(d) / u
+		if cs < cos(0.62): continue
+		var puan := u * (2.0 - cs)
+		if puan < en: en = puan; al = m; al_u = u * cs
+	if al == null: _pas(o, yon); return
+	var v2: Vector3
+	if al_u > 32.0:
+		var aci2 := deg_to_rad(28.0); var hz := sqrt(9.81 * al_u / sin(2.0 * aci2)) * 1.07
+		v2 = d * hz * cos(aci2) + Vector3.UP * hz * sin(aci2)
+	else: v2 = d * min(sqrt(25.0 + 2.0 * (Top.YUVARLANMA + 0.5) * al_u), 26.0)
+	_ist["pas"] += 1; istat[o.takim].pas += 1
+	_ofs_hesapla(o.takim, o)
+	ses.vurus(0.5 if al_u > 32.0 else 0.25); _s("uzunPas" if al_u > 32.0 else "pas", o)
+	o.tek("Pas", 0.45, 1.3); o.vurus_bekle = 0.3
+	top.position = o.position + o.ileri() * 0.5 + Vector3(0, Top.R, 0)
+	top.vur(v2, Vector3.ZERO, o)
+	if not demo: kontrol = al
+
+# KAMERA MODLARI (saha.html kameraModUygula): Yayın / Yakın / Arkadan / Kuşbakışı; görüş açısı kameranın gerçek uzaklığına göre
+func _kamera_modu(yer: Vector3, bak: Vector3, fov: float) -> Array:
+	var m: String = ayarlar.al("kamera", "yayin")
+	if m == "yayin": return [yer, bak, fov]
+	var b: Vector3 = top.position; var bz: float = clamp(b.z, -SAHA_Z, SAHA_Z); var s := 1.0
+	var gen := 32.0
+	match m:
+		"yakin": yer = Vector3(clamp(b.x, -SAHA_X + 6.0, SAHA_X - 6.0), 6.2, bz + s * 15.0); bak = Vector3(b.x, 0.9, bz); gen = 32.0
+		"arkadan":
+			var y: float = hy(1)
+			yer = Vector3(clamp(b.x - y * 17.0, -SAHA_X - 8.0, SAHA_X + 8.0), 7.5, bz * 0.75); bak = Vector3(b.x + y * 12.0, 0.8, bz * 0.9); gen = 44.0
+		"kus": yer = Vector3(clamp(b.x * 0.85, -SAHA_X + 10.0, SAHA_X - 10.0), 46.0, bz * 0.4 + s * 16.0); bak = Vector3(b.x * 0.9, 0, bz * 0.6); gen = 70.0
+	var uz: float = max(5.0, yer.distance_to(bak))
+	var vp := get_viewport().get_visible_rect().size
+	var asp: float = vp.x / max(1.0, vp.y)
+	var hf := 2.0 * atan(tan(atan((gen / 2.0) / uz)) / asp)
+	return [yer, bak, clamp(rad_to_deg(hf), 30.0, 75.0)]
