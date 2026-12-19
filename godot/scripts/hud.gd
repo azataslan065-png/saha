@@ -30,6 +30,7 @@ var mesaj_sure := 0.0
 var kond := -1.0             # adım 12b: kontrol edilen oyuncunun kondisyonu (-1: gizli)
 var deg_hak := 5
 var moral := "Normal"
+var kamera_bas := false      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
 var var_bant := ""          # adım 8d: VAR bandı (skorun altında)
 var var_alt := ""
 var var_renk := Color("#8b5cf6")
@@ -58,6 +59,7 @@ func _dugmeler() -> Dictionary:
 		"kos": [Vector2(s.x - 78 * o, s.y - 238 * o), 42 * o, "KOŞ", Color(0.95, 0.75, 0.2)],
 		"deg": [Vector2(s.x - 205 * o, s.y - 195 * o), 36 * o, "DEĞİŞ", Color(0.35, 0.6, 0.95)],
 		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.6, 0.6, 0.65)],
+		"kam": [Vector2(s.x - 92 * o, 38 * o), 22 * o, "KAM", Color(0.6, 0.6, 0.65)],
 	}
 
 func _input(e):
@@ -102,6 +104,7 @@ func _bas(ad: String, basili: bool):
 		"kos": kos_basili = basili
 		"deg": if basili: degistir_bas = true
 		"yen": if basili: yeniden_bas = true
+		"kam": if basili: kamera_bas = true
 
 # Masaüstünde denemek için klavye (WASD/oklar, Boşluk şut, J pas, Shift koş, Q değiş)
 func klavye(dt: float):
@@ -204,7 +207,7 @@ func _draw():
 		draw_string(_font, kr.position + Vector2(9 * o, 55 * o), "MORAL", HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.75))
 		draw_string(_font, kr.position + Vector2(58 * o, 55 * o), moral, HORIZONTAL_ALIGNMENT_LEFT, -1, ks, mr)
 	# FPS
-	if fps_goster: draw_string(_font, Vector2(size.x - 170 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
+	if fps_goster: draw_string(_font, Vector2(size.x - 240 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
 	# mesaj
 	if mesaj != "":
 		var ms := int(54 * o)
@@ -235,10 +238,10 @@ func _draw():
 		var d = D[k]
 		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
 		var renk: Color = d[3]
-		var a2: float = 1.0 if k == "yen" else sy
+		var a2: float = 1.0 if k == "yen" or k == "kam" else sy
 		draw_circle(d[0], d[1], Color(renk.r, renk.g, renk.b, (0.55 if basili else 0.28) * a2))
 		draw_arc(d[0], d[1], 0, TAU, 48, Color(renk.r, renk.g, renk.b, 0.9 * a2), 2.5 * o, true)
-		var ls := int(d[1] * (0.42 if k != "yen" else 0.9))
+		var ls := int(d[1] * (0.42 if k != "yen" else 0.9)) if k != "kam" else int(d[1] * 0.5)
 		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95 * a2))
 		if k == "sut" and sut_basili:   # güç çubuğu

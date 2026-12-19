@@ -168,6 +168,7 @@ func _ready():
 			if a == "--elde-test": get_tree().create_timer(5.0).timeout.connect(_elde_test)
 			if a == "--pen-test": set_meta("pen_test", true); get_tree().create_timer(4.0).timeout.connect(func(): skor = [1, 1]; set_meta("pen_zorla", true); _mac_bitti())
 			if a == "--talimat-test": get_tree().create_timer(4.0).timeout.connect(_talimat_test)
+			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -550,6 +551,11 @@ func _physics_process(dt: float):
 	if _fps_t > 0.5:
 		_fps_t = 0.0
 		hud.fps_metin = "%d FPS" % Engine.get_frames_per_second()
+	if hud.kamera_bas or (Input.is_physical_key_pressed(KEY_V) and not has_meta("v_basili")):
+		hud.kamera_bas = false
+		_kamera_degistir()
+	if Input.is_physical_key_pressed(KEY_V): set_meta("v_basili", true)
+	elif has_meta("v_basili"): remove_meta("v_basili")
 	if hud.yeniden_bas:
 		hud.yeniden_bas = false
 		if demo: _mac_sifirla(); _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
@@ -3516,3 +3522,14 @@ func _talimat_test():
 		ayarlar.yaz("talimat", t)
 		print("TALIMAT %s" % [[1, 4, 7, 9, 10].map(func(i): return "%d:%s x=%.1f z=%.1f" % [i, _talimat(ev[i]), _bolge(ev[i], 1).x * hy(1), _bolge(ev[i], 1).z])])
 	ayarlar.yaz("talimat", eski)
+
+# kameraDegistir: sıradaki kamera açısı (yayın → yakın → arkadan → kuşbakışı), adı kısa süre görünür
+const KAM_SIRA := [["yayin", "Yayın"], ["yakin", "Yakın"], ["arkadan", "Arkadan"], ["kus", "Kuşbakışı"]]
+func _kamera_degistir():
+	var su := String(ayarlar.al("kamera", "yayin"))
+	var i := 0
+	for j in KAM_SIRA.size():
+		if KAM_SIRA[j][0] == su: i = j
+	var y: Array = KAM_SIRA[(i + 1) % KAM_SIRA.size()]
+	ayarlar.yaz("kamera", y[0])
+	hud.goster("Kamera: " + String(y[1]), 1.3)
