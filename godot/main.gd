@@ -595,6 +595,7 @@ func _physics_process(dt: float):
 	_nit_t += dt
 	if _nit_t > 0.5: _nit_t = 0.0; _nit_guncelle(); _hud_kond()
 	_saat_adim(dt)
+	_hava_deg_adim(dt)
 	_ag_host_adim(dt)
 	_lig_canli_adim(dt)
 	if has_meta("dyaz"):
@@ -759,7 +760,8 @@ func _pas(o, yon: Vector3, tur := ""):
 	if en != null:
 		hedef = en.position + en.hiz * 0.55
 		var np: float = (0.6 + o.nKal) if o.mevki == "K" else o.nPas   # beceriye bağlı isabet (saha.html: 0,4 + max(0, 1,1-np)·mesafe·0,07)
-		var hata: float = 0.4 + max(0.0, 1.1 - np) * o.position.distance_to(hedef) * 0.07
+		var _hf := _hava_fizik(); var _pm: float = o.position.distance_to(hedef)
+		var hata: float = 0.4 + max(0.0, 1.1 - np) * _pm * 0.07 + (_hf.sapma + (_hf.uzunSapma if _pm > 32.0 else 0.0)) * _pm * 0.5   # hava: kaygan top / zor görüş
 		hedef += Vector3(randf_range(-hata, hata), 0, randf_range(-hata, hata))
 		if tur == "ara":   # topu alıcının önüne, savunmanın arkasına (son savunmacının 2-6 m gerisi)
 			var son: float = _son_savunmaci(-o.takim) * hy(o.takim)
@@ -780,7 +782,7 @@ func _pas(o, yon: Vector3, tur := ""):
 		v = d2.normalized() * hz * cos(aci2) + Vector3.UP * hz * sin(aci2)
 	else:
 		var son := 5.0
-		var hz2: float = min(sqrt(son * son + 2.0 * (Top.YUVARLANMA + 0.5) * mesafe), 26.0)
+		var hz2: float = min(sqrt(son * son + 2.0 * (Top.YUVARLANMA * top.surt_k + 0.5) * mesafe), 26.0)
 		v = d2.normalized() * hz2
 	_ist["pas"] += 1
 	if not istat[o.takim].is_empty(): istat[o.takim].pas += 1
@@ -916,7 +918,7 @@ func _top_kontrol(dt: float):
 	if en != null:
 		var kk2: float = en.nKal
 		var erisim: float = ed / (1.45 + kk2 * 0.5 + ((0.45 + kk2 * 0.55) if en.dalis > 0.0 else 0.0))
-		var celme: float = clamp(0.08 + erisim * 0.55 + (0.18 if en.dalis > 0.0 else 0.0) - kk2 * 0.3 + max(0.0, top.hiz.length() - 20.0) * 0.02, 0.05, 0.9)
+		var celme: float = clamp(0.08 + erisim * 0.55 + (0.18 if en.dalis > 0.0 else 0.0) - kk2 * 0.3 + max(0.0, top.hiz.length() - 20.0) * 0.02 + (1.0 - _hava_fizik().kaleci) * 1.2, 0.05, 0.9)
 		if en.mevki == "K" and Vector2(top.hiz.x, top.hiz.z).length() > 12.0 and randf() < celme:   # sert şutta çelme (saha.html: erişime, dalışa ve hıza bağlı)
 			if _son_sut_takim == -en.takim: _oyist(_sutcu(), "sutIs"); _oyist(en, "kurt")
 			ses.olay("kurtaris", en.takim == 1); _s("kurtaris", en)
@@ -1556,6 +1558,7 @@ func _mac_sifirla():
 	deg_hak = {1: 5, -1: 5}; deg_kuyruk = []; cikanlar = {1: [], -1: []}; _kay_cd = {}
 	for o in oyuncular:
 		o.sari = 0; o.dis = false; o.visible = true
+	_hava_deg_kur()
 	skor = [0, 0]; sure = 0.0; _mac_bas_ms = Time.get_unix_time_from_system() * 1000.0; _kayit_yapildi = false
 	_ilk_baslayan = -1
 	_panel_kapat()
@@ -2655,7 +2658,7 @@ func _hrk_pas_ver(o, yon: Vector3):
 	var h: Vector3 = en.position if en != null else top.position + yon.normalized() * 20.0
 	var f: Vector3 = h - top.position; f.y = 0
 	var u: float = max(0.01, f.length())
-	var v0: float = min(sqrt(5.0 * 5.0 + 2.0 * (Top.YUVARLANMA + 0.5) * u), 26.0)   # oyunun yerden pas hızı (alıcıya ~5 m/sn varır)
+	var v0: float = min(sqrt(5.0 * 5.0 + 2.0 * (Top.YUVARLANMA * top.surt_k + 0.5) * u), 26.0)   # oyunun yerden pas hızı (alıcıya ~5 m/sn varır)
 	top.sahip = null
 	top.vur(f / u * v0 + Vector3.UP * 0.3, Vector3.ZERO, o)
 	o.tek("Pas", 0.45, 1.3); o.vurus_bekle = 0.3
@@ -2748,7 +2751,7 @@ func _pas_manuel(o, yon: Vector3):
 	if al_u > 32.0:
 		var aci2 := deg_to_rad(28.0); var hz := sqrt(9.81 * al_u / sin(2.0 * aci2)) * 1.07
 		v2 = d * hz * cos(aci2) + Vector3.UP * hz * sin(aci2)
-	else: v2 = d * min(sqrt(25.0 + 2.0 * (Top.YUVARLANMA + 0.5) * al_u), 26.0)
+	else: v2 = d * min(sqrt(25.0 + 2.0 * (Top.YUVARLANMA * top.surt_k + 0.5) * al_u), 26.0)
 	_ist["pas"] += 1; istat[o.takim].pas += 1
 	_ofs_hesapla(o.takim, o)
 	set_meta("son_pasci", o)
@@ -2791,7 +2794,8 @@ func _nitelik_ata():
 	_hiz_katlari()
 
 func _hiz_katlari():
-	for q in ev + dep: q.hiz_kat = q.nHiz * _kond_carpan(q) * (zor_kat if q.takim == -1 else 1.0)
+	var hh: float = _hava_fizik().hiz
+	for q in ev + dep: q.hiz_kat = q.nHiz * _kond_carpan(q) * (zor_kat if q.takim == -1 else 1.0) * hh
 
 const NIT_AD := ["nHiz", "nSut", "nPas", "nSur", "nKap", "nIsb", "nKal"]
 func _nit_taban(o):
@@ -3565,9 +3569,31 @@ const HAVALAR := {
 	"yagmur": {"ust": Color(0.27, 0.31, 0.36), "ufuk": Color(0.36, 0.4, 0.45), "gun": 0.6, "renk": Color(0.8, 0.85, 0.9), "ort": 0.62, "sis": 0.005, "aci": -58.0},
 	"kar": {"ust": Color(0.7, 0.75, 0.8), "ufuk": Color(0.78, 0.81, 0.84), "gun": 0.62, "renk": Color(0.96, 0.97, 1.0), "ort": 0.62, "sis": 0.004, "aci": -55.0},
 }
+# HAVA OYNANIŞI ETKİLER (saha.html HAVA_FIZIK): surt yerde sürtünme, sekme/yatay sekme, hiz koşu hızı, sapma/uzunSapma pas sapması, kaleci tutma
+const HAVA_FIZIK := {
+	"gunduz": {"surt": 1.0, "sekme": 1.0, "yatay": 0.86, "hiz": 1.0, "sapma": 0.0, "uzunSapma": 0.0, "kaleci": 1.0},
+	"aksam": {"surt": 1.0, "sekme": 1.0, "yatay": 0.86, "hiz": 1.0, "sapma": 0.0, "uzunSapma": 0.0, "kaleci": 1.0},
+	"gece": {"surt": 1.0, "sekme": 1.0, "yatay": 0.86, "hiz": 1.0, "sapma": 0.0, "uzunSapma": 0.0, "kaleci": 1.0},
+	"yagmur": {"surt": 0.7, "sekme": 0.72, "yatay": 0.95, "hiz": 0.97, "sapma": 0.035, "uzunSapma": 0.02, "kaleci": 0.88},
+	"kar": {"surt": 1.65, "sekme": 0.5, "yatay": 0.72, "hiz": 0.9, "sapma": 0.04, "uzunSapma": 0.03, "kaleci": 0.95},
+	"sisli": {"surt": 1.0, "sekme": 1.0, "yatay": 0.86, "hiz": 0.99, "sapma": 0.01, "uzunSapma": 0.09, "kaleci": 0.97},
+}
+var _hava_mac := ""        # maça özgü hava (oda havası / maç içi değişim); kullanıcının kendi ayarı değişmez, maç bitince geri döner
+var _hava_ilk := ""
+func _hava_aktif() -> String:
+	var k := _hava_mac if _hava_mac != "" else String(ayarlar.al("hava", "gece"))
+	return k if HAVALAR.has(k) else "gece"
+func _hava_fizik() -> Dictionary:
+	return HAVA_FIZIK.get(_hava_aktif(), HAVA_FIZIK.gunduz)
+func _top_fizik_uygula():
+	if top == null: return
+	var f := _hava_fizik(); top.surt_k = f.surt; top.sekme_k = f.sekme; top.yatay_k = f.yatay
+
 func _hava_uygula():
 	if cevre == null or top == null or top.mesh == null or cim_mat == null: return
-	var k := String(ayarlar.al("hava", "gece"))
+	if not HG.is_empty(): return   # kademeli geçiş sürerken görüntüyü geçiş yönetir
+	_top_fizik_uygula()
+	var k := _hava_aktif()
 	if not HAVALAR.has(k): k = "gece"
 	if k == _hava_su: return
 	_hava_su = k
@@ -3845,7 +3871,7 @@ func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 	hud.duraklat_simge = true
 	zor_kat = 1.0
 	set_meta("mac_tur", "arkadas"); set_meta("ikinci_oto", true)
-	if oda.get("hava") != null: ayarlar.yaz("hava", String(oda.hava))
+	if oda.get("hava") != null: _hava_mac = String(oda.hava); _hava_uygula(); _hava_ilk = _hava_mac
 	_moral_sifirla("arkadas_ag")
 	_nit_guncelle()
 	ses.mac_ortami(true); ses.anlatim = true
@@ -3985,7 +4011,7 @@ func _ag_host_adim(dt: float):
 		"gk": gk,
 		"lb": [1 if (top.sahip != null and top.sahip.takim == 1) else 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, int(round(kontrol2.kond)) if kontrol2 else 100, 0],
 		"vb": {"b": hud.var_bant, "a": hud.var_alt} if hud.var_bant != "" else 0,
-		"hv": String(ayarlar.al("hava", "gece")),
+		"hv": _hava_aktif(),
 		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
 	}
 	canli.yaz("sahaOdalar/%s/net/durum" % ag_kod, p)
@@ -4041,6 +4067,7 @@ func _ag_ara(a: Array, b: Array, k: float, takim: Array, dt: float):
 
 func _konuk_adim(dt: float):
 	_ag_konuk_girdi(dt)
+	if not HG.is_empty(): _hava_gecis_adim(dt)
 	hud.skor = "%s  %d - %d  %s" % [ev_ad, skor[0], skor[1], dep_ad]
 	hud.dakika = _saat_metni()
 	if _ag_tampon.is_empty() or _ag_ofs == null:
@@ -4071,6 +4098,7 @@ func _konuk_adim(dt: float):
 		hud.kond = float(lb[4])
 	var tk: bool = int(S.get("tk", 0)) == 1
 	hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
+	_konuk_hava(String(S.get("hv", "")))
 	var vb = S.get("vb")
 	hud.var_bant = String(vb.get("b", "")) if vb is Dictionary else ""; hud.var_alt = String(vb.get("a", "")) if vb is Dictionary else ""
 	var msj := String(S.get("msj", ""))
@@ -4384,7 +4412,7 @@ func _lig_canli_ek(g: Dictionary, simdi: float):
 	if simdi - float(_canli_onb.get("sabitT", 0)) > 15000.0:
 		_canli_onb.sabitT = simdi
 		g["homeJer"] = hx.call(evR[0]); g["awayJer"] = hx.call(depR[0])
-		g["sahaHavaAn"] = String(ayarlar.al("hava", "gece")); g["sahaMode"] = true
+		g["sahaHavaAn"] = _hava_aktif() if _hava_ilk == "" or _hava_ilk == _hava_aktif() else _hava_ilk + ">" + _hava_aktif(); g["sahaMode"] = true
 		g["ekranOran"] = snappedf(get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.001)
 	var faz := "bitti" if durum == "bitti" else ("devre" if durum == "devre" else "oyun")
 	g["tabela"] = {"solKod": ev_ad, "sagKod": dep_ad, "solRenk": hx.call(rA[0]), "sagRenk": hx.call(rB[0]), "solSkor": skor[0], "sagSkor": skor[1],
@@ -4398,3 +4426,98 @@ func _lig_canli_ek(g: Dictionary, simdi: float):
 		_canli_onb.ortakI = imza; _canli_onb.ortakT = simdi
 		canli.yaz("paylasilan/canliMaclar/" + lig_fk.matchId, {"lig": lig_fk.ligId, "macId": lig_fk.matchId, "ev": veri.takim_adi(lig_fk.homeId), "dep": veri.takim_adi(lig_fk.awayId),
 			"evG": hG, "depG": aG, "dk": dk, "basladi": true, "t": simdi})
+
+# ═════════ MAÇ İÇİNDE DEĞİŞEN HAVA (saha.html havaDegisimKur / havaDegisimKontrol / havaGecisBaslat / havaGecisAdim) ═════════
+# Ayarlar > "Hava değişimi" açıksa maçların ~%15'inde 25.–70. dakika arasında hava değişir. ~8 dk önce spiker tahmini söyler; geçiş ~35 sn'ye
+# yayılır (gökyüzü, sis, gün ışığı, ortam adım adım; yağış birkaç damlayla başlayıp yoğunlaşır ya da azalarak diner). Kar örtüsü ~90 sn'de
+# yavaşça beyazlar, hava açarsa ~70 sn'de erir. Top fiziği yağış belirginleşince (geçişin %40'ı) yeni havaya geçer. Konuk, yöneten cihazın
+# paketindeki havadan aynı geçişi uygular. Antrenmanda yok.
+const HAVA_GECIS := {"gunduz": ["yagmur", "sisli"], "aksam": ["gece", "yagmur"], "gece": ["yagmur", "kar"], "sisli": ["gunduz"], "yagmur": ["gunduz", "kar"], "kar": ["gunduz"]}
+var HD := {}     # değişim planı {dk, yeni, tahmin, oldu}
+var HG := {}     # süren geçiş
+
+func _hava_deg_kur():
+	HD = {}; HG = {}
+	_hava_mac = ""; _hava_ilk = ""
+	_hava_su = ""; _hava_uygula()
+	_hava_ilk = _hava_aktif()
+	var zorla: bool = OS.get_cmdline_user_args().has("--hava-degis")   # test: her maçta, 3. dakikada
+	if not ayarlar.al("havaDegisim", true) or ant_tur != "" or String(get_meta("kur_ant", "")) != "" or (demo and not zorla): return
+	if zorla: set_meta("hava_test", true)
+	if not zorla and randf() > 0.15: return
+	HD = {"dk": 3.0 if zorla else 25.0 + randf() * 45.0, "yeni": "", "tahmin": false, "oldu": false}
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--hava-yeni="): HD.yeni = x.substr(12)   # test
+		if x.begins_with("--hava-dk="): HD.dk = float(x.substr(10))
+
+func _hava_deg_adim(dt: float):
+	if not HG.is_empty(): _hava_gecis_adim(dt)
+	if HD.is_empty() or HD.oldu or durum == "bitti" or ag_rol == "konuk": return
+	var dk := float(mac_dakika())
+	if HD.yeni == "":
+		var l: Array = HAVA_GECIS.get(_hava_aktif(), HAVA_GECIS.gunduz); HD.yeni = l[randi() % l.size()]
+	if not HD.tahmin and dk >= maxf(minf(12.0, HD.dk - 1.0), HD.dk - 8.0):
+		HD.tahmin = true; if ses: ses._spk_soyle("spiker", "havaspiker", false, 1, mac_dakika(), "hava")
+	if dk < HD.dk: return
+	HD.oldu = true
+	_hava_gecis_baslat(_hava_aktif(), String(HD.yeni))
+	if ses: ses._spk_soyle("spiker", "havaspiker", true, 1, mac_dakika(), "hava")
+
+func _hava_gecis_baslat(eski: String, yeni: String, sure := 35.0):
+	if eski == yeni or not HAVALAR.has(yeni) or cevre == null: return
+	for t in ["yagmur", "kar"]:
+		if t == eski or t == yeni: _yagis_kur(t, true)
+	var hk := 0.1 if OS.get_cmdline_user_args().has("--hava-hizli") else 1.0   # test: geçişi 10 kat hızlı göster
+	HG = {"E": HAVALAR[eski], "Y": HAVALAR[yeni], "eski": eski, "yeni": yeni, "t": 0.0, "sure": sure * hk,
+		"kar": (90.0 if yeni == "kar" else (70.0 if eski == "kar" else 0.0)) * hk, "fizik": false, "yorum": false, "top": false}
+	if has_meta("hava_test"): print("HAVA gecis %s>%s dk=%d" % [eski, yeni, mac_dakika()])
+
+func _hava_gecis_adim(dt: float):
+	var G := HG
+	G.t += minf(dt, 0.1)
+	var k: float = minf(1.0, G.t / G.sure); var s: float = k * k * (3.0 - 2.0 * k)
+	var E: Dictionary = G.E; var Y: Dictionary = G.Y
+	gok_mat.sky_top_color = E.ust.lerp(Y.ust, s); gok_mat.sky_horizon_color = E.ufuk.lerp(Y.ufuk, s)
+	gok_mat.ground_horizon_color = gok_mat.sky_horizon_color.darkened(0.15); gok_mat.ground_bottom_color = gok_mat.sky_top_color.darkened(0.5)
+	gok_mat.sun_angle_max = lerpf(0.0 if G.eski == "gece" else 20.0, 0.0 if G.yeni == "gece" else 20.0, s)
+	cevre.ambient_light_energy = lerpf(E.ort, Y.ort, s)
+	var sis: float = lerpf(E.sis, Y.sis, s)
+	cevre.fog_enabled = sis > 0.0001
+	if cevre.fog_enabled: cevre.fog_light_color = gok_mat.sky_horizon_color; cevre.fog_density = sis; cevre.fog_sky_affect = 0.6
+	gunes.light_energy = lerpf(E.gun, Y.gun, s); gunes.light_color = E.renk.lerp(Y.renk, s)
+	gunes.rotation_degrees = Vector3(lerpf(E.aci, Y.aci, s), -35, 0)
+	# yağış yoğunluğu: yeni yağış birkaç damlayla başlar (k^1.6), eski azalarak diner
+	for t in ["yagmur", "kar"]:
+		if not _yagis.has(t): continue
+		var f: float = pow(k, 1.6) if G.yeni == t else (1.0 - k if G.eski == t else 0.0)
+		var p: CPUParticles3D = _yagis[t]
+		p.visible = f > 0.002; p.emitting = p.visible
+		var m: StandardMaterial3D = p.material_override
+		m.albedo_color.a = (0.3 if t == "yagmur" else 0.95) * f
+	# ıslak zemin yağmurla birlikte gelir / gider
+	var isl: float = (smoothstep(0.35, 1.0, k) if G.yeni == "yagmur" else (1.0 - smoothstep(0.0, 0.7, k) if G.eski == "yagmur" else 0.0))
+	cim_mat.set_shader_parameter("islak", isl)
+	if G.kar > 0.0:
+		var ko: float = minf(1.0, G.t / G.kar); var ks: float = ko * ko * (3.0 - 2.0 * ko)
+		cim_mat.set_shader_parameter("kar", ks if G.yeni == "kar" else 1.0 - ks)
+		if not G.top and ((G.yeni == "kar" and ko >= 0.55) or (G.eski == "kar" and ko >= 0.5)):
+			G.top = true
+			var tm: ShaderMaterial = top.mesh.material_override
+			tm.set_shader_parameter("govde", Vector3(0.98, 0.45, 0.08) if G.yeni == "kar" else Vector3(0.95, 0.95, 0.95))
+	if not G.fizik and k >= 0.4:
+		G.fizik = true; _hava_mac = G.yeni; _top_fizik_uygula(); _hiz_katlari()
+		if ses: ses.yagmur(G.yeni == "yagmur")
+	if not G.yorum and k >= 1.0:
+		G.yorum = true
+		if ses and ayarlar.al("yorumcu", true): ses._spk_soyle("yorumcu", "havayorumcu", false, 1, mac_dakika(), "hava")
+	if k >= 1.0 and (G.kar <= 0.0 or G.t >= G.kar):
+		HG = {}; _hava_mac = G.yeni; _hava_su = ""
+		for t in ["yagmur", "kar"]:
+			if _yagis.has(t): (_yagis[t].material_override as StandardMaterial3D).albedo_color.a = 0.3 if t == "yagmur" else 0.95
+		_hava_uygula()
+		if has_meta("hava_test"): print("HAVA gecis bitti %s dk=%d" % [_hava_aktif(), mac_dakika()])
+
+# konuk: yöneten cihazın havası değişince aynı kademeli geçiş
+func _konuk_hava(hv: String):
+	if hv == "" or not HAVALAR.has(hv) or hv == _hava_aktif() or not HG.is_empty(): return
+	_hava_gecis_baslat(_hava_aktif(), hv)

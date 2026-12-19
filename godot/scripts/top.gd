@@ -15,6 +15,9 @@ const KALE_H := 2.44
 const DIREK_R := 0.06
 
 var hiz := Vector3.ZERO
+var surt_k := 1.0            # hava (saha.html HAVA_FIZIK): yerde sürtünme, dikey sekme, sekmede korunan yatay hız
+var sekme_k := 1.0
+var yatay_k := 0.86
 var donus := Vector3.ZERO     # açısal hız (falso), rad/s
 var sahip = null              # topu süren oyuncu
 var son_dokunan = null
@@ -71,15 +74,15 @@ func adim(dt: float):
 	if p.y <= R:
 		p.y = R
 		if v.y < -1.1:
-			v.y = -v.y * ZIPLAMA
-			v.x *= 0.86; v.z *= 0.86
+			v.y = -v.y * ZIPLAMA * sekme_k
+			v.x *= yatay_k; v.z *= yatay_k
 			donus *= 0.6
 		else:
 			v.y = 0.0
 			var yat := Vector2(v.x, v.z)
 			var h := yat.length()
 			if h > 0.0:
-				var yeni: float = max(0.0, h - (YUVARLANMA + 0.06 * h) * dt)
+				var yeni: float = max(0.0, h - (YUVARLANMA * surt_k + 0.06 * h) * dt)
 				yat = yat * (yeni / h)
 				v.x = yat.x; v.z = yat.y
 			donus = donus.lerp(Vector3.ZERO, 3.0 * dt)
