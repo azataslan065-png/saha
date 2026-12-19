@@ -908,3 +908,28 @@ func yorgunluk_yaz(liste: Array):
 		g["oyuncuHavuzu/%s/yorgun" % x[0]] = k; o["yorgun"] = k
 	if g.is_empty() or durum == "ornek": return
 	await _guncelle(g)
+
+
+# ───────── GERİ BİLDİRİM (adım 11b; saha.html sahaSorunBildir / sahaGbDinle) ─────────
+# Puan Tablosu'nun geri bildirim yoluna yazılır (admin panelindeki "Geri bildirimler" listesinde görünür); yönetici yanıtı adminReply.
+const SURUM := "Godot deneme"
+func geri_bildirim_gonder(tur: String, metin: String) -> bool:
+	if durum == "ornek" or lig_id == "" or not await _oturum(): return false
+	var v := {"type": tur, "text": metin.substr(0, 1500), "ts": simdi_ms(), "status": "pending", "user": ad if ad != "" else "SAHA kullanıcısı",
+		"uid": profil, "kaynak": "SAHA", "surum": SURUM,
+		"teshis": {"surum": SURUM, "cihaz": "%s %s · Godot %s" % [OS.get_name(), OS.get_model_name(), Engine.get_version_info().string],
+			"ekran": "%dx%d" % [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], "lig": lig_id, "uid": profil,
+			"takim": String(kayit.get("takimId", "")) if kayit is Dictionary else ""}}
+	return await _yaz("sahaVeri/leagues/%s/feedback/fb%d%s" % [lig_id, int(simdi_ms()), str(randi() % 100000)], v)
+
+func geri_bildirimlerim() -> Array:
+	if durum == "ornek" or lig_id == "" or profil == "": return []
+	var v = await _oku("sahaVeri/leagues/%s/feedback" % lig_id)
+	if not (v is Dictionary): return []
+	var l := []
+	for k in v:
+		var x = v[k]
+		if x is Dictionary and x.get("kaynak") == "SAHA" and (String(x.get("uid", "")) == profil if x.get("uid") != null else String(x.get("user", "")) == ad):
+			l.append(x)
+	l.sort_custom(func(a, b): return float(a.get("ts", 0)) > float(b.get("ts", 0)))
+	return l

@@ -169,6 +169,7 @@ func _ready():
 			if a == "--pen-test": set_meta("pen_test", true); get_tree().create_timer(4.0).timeout.connect(func(): skor = [1, 1]; set_meta("pen_zorla", true); _mac_bitti())
 			if a == "--talimat-test": get_tree().create_timer(4.0).timeout.connect(_talimat_test)
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
+			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -1358,6 +1359,8 @@ func _ayar_uygula():
 	if hud: hud.fps_goster = ayarlar.al("fps", true)
 	if hud:
 		hud.hassas = float(ayarlar.al("dokunmaHassas", 1.0)); hud.saydam = float(ayarlar.al("dokSaydam", 1.0)); hud.boyut = float(ayarlar.al("dokBoyut", 1.0))
+		var dz = ayarlar.al("dokDuzen", {})
+		if not hud.duzen_modu: hud.duzen = dz if dz is Dictionary else {}
 	var q: String = ayarlar.al("kalite", "orta")
 	if gunes:
 		gunes.shadow_enabled = q != "dusuk" or true
@@ -3533,3 +3536,16 @@ func _kamera_degistir():
 	var y: Array = KAM_SIRA[(i + 1) % KAM_SIRA.size()]
 	ayarlar.yaz("kamera", y[0])
 	hud.goster("Kamera: " + String(y[1]), 1.3)
+
+# Ayarlar > Dokunmatik kontroller > Kontrol yerleşimini düzenle: menü gizlenir, maç ekranı düğmeleri sürüklenir
+func kontrol_duzen_ac():
+	if menu_katman: menu_katman.visible = false
+	hud.visible = true; hud.savunma = false; hud.kaleci = false
+	if not hud.duzen_bitti.is_connected(_kontrol_duzen_bitti): hud.duzen_bitti.connect(_kontrol_duzen_bitti)
+	hud.duzen_ac()
+
+func _kontrol_duzen_bitti(kaydet: bool, v: Dictionary):
+	if kaydet: ayarlar.yaz("dokDuzen", v)
+	hud.visible = oyun_acik
+	if menu_katman: menu_katman.visible = true
+	if menu and kaydet: menu._ac("ayarlar")

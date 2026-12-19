@@ -84,6 +84,7 @@ func _ac(ad: String):
 		"antrenman": icerik.add_child(_antrenman())
 		"ayarlar": icerik.add_child(_ayarlar())
 		"talimat": icerik.add_child(_talimat_sayfa())
+		"geribildirim": icerik.add_child(_gb_sayfa())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
 # ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
@@ -729,6 +730,9 @@ func _ayarlar() -> Control:
 	dok_k.add_child(_kayan("Tuş hassasiyeti", "Yüksek değer, küçük hareketle tam hız", "dokunmaHassas", 50, 200, 10, 100, 100.0))
 	dok_k.add_child(_kayan("Parlaklık", "Joystick ve düğmelerin görünürlüğü", "dokSaydam", 15, 100, 5, 100, 100.0))
 	dok_k.add_child(_kayan("Boyut", "Joystick ve düğmelerin büyüklüğü", "dokBoyut", 70, 150, 5, 100, 100.0))
+	var yb := Button.new(); yb.text = "Kontrol yerleşimini düzenle"; yb.custom_minimum_size = Vector2(0, 42)
+	_dugme(yb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yb.pressed.connect(func(): if _main: _main.kontrol_duzen_ac())
+	dok_k.add_child(yb)
 	var kol := _e("Konsol kolu: sol çubuk hareket · A pas · B şut · RB koş · LB oyuncu değiştir · Start duraklat", 13, SOLUK)
 	kol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dok_k.add_child(kol)
 	var gor_k := _ayar_kart("Görüntü", sag)
@@ -741,6 +745,8 @@ func _ayarlar() -> Control:
 	var hes := HBoxContainer.new(); hes_k.add_child(hes)
 	var hl := _e("Hesap: " + (String(veri.ad) if veri.ad != "" else "—"), 17, METIN); hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hes.add_child(hl)
 	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
+	var gbb := Button.new(); gbb.text = "Geri bildirim gönder"; gbb.custom_minimum_size = Vector2(0, 42)
+	_dugme(gbb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); gbb.pressed.connect(func(): _ac("geribildirim")); hes_k.add_child(gbb)
 	return kay
 
 var _main = null   # main.gd (dinamik zorluk önizlemesi için)
@@ -855,3 +861,65 @@ func _talimat_sec(i: int, deger: String):
 	else: T.erase(str(i))
 	ayarlar.yaz("talimat", T)
 	_ac("talimat")
+
+# ── GERİ BİLDİRİM SAYFASI (ortak.js SahaDestek.geriBildirim ile aynı alanlar: Konu, Mesaj, Geri bildirimlerim) ──
+var _gb_tur := "bug"
+var _gb_metin := ""
+var _gb_liste = null
+func _gb_sayfa() -> Control:
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 10); kay.add_child(v)
+	var ust := HBoxContainer.new(); v.add_child(ust)
+	var geri := Button.new(); geri.text = "‹ Ayarlar"; _dugme(geri, YUZEY2, Color(1, 1, 1, 0.12), METIN, 15); geri.pressed.connect(func(): _ac("ayarlar")); ust.add_child(geri)
+	ust.add_child(_e("   Geri Bildirim Gönder", 17, METIN))
+	var k := _ayar_kart("Konu", v)
+	var a := _e("Bir hata mı buldun, yoksa bir öneri mi var? Yaz; yönetici gönderdiğini görüp inceler, yanıtı burada görünür.", 13, SOLUK)
+	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; k.add_child(a)
+	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 8); k.add_child(th)
+	for t in [["bug", "Hata"], ["suggestion", "Öneri"], ["other", "Diğer"]]:
+		var b := Button.new(); b.text = t[1]; var sec: bool = _gb_tur == t[0]
+		_dugme(b, Color(VURGU, 0.9) if sec else YUZEY2, VURGU if sec else Color(1, 1, 1, 0.12), Color("#06140b") if sec else METIN, 15)
+		b.pressed.connect(func(): _gb_tur = t[0]; _ac("geribildirim"))
+		th.add_child(b)
+	var mk := _ayar_kart("Mesajın", v)
+	var te := TextEdit.new(); te.custom_minimum_size = Vector2(0, 130); te.placeholder_text = "Ne oldu, ne görmek istersin..."; te.text = _gb_metin
+	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	te.text_changed.connect(func(): _gb_metin = te.text.substr(0, 1500))
+	mk.add_child(te)
+	var gon := Button.new(); gon.text = "Gönder"; gon.custom_minimum_size = Vector2(0, 44)
+	_dugme(gon, Color(VURGU, 0.9), VURGU, Color("#06140b"), 16)
+	gon.pressed.connect(_gb_gonder.bind(gon))
+	mk.add_child(gon)
+	var gk := _ayar_kart("Geri bildirimlerim", v)
+	if _gb_liste == null:
+		gk.add_child(_e("Yükleniyor…", 14, SOLUK))
+		_gb_yukle()
+	elif _gb_liste.is_empty():
+		gk.add_child(_e("Henüz geri bildirim göndermedin.", 14, SOLUK))
+	else:
+		for x in _gb_liste.slice(0, 20):
+			var tur_ad: String = {"bug": "Hata", "suggestion": "Öneri"}.get(String(x.get("type", "")), "Diğer")
+			var tarih := Time.get_datetime_string_from_unix_time(int(float(x.get("ts", 0)) / 1000.0) + 3 * 3600).replace("T", " ").substr(0, 16)
+			var l := _e("%s · %s\n%s" % [tur_ad, tarih, String(x.get("text", ""))], 14, METIN); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(l)
+			var y = x.get("adminReply")
+			if y is Dictionary and String(y.get("text", "")) != "":
+				var yl := _e("Yönetici: " + String(y.text), 14, VURGU); yl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(yl)
+			gk.add_child(HSeparator.new())
+	return kay
+
+func _gb_yukle():
+	var l = await veri.geri_bildirimlerim()
+	_gb_liste = l
+	if sekme == "geribildirim": _ac("geribildirim")
+
+func _gb_gonder(b: Button):
+	var m := _gb_metin.strip_edges()
+	if m.length() < 3:
+		b.text = "Önce mesajını yaz"; return
+	b.disabled = true; b.text = "Gönderiliyor…"
+	var ok: bool = await veri.geri_bildirim_gonder(_gb_tur, m)
+	if ok:
+		_gb_metin = ""; _gb_liste = null
+		_ac("geribildirim")
+	else:
+		b.disabled = false; b.text = "Gönderilemedi · bağlantıyı kontrol edip yeniden dene"
