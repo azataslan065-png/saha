@@ -294,3 +294,12 @@ func kart_goster(renk: Color, sure := 1.8):
 	(_kart.material_override as StandardMaterial3D).albedo_color = renk
 	isaret(Vector3(0.15, 1.0, 0.1), Vector3.ZERO, sure)
 	_kart.set_meta("goster", true); _kart.visible = false
+
+# Tekrar (VAR / gol tekrarı): kayıttan konum + hıza uygun koşu/bekleme animasyonu; yavaş çekimde tempo da yavaşlar
+func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
+	position = p; rotation.y = ry; kilit = 0.0
+	if h < 0.6:
+		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
+	else:
+		_kosu_ayari("Kosu", h)
+	ap.speed_scale *= yavas

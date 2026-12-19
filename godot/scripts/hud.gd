@@ -30,6 +30,12 @@ var mesaj_sure := 0.0
 var kond := -1.0             # adım 12b: kontrol edilen oyuncunun kondisyonu (-1: gizli)
 var deg_hak := 5
 var moral := "Normal"
+var var_bant := ""          # adım 8d: VAR bandı (skorun altında)
+var var_alt := ""
+var var_renk := Color("#8b5cf6")
+var var_ekran := false       # tekrar sırasında yayın çerçevesi
+var ekran_etiket := "VAR · TEKRAR"
+var tekrar_gizle := false    # gol tekrarında dokunmatik düğmeler gizli (Pas/Şut ile geçilir)
 
 var _joy_id := -1
 var _joy_merkez := Vector2.ZERO
@@ -134,11 +140,30 @@ func _draw():
 	draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
 	draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
 	draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
+	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
+	if var_ekran:
+		var c := Color("#d8443a")
+		var k := 4.0 * o
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, k)), c); draw_rect(Rect2(Vector2(0, size.y - k), Vector2(size.x, k)), c)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(k, size.y)), c); draw_rect(Rect2(Vector2(size.x - k, 0), Vector2(k, size.y)), c)
+		var et := ekran_etiket
+		var ew := _font.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * o)).x
+		draw_rect(Rect2(Vector2(size.x - ew - 40 * o, 70 * o), Vector2(ew + 22 * o, 26 * o)), c)
+		draw_string(_font, Vector2(size.x - ew - 29 * o, 88 * o), et, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * o), Color.WHITE)
+	if var_bant != "":
+		var bs := int(18 * o); var as_ := int(13 * o)
+		var bw: float = max(_font.get_string_size(var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x, _font.get_string_size(var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_).x) + 86 * o
+		var br := Rect2(Vector2((size.x - bw) * 0.5, 62 * o), Vector2(bw, 52 * o))
+		draw_rect(br, Color(0.04, 0.05, 0.08, 0.9))
+		draw_rect(Rect2(br.position, Vector2(56 * o, br.size.y)), var_renk)
+		draw_string(_font, br.position + Vector2(8 * o, 33 * o), "VAR", HORIZONTAL_ALIGNMENT_CENTER, 40 * o, int(17 * o), Color.WHITE)
+		draw_string(_font, br.position + Vector2(68 * o, 23 * o), var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color.WHITE)
+		draw_string(_font, br.position + Vector2(68 * o, 42 * o), var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_, Color(1, 1, 1, 0.72))
 	# veri durumu (tabelanın altında, küçük)
 	if veri_metni != "":
 		draw_string(_font, r.position + Vector2(4 * o, r.size.y + 18 * o), veri_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * o), Color(1, 1, 1, 0.6))
 	# kontrol edilen oyuncu (sol altta, çubuğun üstünde)
-	if oyuncu_metni != "":
+	if oyuncu_metni != "" and var_bant == "" and not tekrar_gizle:
 		var os := int(17 * o)
 		var ow := _font.get_string_size(oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os).x
 		var orr := Rect2(Vector2(18 * o, size.y - 250 * o), Vector2(ow + 22 * o, 28 * o))
@@ -146,7 +171,7 @@ func _draw():
 		draw_rect(Rect2(orr.position, Vector2(4 * o, orr.size.y)), Color(1.0, 0.85, 0.15))
 		draw_string(_font, orr.position + Vector2(12 * o, 20 * o), oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os, Color(1, 1, 1))
 	# kondisyon kutusu (oyuncu adının üstünde)
-	if kond >= 0.0:
+	if kond >= 0.0 and var_bant == "" and not tekrar_gizle:
 		var kr := Rect2(Vector2(18 * o, size.y - 318 * o), Vector2(150 * o, 62 * o))
 		draw_rect(kr, Color(0.04, 0.06, 0.09, 0.66))
 		var ks := int(11 * o)
@@ -175,6 +200,7 @@ func _draw():
 		var kr := Rect2(Vector2(size.x / 2.0 - 34 * o, size.y * 0.46 - 48 * o), Vector2(68 * o, 96 * o))
 		draw_rect(Rect2(kr.position + Vector2(4, 5) * o, kr.size), Color(0, 0, 0, 0.35 * a))
 		draw_rect(kr, Color(kart_renk.r, kart_renk.g, kart_renk.b, a))
+	if var_bant != "" or tekrar_gizle: return   # VAR incelemesinde ve gol tekrarında dokunmatik kontroller gizli
 	# çubuk
 	var sy: float = clamp(saydam, 0.15, 1.0)
 	if _joy_id != -1:

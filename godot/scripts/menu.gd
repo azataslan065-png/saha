@@ -715,6 +715,8 @@ func _ayarlar() -> Control:
 		var k: float = _main.dinamik_kat()
 		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
 	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
+	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı, kırmızı kart ve kaçırılan ihlalleri inceler", "var", true))
+	mac_k.add_child(_ac_kapa("Gol tekrarı", "Golden sonra yavaş çekim tekrar (Pas ya da Şut ile geçilir)", "tekrar", true))
 	var dok_k := _ayar_kart("Dokunmatik kontroller", sol)
 	dok_k.add_child(_kayan("Tuş hassasiyeti", "Yüksek değer, küçük hareketle tam hız", "dokunmaHassas", 50, 200, 10, 100, 100.0))
 	dok_k.add_child(_kayan("Parlaklık", "Joystick ve düğmelerin görünürlüğü", "dokSaydam", 15, 100, 5, 100, 100.0))
