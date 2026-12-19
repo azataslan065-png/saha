@@ -83,6 +83,7 @@ func _ac(ad: String):
 		"takim": icerik.add_child(_takim())
 		"antrenman": icerik.add_child(_antrenman())
 		"ayarlar": icerik.add_child(_ayarlar())
+		"talimat": icerik.add_child(_talimat_sayfa())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
 # ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
@@ -717,6 +718,11 @@ func _ayarlar() -> Control:
 		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
 	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
 	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı, kırmızı kart ve kaçırılan ihlalleri inceler", "var", true))
+	var tl = ayarlar.al("talimat", {})
+	var tn: int = tl.size() if tl is Dictionary else 0
+	var tb := Button.new(); tb.text = ("%d talimat" % tn) if tn > 0 else "Düzenle"; tb.custom_minimum_size = Vector2(110, 40)
+	_dugme(tb, YUZEY2, Color(1, 1, 1, 0.12), METIN, 15); tb.pressed.connect(func(): _ac("talimat"))
+	mac_k.add_child(_ayar_satir("Oyuncu talimatları", "Bek bindirsin, forvet derine insin… (dizilişteki sıraya göre)", tb))
 	mac_k.add_child(_dongu("Penaltı atışları", "Lig dışı maç berabere biterse", "penAtis", PEN_SECENEK, "kapali"))
 	mac_k.add_child(_ac_kapa("Gol tekrarı", "Golden sonra yavaş çekim tekrar (Pas ya da Şut ile geçilir)", "tekrar", true))
 	var dok_k := _ayar_kart("Dokunmatik kontroller", sol)
@@ -805,3 +811,47 @@ func _dugme(b: Button, z: Color, kenar: Color, yazi: Color, boyut := 17):
 		b.add_theme_color_override(k, yazi)
 	b.add_theme_font_size_override("font_size", int(round(boyut * float(ayarlar.al("yaziOlcek", 1.0)))) if ayarlar else boyut)
 	if not b.has_meta("tus"): b.set_meta("tus", true); b.pressed.connect(func(): get_tree().call_group("ses", "tus"))
+
+# ── OYUNCU TALİMATLARI (saha.html talimatAc / talimatListeHtml): grup başına seçenekler, dizilişteki sıraya uygulanır ──
+const TALIMATLAR := {
+	1: [["", "Dengeli"], ["bindir", "Hücuma bindirsin"], ["geride", "Geride kalsın"]],
+	2: [["", "Dengeli"], ["kutuya", "Ceza sahasına girsin"], ["geride", "Geride kalsın"]],
+	3: [["", "Dengeli"], ["derin", "Derine insin"], ["arkaya", "Savunma arkasına koşsun"]],
+}
+func _talimat_sayfa() -> Control:
+	var KE = preload("res://scripts/kadro_esitle.gd")
+	var diz: String = veri.dizilis() if veri.kendi_kadro_var() else String(ayarlar.al("diz", "4-4-2"))
+	var sl: Array = KE.SAHA_SLOT.get(diz, KE.SAHA_SLOT["4-4-2"])
+	var adlar := []
+	if veri.kendi_kadro_var():
+		var h: Dictionary = veri.kadro_ham()
+		for id in h.ilk11: adlar.append(String(veri.havuz.get(id, {}).get("ad", "")) if id != "" else "")
+	var T = ayarlar.al("talimat", {})
+	if not (T is Dictionary): T = {}
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 10); kay.add_child(v)
+	var ust := HBoxContainer.new(); v.add_child(ust)
+	var geri := Button.new(); geri.text = "‹ Ayarlar"; _dugme(geri, YUZEY2, Color(1, 1, 1, 0.12), METIN, 15); geri.pressed.connect(func(): _ac("ayarlar")); ust.add_child(geri)
+	var bl := _e("   Oyuncu talimatları · Diziliş: %s" % diz, 17, METIN); ust.add_child(bl)
+	for G in [[1, "Savunma"], [2, "Orta saha"], [3, "Hücum"]]:
+		var kart := _ayar_kart(G[1], v)
+		for i in range(1, sl.size()):
+			if KE.mevki_grup(sl[i]) != G[0]: continue
+			var ad: String = adlar[i] if i < adlar.size() and adlar[i] != "" else "Oyuncu %d" % i
+			var soy: String = ad.split(" ")[-1] if ad.strip_edges() != "" else ad
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); kart.add_child(h)
+			var et := _e("%s  %s" % [KE.rakamsiz(String(sl[i])), soy], 15, METIN); et.custom_minimum_size.x = 170; h.add_child(et)
+			for t in TALIMATLAR[G[0]]:
+				var b := Button.new(); b.text = t[1]; var sec: bool = String(T.get(str(i), "")) == t[0]
+				_dugme(b, Color(VURGU, 0.9) if sec else YUZEY2, VURGU if sec else Color(1, 1, 1, 0.12), Color("#06140b") if sec else METIN, 14)
+				b.pressed.connect(_talimat_sec.bind(i, t[0]))
+				h.add_child(b)
+	return kay
+
+func _talimat_sec(i: int, deger: String):
+	var T = ayarlar.al("talimat", {})
+	T = T.duplicate() if T is Dictionary else {}
+	if deger != "": T[str(i)] = deger
+	else: T.erase(str(i))
+	ayarlar.yaz("talimat", T)
+	_ac("talimat")

@@ -167,6 +167,7 @@ func _ready():
 			if a == "--sakat-test": get_tree().create_timer(6.0).timeout.connect(_sakat_test)
 			if a == "--elde-test": get_tree().create_timer(5.0).timeout.connect(_elde_test)
 			if a == "--pen-test": set_meta("pen_test", true); get_tree().create_timer(4.0).timeout.connect(func(): skor = [1, 1]; set_meta("pen_zorla", true); _mac_bitti())
+			if a == "--talimat-test": get_tree().create_timer(4.0).timeout.connect(_talimat_test)
 			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -948,7 +949,24 @@ func _bolge(o, hucum: int) -> Vector3:
 	if o.mevki == "F" and hucum == o.takim:   # forvetler son savunmacı hizasına
 		var son := _son_savunmaci(-o.takim)
 		x = min(x, son - 0.5) if hy(o.takim) > 0 else max(x, son + 0.5)
+	# bireysel talimat (saha.html TALIMATLAR): yalnız kullanıcının takımında, topsuz konumlanmada
+	if o.takim == 1 and not demo and ant_tur == "":
+		var tl := _talimat(o)
+		if tl != "":
+			var d := hy(1); var biz: bool = hucum == 1
+			var bx: float = top.position.x * d
+			if tl == "bindir" and biz: x += d * 14.0; z = (signf(b.z) if b.z != 0.0 else 1.0) * max(abs(z), SAHA_Z - 3.0)
+			elif tl == "geride": x -= d * (8.0 if biz else 2.0)
+			elif tl == "kutuya" and biz and bx > 12.0: x = d * (SAHA_X - 12.0); z *= 0.4
+			elif tl == "derin" and biz: x -= d * 10.0; z *= 0.75
+			elif tl == "arkaya" and biz: x += d * 9.0
 	return Vector3(clamp(x, -50.0, 50.0), 0, clamp(z, -32.0, 32.0))
+
+# talimat: dizilişteki sıraya göre (1-10; kaleci 0), Ayarlar > Maç > Oyuncu talimatları
+func _talimat(o) -> String:
+	var t = ayarlar.al("talimat", {})
+	if not (t is Dictionary) or t.is_empty(): return ""
+	return String(t.get(str(ev.find(o)), ""))
 
 func _son_savunmaci(t: int) -> float:
 	var takim = ev if t == 1 else dep
@@ -3490,3 +3508,11 @@ func _yagis_kur(tur: String, acik: bool):
 	p.preprocess = p.lifetime
 	add_child(p)
 	_yagis[tur] = p
+
+func _talimat_test():
+	var eski = ayarlar.al("talimat", {})
+	top.position = Vector3(hy(1) * 20.0, 0.11, 5.0)
+	for t in [{}, {"1": "bindir", "4": "geride", "9": "derin", "10": "arkaya", "7": "kutuya"}]:
+		ayarlar.yaz("talimat", t)
+		print("TALIMAT %s" % [[1, 4, 7, 9, 10].map(func(i): return "%d:%s x=%.1f z=%.1f" % [i, _talimat(ev[i]), _bolge(ev[i], 1).x * hy(1), _bolge(ev[i], 1).z])])
+	ayarlar.yaz("talimat", eski)
