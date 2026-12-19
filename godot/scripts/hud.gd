@@ -35,6 +35,7 @@ var var_alt := ""
 var var_renk := Color("#8b5cf6")
 var var_ekran := false       # tekrar sırasında yayın çerçevesi
 var ekran_etiket := "VAR · TEKRAR"
+var pen_tablo := {}          # penaltı atışları tablosu: a, b (true/false listeleri), baslik, ev, dep
 var tekrar_gizle := false    # gol tekrarında dokunmatik düğmeler gizli (Pas/Şut ile geçilir)
 
 var _joy_id := -1
@@ -159,6 +160,23 @@ func _draw():
 		draw_string(_font, br.position + Vector2(8 * o, 33 * o), "VAR", HORIZONTAL_ALIGNMENT_CENTER, 40 * o, int(17 * o), Color.WHITE)
 		draw_string(_font, br.position + Vector2(68 * o, 23 * o), var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color.WHITE)
 		draw_string(_font, br.position + Vector2(68 * o, 42 * o), var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_, Color(1, 1, 1, 0.72))
+	# penaltı atışları tablosu (saha.html penTablo): ekranın üstünde ortada
+	if not pen_tablo.is_empty():
+		var n: int = max(5, max(pen_tablo.a.size(), pen_tablo.b.size()))
+		var hs := int(14 * o); var ad_w := 92 * o; var top_w := 22 * o
+		var pw: float = ad_w + n * top_w + 50 * o
+		var pr := Rect2(Vector2((size.x - pw) * 0.5, 120 * o), Vector2(pw, 86 * o))
+		draw_rect(pr, Color(0.04, 0.05, 0.08, 0.88))
+		draw_string(_font, pr.position + Vector2(0, 20 * o), String(pen_tablo.baslik), HORIZONTAL_ALIGNMENT_CENTER, pw, int(15 * o), Color(0.61, 0.88, 0.36))
+		for satir in 2:
+			var l: Array = pen_tablo.a if satir == 0 else pen_tablo.b
+			var y: float = pr.position.y + (44 + satir * 28) * o
+			draw_string(_font, Vector2(pr.position.x + 10 * o, y), String(pen_tablo.ev if satir == 0 else pen_tablo.dep).substr(0, 9), HORIZONTAL_ALIGNMENT_LEFT, ad_w - 14 * o, hs, Color.WHITE)
+			for i in n:
+				var c := Vector2(pr.position.x + ad_w + i * top_w + 8 * o, y - 5 * o)
+				if i < l.size(): draw_circle(c, 7 * o, Color("#2fae7a") if l[i] else Color("#d8443a"))
+				else: draw_arc(c, 7 * o, 0, TAU, 20, Color(1, 1, 1, 0.35), 1.5 * o, true)
+			draw_string(_font, Vector2(pr.position.x + pw - 30 * o, y), str(l.count(true)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * o), Color.WHITE)
 	# veri durumu (tabelanın altında, küçük)
 	if veri_metni != "":
 		draw_string(_font, r.position + Vector2(4 * o, r.size.y + 18 * o), veri_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * o), Color(1, 1, 1, 0.6))

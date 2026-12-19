@@ -40,6 +40,12 @@ func _skor_satiri() -> Control:
 	h.add_child(_e(ana.ev_ad, 22, METIN))
 	h.add_child(_e("%d - %d" % [ana.skor[0], ana.skor[1]], 30, METIN))
 	h.add_child(_e(ana.dep_ad, 22, METIN))
+	if ana.PEN.has("sonuc"):   # beraberlikte penaltılar
+		var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(h)
+		var pl := _e("Penaltılar %d - %d" % [ana.PEN.sonuc[0], ana.PEN.sonuc[1]], 16, SOLUK); pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(pl)
+		return v
 	return h
 
 # ── DURAKLATMA ──

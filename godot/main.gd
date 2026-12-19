@@ -166,6 +166,7 @@ func _ready():
 			if a == "--kond-olc": set_meta("kond_olc", [0.0, 0.0, 0.0])
 			if a == "--sakat-test": get_tree().create_timer(6.0).timeout.connect(_sakat_test)
 			if a == "--elde-test": get_tree().create_timer(5.0).timeout.connect(_elde_test)
+			if a == "--pen-test": set_meta("pen_test", true); get_tree().create_timer(4.0).timeout.connect(func(): skor = [1, 1]; set_meta("pen_zorla", true); _mac_bitti())
 			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -433,6 +434,9 @@ func _gol_oldu(taraf: int):
 	if durum != "oyun": return
 	if ant_tur in HRK_TURLER: _hrk_kale_cikis(true); return
 	if ant_tur != "": _ant_gol = true; return
+	if not PEN.is_empty():
+		if PEN.faz == "ucusta" or PEN.faz == "hazir": _pen_sonuc("gol")
+		return
 	var atan: int = taraf * yon_k               # o kaleye hücum eden takım
 	var son = top.son_dokunan
 	if _dolayli != null and son == _dolayli:      # dolaylı serbest vuruştan doğrudan gol olmaz: kale vuruşu
@@ -496,6 +500,9 @@ func _out_oldu(p: Vector3, son):
 		return
 	if ant_tur != "" and not _ant_kuruluyor:
 		if ANT.faz == "ucusta" or ANT.faz == "hazir": _ant_sonuc("direk" if _ant_direk else "disari")
+		return
+	if not PEN.is_empty():
+		if PEN.faz == "ucusta" or PEN.faz == "hazir": _pen_sonuc("disari")
 		return
 	_ist["out"] += 1
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null
@@ -598,6 +605,7 @@ func _physics_process(dt: float):
 			if not q.dis: _oyist(q, "sn", dt)
 	if ant_tur in HRK_TURLER: _hrk_adim(dt)
 	elif ant_tur != "": _ant_adim(dt)
+	elif not PEN.is_empty(): _pen_atis_adim(dt)
 	_kamera(dt)
 	if kontrol != null:
 		halka.position = Vector3(kontrol.position.x, 0.03, kontrol.position.z)
@@ -1412,7 +1420,7 @@ func _yon_ayarla(k: int):
 func _mac_sifirla():
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = []; faul_cd = 0.0; oyist = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = []; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0; _son_d = null; _onceki_d = null; _son_sut_takim = 0
 	deg_hak = {1: 5, -1: 5}; deg_kuyruk = []; cikanlar = {1: [], -1: []}; _kay_cd = {}
 	for o in oyuncular:
@@ -1444,6 +1452,7 @@ func _saat_metni() -> String:
 
 func _saat_adim(dt: float):
 	if ant_tur != "": return       # antrenmanda süre ve devre yok
+	if not PEN.is_empty() and PEN.faz != "bitti": return   # penaltı atışlarında saat durur
 	var durdu := durum == "duran" or durum == "gol" or durum == "var" or durum == "tekrar"
 	if durum == "oyun" or durdu:
 		sure += dt
@@ -1505,6 +1514,7 @@ func _ikinci_yari():
 	ses.tribun(0.18, 5.0); ses.stat_anons(["_ikinci"], true); _s("ikinci")
 
 func _mac_bitti():
+	if _pen_atis_gerekli(): _pen_atis_baslat(); return
 	var ek_dk := int(round(uzatma / HALF * 45.0))
 	if not olaylar.any(func(o): return o.type == "extra_time" and o.half == 2):
 		olaylar.append({"type": "extra_time", "min": 90, "extraMin": ek_dk, "half": 2, "player": "", "player2": "", "team": "home"})
@@ -1735,6 +1745,7 @@ func _duran_baslat(tur: String, takim: int, nokta: Vector3, dolayli := false):
 		if o.dis or o.mevki == "K": continue
 		var dd: float = o.position.distance_to(nokta)
 		if tur == "penalti" and o.mevki == "F": dd -= 30.0                            # penaltıyı forvet kullanır
+		if has_meta("pen_atici") and o == get_meta("pen_atici"): dd -= 1000.0         # penaltı atışlarında sıradaki atıcı
 		if dd < ed: ed = dd; en = o
 	if en == null: return
 	duran_oyuncu = en
@@ -3302,3 +3313,105 @@ func _gol_tekrar_adim(dt: float):
 	var c: Vector3 = k.t
 	var xs: float = sign(c.x) if abs(c.x) > 1.0 else 1.0
 	TEK.kam = [Vector3(c.x - xs * 7.0, 3.4, c.z + (8.5 if c.z < 10.0 else -8.5)), c + Vector3(0, 0.4, 0)]
+
+# ═════════ BERABERLİKTE PENALTI ATIŞLARI (saha.html PEN / penAtis*) ═════════
+# Lig dışı maç berabere biterse (Ayarlar > Penaltı atışları seçimine göre) takımlar sırayla 5'er atış kullanır; yetişemeyecek
+# duruma düşen olursa erken biter; sonra tek atışlık sudden death. Atıcılar şut gücüne göre sıralanır. Rakip atarken kaleyi sen korursun.
+# Skor değişmez (maç berabere kayıtlı kalır); sonuç maç sonu ekranında "Penaltılar 4 - 3".
+var PEN := {}
+func _pen_atis_gerekli() -> bool:
+	if not PEN.is_empty() or skor[0] != skor[1] or ant_tur != "" or demo: return false
+	var tur := String(get_meta("mac_tur", ""))
+	if tur == "serbest" or tur == "lig": return false
+	var s := String(ayarlar.al("penAtis", "kapali"))
+	if has_meta("pen_zorla"): s = "hepsi"
+	var arkadas: bool = tur == "arkadas"
+	return s == "hepsi" or (s == "arkadas" and arkadas) or (s == "rastgele" and not arkadas)
+
+func _pen_atis_baslat():
+	PEN = {"a": [], "b": [], "sira": 0, "faz": "ara", "t": -1.4, "atici_sira": {1: 0, -1: 0}, "ani": false, "istat": istat.duplicate(true)}
+	ses.duduk(true)
+	_s("penSeriBas")
+	hud.pen_tablo = {"a": [], "b": [], "baslik": "PENALTILAR", "ev": ev_ad, "dep": dep_ad}
+	if has_meta("dyaz") or has_meta("pen_test"): print("PEN basla")
+
+func _pen_atici_sec(t: int):
+	var l := (ev if t == 1 else dep).filter(func(q): return q.mevki != "K" and not q.dis)
+	l.sort_custom(func(x, y): return x.nSut > y.nSut)
+	if l.is_empty(): return null
+	var i: int = PEN.atici_sira[t]; PEN.atici_sira[t] = i + 1
+	return l[i % l.size()]
+
+func _pen_atis_kur():
+	var t: int = 1 if PEN.sira % 2 == 0 else -1
+	top.golde = false; top.disarida = false
+	for o in oyuncular:
+		if o.dis: continue
+		o.position = o.taban; o.hiz = Vector3.ZERO; o.kayiyor = 0.0; o.dalis = 0.0; o.vurus_bekle = 0.0
+	var atici = _pen_atici_sec(t)
+	if atici == null: _pen_atis_bitir(); return
+	set_meta("pen_atici", atici)
+	_duran_baslat("penalti", t, Vector3(hy(t) * (SAHA_X - 11.0), 0, 0))
+	remove_meta("pen_atici")
+	if t == -1 and not has_meta("oto"):   # rakip atarken kontrol kendi kalecinde
+		for q in ev:
+			if q.mevki == "K": kontrol = q
+	PEN.faz = "hazir"; PEN.t = 0.0; PEN.duran_vardi = durum == "duran"; PEN.atici = atici; PEN.gk_dokundu = false
+
+func _pen_atis_adim(dt: float):
+	PEN.t += dt
+	match PEN.faz:
+		"ara":
+			if PEN.t > 0.0: _pen_atis_kur()
+		"hazir":
+			if durum == "duran": PEN.duran_vardi = true
+			if PEN.duran_vardi and durum != "duran": PEN.faz = "ucusta"; PEN.t = 0.0; return
+			if PEN.t > 40.0: _pen_sonuc("zaman")
+		"ucusta":
+			if top.sahip != null and top.sahip.mevki == "K": _pen_sonuc("kurtaris"); return
+			var sd = top.son_dokunan
+			if sd != null and sd.mevki == "K": PEN.gk_dokundu = true
+			elif sd != null and (sd != PEN.atici or PEN.gk_dokundu): _pen_sonuc("kurtaris" if PEN.gk_dokundu else "kesildi"); return
+			var hiz := Vector2(top.hiz.x, top.hiz.z).length()
+			if PEN.t > 0.8 and hiz < 1.2 and top.position.y < 0.4: _pen_sonuc("kurtaris" if PEN.gk_dokundu else "kesildi"); return
+			if PEN.t > 3.5: _pen_sonuc("zaman")
+		"sonuc":
+			if PEN.t > 1.8:
+				if _pen_karar(): _pen_atis_bitir()
+				else: PEN.faz = "ara"; PEN.t = 0.0
+
+func _pen_sonuc(s: String):
+	if PEN.faz != "ucusta" and PEN.faz != "hazir": return
+	var gol := s == "gol"
+	(PEN.a if PEN.sira % 2 == 0 else PEN.b).append(gol)
+	PEN.sira += 1; PEN.faz = "sonuc"; PEN.t = 0.0
+	top.hiz = Vector3.ZERO; durum = "duran"; durum_sure = 99.0   # top oynanmaz
+	if gol: ses.tribun(0.25, 1.8)
+	var et: String = "GOL!" if gol else ({"kurtaris": "KURTARIŞ!", "disari": "DIŞARI"}.get(s, "KAÇTI"))
+	hud.pen_tablo = {"a": PEN.a, "b": PEN.b, "baslik": et, "ev": ev_ad, "dep": dep_ad}
+	_s("penSeriGol" if gol else ("penSeriKurtaris" if s == "kurtaris" else "penSeriKacti"))
+	if not PEN.ani and PEN.a.size() == 5 and PEN.b.size() == 5 and not _pen_karar(): PEN.ani = true; _s("penSeriAni")
+	if has_meta("dyaz") or has_meta("pen_test"): print("PEN atis %d %s a=%s b=%s" % [PEN.sira, s, PEN.a, PEN.b])
+
+# true: atışlar bitti. 5'er atış içinde biri yetişemezse erken biter; sonra çiftler halinde tek atış.
+func _pen_karar() -> bool:
+	var na: int = PEN.a.size(); var nb: int = PEN.b.size()
+	var ga: int = PEN.a.count(true); var gb: int = PEN.b.count(true)
+	if na <= 5 and nb <= 5:
+		if ga > gb + (5 - nb) or gb > ga + (5 - na): return true
+		if na == 5 and nb == 5: return ga != gb
+		return false
+	return na == nb and ga != gb
+
+func _pen_atis_bitir():
+	var ga: int = PEN.a.count(true); var gb: int = PEN.b.count(true)
+	PEN.sonuc = [ga, gb]; PEN.faz = "bitti"
+	istat = PEN.istat   # atışlar maç istatistiğine yazılmaz
+	_s("penSeriBitti")
+	hud.pen_tablo = {"a": PEN.a, "b": PEN.b, "baslik": "%s KAZANDI" % (ev_ad if ga > gb else dep_ad), "ev": ev_ad, "dep": dep_ad}
+	if has_meta("dyaz") or has_meta("pen_test"): print("PEN bitti %d-%d" % [ga, gb])
+	get_tree().create_timer(1.8).timeout.connect(_pen_mac_bitir)
+
+func _pen_mac_bitir():
+	hud.pen_tablo = {}
+	_mac_bitti()

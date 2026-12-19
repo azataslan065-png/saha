@@ -669,6 +669,7 @@ func _kart(baslik: String, alt: String, acik: bool, f: Callable, gen := 0.0) -> 
 # AYARLAR (saha.html sayAyarCiz): Ses · Maç · Dokunmatik kontroller · Görüntü · Hesap. Yalnız Godot sürümünde etkisi olan ayarlar;
 # hava, VAR, gol tekrarı, beraberlikte penaltı ve oyuncu talimatları o özellikler gelince eklenir.
 const ZORLUK := [[0.9, "Kolay"], [1.0, "Normal"], [1.12, "Zor"]]
+const PEN_SECENEK := [["kapali", "Kapalı"], ["arkadas", "Arkadaş maçında"], ["rastgele", "Rastgele / hızlı maçta"], ["hepsi", "İkisinde de"]]
 const KAMERA_MODLAR := [["yayin", "Yayın"], ["yakin", "Yakın"], ["arkadan", "Arkadan"], ["kus", "Kuşbakışı"]]
 const AGIRLIK := [[-6, "Savunma"], [0, "Dengeli"], [7, "Hücum"]]
 const BASKI := [[0, "Düşük"], [7, "Orta"], [13, "Yüksek"]]
@@ -716,6 +717,7 @@ func _ayarlar() -> Control:
 		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
 	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
 	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı, kırmızı kart ve kaçırılan ihlalleri inceler", "var", true))
+	mac_k.add_child(_dongu("Penaltı atışları", "Lig dışı maç berabere biterse", "penAtis", PEN_SECENEK, "kapali"))
 	mac_k.add_child(_ac_kapa("Gol tekrarı", "Golden sonra yavaş çekim tekrar (Pas ya da Şut ile geçilir)", "tekrar", true))
 	var dok_k := _ayar_kart("Dokunmatik kontroller", sol)
 	dok_k.add_child(_kayan("Tuş hassasiyeti", "Yüksek değer, küçük hareketle tam hız", "dokunmaHassas", 50, 200, 10, 100, 100.0))
