@@ -283,11 +283,37 @@ func _kol(_dt: float):
 	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 	if _joy_id == -1 and j.length() > 0.2: joy = j.limit_length(1.0); set_meta("kol_joy", true)
 	elif _joy_id == -1 and has_meta("kol_joy"): joy = Vector2.ZERO; remove_meta("kol_joy")
-	for e in [[JOY_BUTTON_A, "pas"], [JOY_BUTTON_B, "sut"], [JOY_BUTTON_RIGHT_SHOULDER, "kos"], [JOY_BUTTON_LEFT_SHOULDER, "deg"], [JOY_BUTTON_START, "yen"]]:
-		var b := Input.is_joy_button_pressed(0, e[0])
-		if b != _kol_once.get(e[1], false):
-			_kol_once[e[1]] = b
-			_bas(e[1], b)
+	if kol_dinle != "":   # tuş atama: yeni basılan ilk tuş / tetik
+		for i in KOL_TUSLAR:
+			var b2 := _kol_basili(i)
+			if b2 and not _kol_dinle_once.get(i, false):
+				var e2 := kol_dinle; kol_dinle = ""
+				emit_signal("kol_atandi", e2, i); _kol_dinle_once.clear(); return
+			_kol_dinle_once[i] = b2
+		return
+	for ey in kol_harita:
+		var b := _kol_basili(int(kol_harita[ey]))
+		if b != _kol_once.get(ey, false):
+			_kol_once[ey] = b
+			_bas(ey, b)
+
+# Kol tuş ataması (saha.html KOL_EYLEMLER / KOL_VARSAYILAN; Godot tuş numaraları; 100 = LT, 101 = RT tetikleri)
+const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
+const KOL_TUSLAR := [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 100, 101]
+const KOL_TUS_ADI := {0: "A / ✕", 1: "B / ○", 2: "X / □", 3: "Y / △", 4: "Back / Select", 6: "Start", 7: "Sol çubuk (L3)", 8: "Sağ çubuk (R3)",
+	9: "LB / L1", 10: "RB / R1", 11: "Yukarı", 12: "Aşağı", 13: "Sol", 14: "Sağ", 100: "LT / L2", 101: "RT / R2"}
+var kol_harita := KOL_VARSAYILAN.duplicate()
+var kol_dinle := ""
+var _kol_dinle_once := {}
+signal kol_atandi(eylem: String, tus: int)
+func _kol_basili(i: int) -> bool:
+	if i < 0: return false
+	if i == 100: return Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.5
+	if i == 101: return Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.5
+	return Input.is_joy_button_pressed(0, i)
+
+static func kol_tus_adi(i) -> String:
+	return KOL_TUS_ADI.get(int(i), "Tuş %d" % int(i)) if i != null and int(i) >= 0 else "—"
 
 
 # ── KONTROL YERLEŞİMİ DÜZENLEME (saha.html dokDuzenAc) ──

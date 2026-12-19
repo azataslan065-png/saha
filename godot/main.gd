@@ -1361,6 +1361,10 @@ func _ayar_uygula():
 		hud.hassas = float(ayarlar.al("dokunmaHassas", 1.0)); hud.saydam = float(ayarlar.al("dokSaydam", 1.0)); hud.boyut = float(ayarlar.al("dokBoyut", 1.0))
 		var dz = ayarlar.al("dokDuzen", {})
 		if not hud.duzen_modu: hud.duzen = dz if dz is Dictionary else {}
+		var kt = ayarlar.al("kolTus", {})
+		hud.kol_harita = hud.KOL_VARSAYILAN.duplicate()
+		if kt is Dictionary:
+			for k in kt: if hud.kol_harita.has(k): hud.kol_harita[k] = int(kt[k])
 	var q: String = ayarlar.al("kalite", "orta")
 	if gunes:
 		gunes.shadow_enabled = q != "dusuk" or true

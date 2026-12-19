@@ -85,6 +85,7 @@ func _ac(ad: String):
 		"ayarlar": icerik.add_child(_ayarlar())
 		"talimat": icerik.add_child(_talimat_sayfa())
 		"geribildirim": icerik.add_child(_gb_sayfa())
+		"kol": icerik.add_child(_kol_sayfa())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
 # ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
@@ -735,6 +736,9 @@ func _ayarlar() -> Control:
 	dok_k.add_child(yb)
 	var kol := _e("Konsol kolu: sol çubuk hareket · A pas · B şut · RB koş · LB oyuncu değiştir · Start duraklat", 13, SOLUK)
 	kol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dok_k.add_child(kol)
+	var kb := Button.new(); kb.text = "Kol tuşlarını ata"; kb.custom_minimum_size = Vector2(0, 42)
+	_dugme(kb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); kb.pressed.connect(func(): _ac("kol"))
+	dok_k.add_child(kb)
 	var gor_k := _ayar_kart("Görüntü", sag)
 	gor_k.add_child(_dongu("Hava", "Gökyüzü, ışık ve yağış", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
 	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
@@ -923,3 +927,52 @@ func _gb_gonder(b: Button):
 		_ac("geribildirim")
 	else:
 		b.disabled = false; b.text = "Gönderilemedi · bağlantıyı kontrol edip yeniden dene"
+
+# ── KOL TUŞ ATAMASI (saha.html kolAtamaEkran): eyleme dokun → koldaki bir tuşa bas ──
+const KOL_EYLEMLER := [["pas", "Pas (rakipteyken baskı)"], ["sut", "Şut (basılı tut = güç; rakipteyken kayarak müdahale)"], ["kos", "Koş (basılı tut)"],
+	["deg", "Oyuncu değiştir"], ["yen", "Duraklat / devam et"], ["kam", "Kamera açısı"]]
+var _kol_dinlenen := ""
+func _kol_sayfa() -> Control:
+	var hud = _main.hud if _main else null
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 10); kay.add_child(v)
+	var ust := HBoxContainer.new(); v.add_child(ust)
+	var geri := Button.new(); geri.text = "‹ Ayarlar"; _dugme(geri, YUZEY2, Color(1, 1, 1, 0.12), METIN, 15)
+	geri.pressed.connect(func(): _kol_dinlenen = ""; if hud: hud.kol_dinle = ""; _ac("ayarlar")); ust.add_child(geri)
+	ust.add_child(_e("   Kol tuş ataması", 17, METIN))
+	var k := _ayar_kart("Maç", v)
+	var bagli: bool = not Input.get_connected_joypads().is_empty()
+	var dl := _e(("Kol bağlı: " + Input.get_joy_name(0)) if bagli else "Kol bağlı değil — bağlayıp bir tuşa bas.", 13, SOLUK)
+	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; k.add_child(dl)
+	k.add_child(_e("Hareket: sol çubuk", 13, SOLUK))
+	for e in KOL_EYLEMLER:
+		var b := Button.new(); b.custom_minimum_size = Vector2(0, 44); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var dinle: bool = _kol_dinlenen == e[0]
+		var tus: String = "Bir tuşa bas…" if dinle else (hud.kol_tus_adi(hud.kol_harita.get(e[0], -1)) if hud else "—")
+		b.text = "%s      [ %s ]" % [e[1], tus]
+		_dugme(b, Color("#f5c542", 0.2) if dinle else YUZEY2, Color("#f5c542") if dinle else Color(1, 1, 1, 0.12), METIN, 15)
+		b.pressed.connect(_kol_dinle_bas.bind(e[0]))
+		k.add_child(b)
+	var sf := Button.new(); sf.text = "Varsayılana dön"; sf.custom_minimum_size = Vector2(0, 42)
+	_dugme(sf, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); sf.pressed.connect(func(): ayarlar.yaz("kolTus", {}); _ac("kol"))
+	k.add_child(sf)
+	if hud and not hud.kol_atandi.is_connected(_kol_atandi): hud.kol_atandi.connect(_kol_atandi)
+	return kay
+
+func _kol_dinle_bas(eylem: String):
+	_kol_dinlenen = eylem
+	if _main: _main.hud.kol_dinle = eylem
+	_ac("kol")
+
+func _kol_atandi(eylem: String, tus: int):
+	_kol_dinlenen = ""
+	var T = ayarlar.al("kolTus", {})
+	T = T.duplicate() if T is Dictionary else {}
+	for k in T.keys():   # aynı tuş başka eylemdeyse oradan kaldırılır (çakışma olmasın)
+		if int(T[k]) == tus and k != eylem: T.erase(k)
+	var hv: Dictionary = _main.hud.KOL_VARSAYILAN
+	for k in hv:
+		if k != eylem and int(hv[k]) == tus and not T.has(k): T[k] = -1
+	T[eylem] = tus
+	ayarlar.yaz("kolTus", T)
+	if sekme == "kol": _ac("kol")
