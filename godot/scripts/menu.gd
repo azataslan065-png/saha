@@ -929,7 +929,8 @@ func _gb_gonder(b: Button):
 		b.disabled = false; b.text = "Gönderilemedi · bağlantıyı kontrol edip yeniden dene"
 
 # ── KOL TUŞ ATAMASI (saha.html kolAtamaEkran): eyleme dokun → koldaki bir tuşa bas ──
-const KOL_EYLEMLER := [["pas", "Pas (rakipteyken baskı)"], ["sut", "Şut (basılı tut = güç; rakipteyken kayarak müdahale)"], ["kos", "Koş (basılı tut)"],
+const KOL_EYLEMLER := [["pas", "Pas (rakip kalemize yakınken: kaleciyi öne çıkar)"], ["sut", "Şut (basılı tut = güç; rakipteyken baskı)"], ["kos", "Koş (basılı tut)"],
+	["mud", "Müdahale (top bizdeyken çalım)"], ["kay", "Kayarak müdahale (top bizdeyken ara pas)"],
 	["deg", "Oyuncu değiştir"], ["yen", "Duraklat / devam et"], ["kam", "Kamera açısı"]]
 var _kol_dinlenen := ""
 func _kol_sayfa() -> Control:

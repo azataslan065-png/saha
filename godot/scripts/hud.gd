@@ -30,13 +30,19 @@ var mesaj_sure := 0.0
 var kond := -1.0             # adım 12b: kontrol edilen oyuncunun kondisyonu (-1: gizli)
 var deg_hak := 5
 var moral := "Normal"
-var kamera_bas := false
+var kamera_bas := false      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
+var etiket := {"sut": "ŞUT", "pas": "PAS", "mud": "MÜDAHALE", "kay": "KAY"}   # duruma göre: Baskı / Kaleci / Çalım / Ara pas
+var mud_bas := false
+var kay_bas := false
+var sut_tur := "normal"      # şut düğmesinden bırakırken kaydırma: yukarı aşırtma, yana plase, aşağı kontrollü
+var _sut_bas_yer := Vector2.ZERO
+var _klv_once := {}
 var duzen := {}              # dokDuzen: düğme kimliği → {x, y} ekran oranı (saha.html DOK_OGELER)
 var duzen_modu := false      # Kontrol yerleşimini düzenle ekranı
 var _duzen_tmp := {}
 var _surukle := ""
 signal duzen_bitti(kaydet: bool, veri: Dictionary)
-const DUZEN_OGELER := ["stick", "sut", "pas", "kos", "deg"]      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
+const DUZEN_OGELER := ["stick", "sut", "pas", "kos", "mud", "kay"]      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
 var var_bant := ""          # adım 8d: VAR bandı (skorun altında)
 var var_alt := ""
 var var_renk := Color("#8b5cf6")
@@ -72,13 +78,19 @@ func _stick_yer() -> Vector2:
 func _dugmeler_varsayilan() -> Dictionary:
 	var s := size
 	var o: float = clamp(s.y / 600.0, 0.8, 1.6) * boyut
+	var k: float = clamp(s.y / 400.0, 0.8, 2.4) * boyut      # saha.html CSS pikseli
+	var kap := Vector2(s.x - 14.0 * k - 200.0 * k, s.y - 14.0 * k - 200.0 * k)   # #tbtns sol-üst köşe
+	var E: Dictionary = etiket
+	var ks := "ATLA" if kaleci else ""
+	# [merkez, yarıçap, etiket, dolgu, kenar]
 	return {
-		"sut": [Vector2(s.x - 105 * o, s.y - 105 * o), 60 * o, "ATLA" if kaleci else ("KAY" if savunma else "ŞUT"), Color(0.94, 0.33, 0.3)],
-		"pas": [Vector2(s.x - 235 * o, s.y - 68 * o), 48 * o, "ATLA" if kaleci else ("BASKI" if savunma else "PAS"), Color(0.18, 0.75, 0.44)],
-		"kos": [Vector2(s.x - 78 * o, s.y - 238 * o), 42 * o, "KOŞ", Color(0.95, 0.75, 0.2)],
-		"deg": [Vector2(s.x - 205 * o, s.y - 195 * o), 36 * o, "DEĞİŞ", Color(0.35, 0.6, 0.95)],
-		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.6, 0.6, 0.65)],
-		"kam": [Vector2(s.x - 92 * o, 38 * o), 22 * o, "KAM", Color(0.6, 0.6, 0.65)],
+		"sut": [kap + Vector2(157, 69) * k, 43.0 * k, ks if ks != "" else String(E.get("sut", "ŞUT")), Color(0.247, 0.541, 0.271, 0.92), Color(1, 1, 1, 0.0)],
+		"kos": [kap + Vector2(152, 160) * k, 40.0 * k, "KOŞ", Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
+		"pas": [kap + Vector2(37, 81) * k, 37.0 * k, ks if ks != "" else String(E.get("pas", "PAS")), Color(0.07, 0.11, 0.09, 0.84), Color(0.247, 0.541, 0.271, 0.75)],
+		"mud": [kap + Vector2(46, 158) * k, 36.0 * k, String(E.get("mud", "MÜDAHALE")), Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
+		"kay": [kap + Vector2(35, 11) * k, 31.0 * k, String(E.get("kay", "KAY")), Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
+		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.08, 0.1, 0.12, 0.6), Color(0.6, 0.6, 0.65, 0.9)],
+		"kam": [Vector2(s.x - 92 * o, 38 * o), 22 * o, "KAM", Color(0.08, 0.1, 0.12, 0.6), Color(0.6, 0.6, 0.65, 0.9)],
 	}
 
 func _input(e):
@@ -89,6 +101,7 @@ func _input(e):
 			var hangi := _dugme_bul(e.position)
 			if hangi != "":
 				_dugme_id[e.index] = hangi
+				if hangi == "sut": _sut_bas_yer = e.position
 				_bas(hangi, true)
 			elif _stick_bolgesi(e.position) and _joy_id == -1:
 				_joy_id = e.index; _joy_merkez = e.position; _joy_uc = e.position; joy = Vector2.ZERO
@@ -96,6 +109,10 @@ func _input(e):
 			if e.index == _joy_id:
 				_joy_id = -1; joy = Vector2.ZERO
 			if _dugme_id.has(e.index):
+				if _dugme_id[e.index] == "sut":   # saha.html ŞUT TÜRÜ: yukarı = aşırtma, aşağı = kontrollü, yana = plase
+					var dd: Vector2 = e.position - _sut_bas_yer
+					var es: float = 30.0 * clamp(size.y / 400.0, 0.8, 2.4)
+					sut_tur = "asirtma" if (dd.y < -es and abs(dd.y) > abs(dd.x)) else ("kontrollu" if (dd.y > es and abs(dd.y) > abs(dd.x)) else ("plase" if abs(dd.x) > es else "normal"))
 				_bas(_dugme_id[e.index], false); _dugme_id.erase(e.index)
 		queue_redraw()
 	elif e is InputEventScreenDrag:
@@ -126,6 +143,8 @@ func _bas(ad: String, basili: bool):
 		"deg": if basili: degistir_bas = true
 		"yen": if basili: yeniden_bas = true
 		"kam": if basili: kamera_bas = true
+		"mud": if basili: mud_bas = true
+		"kay": if basili: kay_bas = true
 
 # Masaüstünde denemek için klavye (WASD/oklar, Boşluk şut, J pas, Shift koş, Q değiş)
 func klavye(dt: float):
@@ -139,6 +158,12 @@ func klavye(dt: float):
 	if sp and not sut_basili: sut_basili = true; sut_sure = 0.0; set_meta("klv", true)
 	elif not sp and sut_basili and has_meta("klv"): remove_meta("klv"); sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
 	if sut_basili: sut_sure += dt
+	# diğer tuşlar (saha.html klavye: J pas, Shift koş, Q değiştir, K müdahale/çalım, L kay/ara pas)
+	for t in [[KEY_J, "pas"], [KEY_Q, "deg"], [KEY_K, "mud"], [KEY_L, "kay"], [KEY_SHIFT, "kos"]]:
+		var b: bool = Input.is_physical_key_pressed(t[0])
+		if b != _klv_once.get(t[1], false):
+			_klv_once[t[1]] = b
+			_bas(t[1], b)
 
 func _process(dt):
 	if size != get_viewport_rect().size: size = get_viewport_rect().size
@@ -265,11 +290,12 @@ func _draw():
 	for k in D:
 		var d = D[k]
 		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
-		var renk: Color = d[3]
 		var a2: float = 1.0 if k == "yen" or k == "kam" else sy
-		draw_circle(d[0], d[1], Color(renk.r, renk.g, renk.b, (0.55 if basili else 0.28) * a2))
-		draw_arc(d[0], d[1], 0, TAU, 48, Color(renk.r, renk.g, renk.b, 0.9 * a2), 2.5 * o, true)
-		var ls := int(d[1] * (0.42 if k != "yen" else 0.9)) if k != "kam" else int(d[1] * 0.5)
+		var dolgu: Color = d[3]; var kenar: Color = d[4]
+		if basili: dolgu = dolgu.lightened(0.25)
+		draw_circle(d[0], d[1], Color(dolgu.r, dolgu.g, dolgu.b, dolgu.a * a2))
+		if kenar.a > 0.0: draw_arc(d[0], d[1], 0, TAU, 48, Color(kenar.r, kenar.g, kenar.b, kenar.a * a2), 1.5 * o, true)
+		var ls := int(d[1] * 0.9) if k == "yen" else (int(d[1] * 0.5) if k == "kam" else int(clamp(d[1] * 0.36, 10.0, 22.0) * (0.82 if String(d[2]).length() > 6 else 1.0)))
 		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95 * a2))
 		if k == "sut" and sut_basili:   # güç çubuğu
@@ -298,7 +324,7 @@ func _kol(_dt: float):
 			_bas(ey, b)
 
 # Kol tuş ataması (saha.html KOL_EYLEMLER / KOL_VARSAYILAN; Godot tuş numaraları; 100 = LT, 101 = RT tetikleri)
-const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
+const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "mud": JOY_BUTTON_X, "kay": JOY_BUTTON_Y, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
 const KOL_TUSLAR := [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 100, 101]
 const KOL_TUS_ADI := {0: "A / ✕", 1: "B / ○", 2: "X / □", 3: "Y / △", 4: "Back / Select", 6: "Start", 7: "Sol çubuk (L3)", 8: "Sağ çubuk (R3)",
 	9: "LB / L1", 10: "RB / R1", 11: "Yukarı", 12: "Aşağı", 13: "Sol", 14: "Sağ", 100: "LT / L2", 101: "RT / R2"}

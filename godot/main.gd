@@ -170,6 +170,7 @@ func _ready():
 			if a == "--talimat-test": get_tree().create_timer(4.0).timeout.connect(_talimat_test)
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
+			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
 			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -620,6 +621,10 @@ func _physics_process(dt: float):
 	if kontrol != null:
 		halka.position = Vector3(kontrol.position.x, 0.03, kontrol.position.z)
 	hud.kaleci = kontrol != null and kontrol.mevki == "K" and top.sahip != kontrol and not demo
+	_oto_kontrol()
+	var tp: bool = kontrol != null and top.sahip == kontrol
+	hud.etiket = {"sut": "BASKI" if _baski_kosulu() else "ŞUT", "pas": "KALECİ" if _kaleci_cik_kosulu() else "PAS",
+		"mud": "ÇALIM" if tp else "MÜDAHALE", "kay": "ARA PAS" if tp else "KAY"}
 	hud.savunma = top.sahip == null and top.son_dokunan != null and top.son_dokunan.takim == -1 or (top.sahip != null and top.sahip.takim == -1)
 
 # Takımın hücum yönü (x ekseninde +1/-1)
@@ -668,25 +673,40 @@ func _kullanici(dt: float):
 			hud.pas_bas = false; hud.sut_birakti = -1.0
 		return
 	if toplu:
-		kontrol.surus(dt, yon * 8.0, true)
+		var bc = _beceri_adim(kontrol, dt)
+		if bc != null: kontrol.surus(dt, bc, true)
+		else: kontrol.surus(dt, yon * 8.0, true)
 		if hud.pas_bas:
 			hud.pas_bas = false
 			if ayarlar.al("yardim", "yari") == "manuel": _pas_manuel(kontrol, yon)
 			else: _pas(kontrol, yon)
+		elif hud.kay_bas:
+			hud.kay_bas = false
+			_pas(kontrol, yon, "ara")
+		elif hud.mud_bas:
+			hud.mud_bas = false
+			_beceri(kontrol, yon)
 		elif hud.sut_birakti >= 0.0:
 			var g2: float = hud.sut_birakti; hud.sut_birakti = -1.0
-			_sut(kontrol, g2, yon, ayarlar.al("yardim", "yari") == "tam")
+			_sut(kontrol, g2, yon, ayarlar.al("yardim", "yari") == "tam", hud.sut_tur)
+			hud.sut_tur = "normal"
 	else:
 		var hedef := yon * 8.0
-		if hud.pas_basili and top.sahip != null and top.sahip.takim == -1:   # BASKI: topa otomatik yaklaş
+		var baski: bool = _baski_kosulu()
+		if hud.sut_basili and baski:   # BASKI (saha.html: top rakipteyken Şut düğmesi basılı tutulur): topa otomatik yaklaş
 			var t: Vector3 = top.tahmin(0.35)
 			hedef = (t - kontrol.position).normalized() * 8.0
-		elif hud.pas_bas and (top.sahip == null or top.sahip.takim == 1):
-			pass
-		hud.pas_bas = false
-		if hud.sut_birakti >= 0.0:
-			hud.sut_birakti = -1.0
+		if hud.pas_bas:
+			hud.pas_bas = false
+			if _kaleci_cik_kosulu(): _kaleci_cik()
+		if hud.mud_bas:
+			hud.mud_bas = false
+			_mudahale(kontrol)
+		if hud.kay_bas:
+			hud.kay_bas = false
 			kontrol.kay()
+		if hud.sut_birakti >= 0.0:
+			hud.sut_birakti = -1.0; hud.sut_tur = "normal"
 		kontrol.surus(dt, hedef, false)
 		if yon.length() < 0.1: kontrol.bak(top.position, dt)
 
@@ -700,7 +720,7 @@ func _oyuncu_degistir():
 	if en != null: kontrol = en
 
 # ───────────────────────── VURUŞLAR ─────────────────────────
-func _pas(o, yon: Vector3):
+func _pas(o, yon: Vector3, tur := ""):
 	if ant_tur == "pasAlis": _hrk_pas_ver(o, yon); return
 	var bak: Vector3 = yon.normalized() if yon.length() > 0.2 else o.ileri()
 	var takim = ev if o.takim == 1 else dep
@@ -715,6 +735,9 @@ func _pas(o, yon: Vector3):
 		var ilerleme: float = (t.position.x - o.position.x) * hy(o.takim)
 		var bos: float = min(_en_yakin_rakip(t), 8.0)
 		var puan := aci * 22.0 - m * 0.3 + ilerleme * 0.45 + bos * 1.6 - _kapali(o.position, t.position, -o.takim) * 18.0
+		if tur == "ara":   # ARA PAS (saha.html pasVer 'ara'): savunma arkasına koşabilecek, önde olan arkadaş
+			if ilerleme < 2.0: continue
+			puan += ilerleme * 0.8 + 6.0
 		if puan > ep: ep = puan; en = t
 	var hedef: Vector3
 	if en != null:
@@ -722,7 +745,13 @@ func _pas(o, yon: Vector3):
 		var np: float = (0.6 + o.nKal) if o.mevki == "K" else o.nPas   # beceriye bağlı isabet (saha.html: 0,4 + max(0, 1,1-np)·mesafe·0,07)
 		var hata: float = 0.4 + max(0.0, 1.1 - np) * o.position.distance_to(hedef) * 0.07
 		hedef += Vector3(randf_range(-hata, hata), 0, randf_range(-hata, hata))
+		if tur == "ara":   # topu alıcının önüne, savunmanın arkasına (son savunmacının 2-6 m gerisi)
+			var son: float = _son_savunmaci(-o.takim) * hy(o.takim)
+			var ax: float = max(en.position.x * hy(o.takim) + 5.0, son + 3.0)
+			hedef = Vector3(clamp(ax, -SAHA_X + 4.0, SAHA_X - 6.0) * hy(o.takim), 0, clamp(en.position.z + en.hiz.z * 0.6, -SAHA_Z + 3.0, SAHA_Z - 3.0))
+			hud.goster("Ara pas", 0.7)
 		if o.takim == 1 and not demo and o == kontrol: kontrol = en
+		if o.takim == 1: set_meta("pas_alici", [en, Time.get_ticks_msec() / 1000.0])
 	else:
 		hedef = o.position + bak * 18.0
 	var d2: Vector3 = hedef - o.position; d2.y = 0
@@ -748,7 +777,7 @@ func _pas(o, yon: Vector3):
 	top.position = o.position + o.ileri() * 0.45 + Vector3(0, Top.R, 0)
 	top.vur(v, Vector3.ZERO, o)
 
-func _sut(o, guc: float, yon: Vector3, tam_yardim := false):
+func _sut(o, guc: float, yon: Vector3, tam_yardim := false, tur := "normal"):
 	var hx: float = SAHA_X * hy(o.takim)
 	var sapma: float = (2.0 - (zor_kat if o.takim == -1 else 1.0)) * 1.2   # saha.html: sapma = (2 - zorKat) · 1,2
 	var ai_sap: float = (randf() - 0.5) * Top.KALE_YARI * sapma * (1.35 - o.nIsb * 0.7)   # isabet niteliği
@@ -761,10 +790,30 @@ func _sut(o, guc: float, yon: Vector3, tam_yardim := false):
 	var hz: float = lerp(15.0, 31.0, guc) * (0.72 + 0.28 * o.nSut)   # şut gücü niteliği
 	var yuk: float = lerp(0.6, 6.0, guc * guc) + d.length() * 0.035
 	var yd: Vector3 = d.normalized()
-	if o == kontrol and not demo:   # kullanıcının şutunda isabete bağlı açısal sapma (saha.html: max(0,02, 1-nIsb)·0,22·(0,6+güç·0,6), tam yardımda yarı)
-		yd = yd.rotated(Vector3.UP, max(0.02, 1.0 - o.nIsb) * 0.22 * (0.6 + guc * 0.6) * randf_range(-1.0, 1.0) * (0.5 if tam_yardim else 1.0))
+	if o == kontrol and not demo:   # kullanıcının şutunda isabete bağlı açısal sapma (saha.html: max(0,02, 1-nIsb)·0,22·(0,6+güç·0,6), tam yardımda yarı, kontrollüde %45)
+		yd = yd.rotated(Vector3.UP, max(0.02, 1.0 - o.nIsb) * 0.22 * (0.6 + guc * 0.6) * randf_range(-1.0, 1.0) * (0.5 if tam_yardim else 1.0) * (0.45 if tur == "kontrollu" else 1.0))
 	var v: Vector3 = yd * hz + Vector3.UP * yuk
 	var falso := Vector3(0, -sign(nisan_z - o.position.z) * 6.0 * guc, 0)
+	var ns: float = o.nSut
+	match tur:   # saha.html ŞUT TÜRLERİ
+		"asirtma":   # top kalecinin üstünden yay çizerek kale ağzına düşer (güç mesafeyi ayarlar)
+			var ux: float = abs(hx - o.position.x); var dxn: float = max(abs(yd.x), 0.15)
+			var u: float = clamp((ux / dxn) * (0.82 + guc * 0.3), 8.0, 38.0)
+			var ini: Vector3 = o.position + yd * u; ini.y = Top.R
+			v = _hedef_hiz(o.position + Vector3(0, Top.R, 0), ini, clamp(u * 0.62, 8.0, 17.0)) * Vector3(ns, 1.0, ns)
+			falso = Vector3.ZERO
+			hud.goster("Aşırtma", 0.7)
+		"plase":     # daha yavaş ama isabetli, uzak direğe kıvrılan iç ayak vuruşu
+			var pv: float = (16.0 + guc * 8.0) * (0.72 + 0.28 * ns)
+			v = yd * pv + Vector3.UP * (1.1 + guc * 1.6 + d.length() * 0.02)
+			var yan: float = 1.0 if (yd.x * -o.position.z - yd.z * (hx - o.position.x)) > 0.0 else -1.0
+			falso = Vector3(0, yan * 3.4, 0)
+			hud.goster("Plase", 0.7)
+		"kontrollu": # yavaş, alçak, falsosuz; köşeye yerleştirmek için
+			var kv: float = (15.0 + guc * 9.0) * (0.72 + 0.28 * ns)
+			v = yd * kv + Vector3.UP * (0.5 + guc * 1.0 + d.length() * 0.015)
+			falso = Vector3.ZERO
+			hud.goster("Kontrollü şut", 0.7)
 	_ist["sut"] += 1
 	if not istat[o.takim].is_empty(): istat[o.takim].sut += 1
 	_son_sut_takim = o.takim; _sut_no += 1; set_meta("son_sutcu", o)
@@ -814,7 +863,7 @@ func _top_kontrol(dt: float):
 				if d < 2.2: _kayma_temas(r)
 				if top.sahip != s or durum != "oyun": return
 				continue
-			if d < 1.05:
+			if d < 1.05 and float(r.get_meta("kap_kilit", 0.0)) <= Time.get_ticks_msec() / 1000.0:   # çalımla geçilen rakip kısa süre kapamaz
 				var yuz: float = r.ileri().dot((top.position - r.position).normalized())
 				var olas: float = 2.2 * dt * (1.0 if yuz > 0.3 else 0.35) * (1.6 if s.kos else 1.0) * clamp(r.nKap / max(0.6, s.nSur), 0.4, 1.8)
 				if randf() < olas:
@@ -1025,6 +1074,12 @@ func _kaleci(o, dt: float):
 		return
 	var hedef: Vector3 = kale + (top.position - kale).normalized() * clamp(top.position.distance_to(kale) * 0.12, 1.0, 5.0)
 	hedef.z = clamp(hedef.z, -3.2, 3.2)
+	if o.takim == 1 and _kaleci_cik_t > 0.0:   # KALECİYİ ÖNE ÇIKAR (saha.html kaleciCik): açıyı daraltmak için topa doğru
+		_kaleci_cik_t -= dt
+		var hh: Vector3 = top.position - o.position; hh.y = 0
+		o.surus(dt, hh.normalized() * 6.5 if hh.length() > 1.2 else Vector3.ZERO, false)
+		o.bak(top.position, dt)
+		return
 	# şut geliyor mu: top kaleye doğru hızlı
 	var v: Vector3 = top.hiz
 	if top.sahip == null and sign(v.x) == sign(kale.x) and abs(v.x) > 8.0 and o.dalis <= 0.0 and _pen_bekle <= 0.0:
@@ -3553,3 +3608,141 @@ func _kontrol_duzen_bitti(kaydet: bool, v: Dictionary):
 	hud.visible = oyun_acik
 	if menu_katman: menu_katman.visible = true
 	if menu and kaydet: menu._ac("ayarlar")
+
+# ═════════ KONTROL SETİ (adım 11c; saha.html tb-sut/tb-kos/tb-pas/tb-mud/tb-kay, beceri, mudahale, kaleciCik, kontrol geçişi) ═════════
+func _baski_kosulu() -> bool:
+	if kontrol == null or durum != "oyun" or top.sahip == kontrol: return false
+	if Vector2(kontrol.position.x - top.position.x, kontrol.position.z - top.position.z).length() < 1.7: return false
+	if top.sahip != null: return top.sahip.takim != kontrol.takim and not top.sahip.has_meta("elde_t")
+	return top.son_dokunan != null and top.son_dokunan.takim != kontrol.takim
+
+# rakip topla kalemize 32 m'den yakınken Pas düğmesi "Kaleci" olur
+var _kaleci_cik_t := 0.0
+func _kaleci_cik_kosulu() -> bool:
+	if kontrol == null or durum != "oyun" or demo: return false
+	if top.sahip == null or top.sahip.takim == 1 or top.sahip.has_meta("elde_t"): return false
+	return abs(top.position.x - (-hy(1) * SAHA_X)) < 32.0
+
+func _kaleci_cik():
+	_kaleci_cik_t = 1.6
+	hud.goster("Kaleci çıkıyor", 0.7)
+
+# ÇALIM (saha.html beceri): yön yoksa dönerek geçer (roulette), geri çekersen topuk, yana makas; önündeki rakipleri bir kez geçme şansı
+func _beceri(p, yon: Vector3):
+	if p.mevki == "K" or p.has_meta("beceri") or float(p.get_meta("bcd", 0.0)) > _zaman(): return
+	var f: Vector3 = p.ileri()
+	var tur := "roulette"; var yan := Vector3.ZERO
+	if yon.length() > 0.3:
+		var w: Vector3 = yon.normalized(); var dt_: float = w.dot(f)
+		if dt_ < -0.45: tur = "topuk"
+		elif dt_ < 0.55: tur = "makas"; yan = w
+	if yan == Vector3.ZERO: yan = Vector3(-f.z, 0, f.x) * (1.0 if randf() < 0.5 else -1.0)
+	p.set_meta("beceri", {"tur": tur, "t": 0.0, "sure": {"topuk": 0.42, "makas": 0.75, "roulette": 0.55}[tur], "f": f, "yan": yan, "ry": p.rotation.y})
+	p.set_meta("bcd", _zaman() + 1.1)
+	var gecti := false
+	for r in (dep if p.takim == 1 else ev):
+		if r.dis or r.mevki == "K": continue
+		if r.position.distance_to(p.position) > 3.2: continue
+		var sans: float = clamp(0.42 + (p.nSur - 1.0) * 0.9 - (r.nKap - 1.0) * 0.6 + (0.08 if tur == "roulette" else 0.0), 0.15, 0.9)
+		if randf() < sans: r.set_meta("kap_kilit", _zaman() + 0.95); gecti = true
+	hud.goster({"topuk": "Topuk çekme", "makas": "Makas", "roulette": "Dönerek geçti"}[tur], 0.8)
+	if gecti: _s("calim", p)
+
+func _beceri_adim(p, dt: float):
+	if not p.has_meta("beceri"): return null
+	var B: Dictionary = p.get_meta("beceri")
+	B.t += dt
+	if B.t >= B.sure or durum != "oyun":
+		p.remove_meta("beceri"); return null
+	var u: float = B.t / B.sure
+	var azami := 6.5
+	match B.tur:
+		"topuk":
+			return -B.f * azami * (0.25 if u < 0.35 else 0.9)
+		"makas":
+			if u < 0.45: return B.f * azami * 0.35
+			return (B.yan * 0.8 + B.f * 0.2).normalized() * azami * 1.25
+	return B.f * azami * 0.85   # roulette
+
+# AYAKTA MÜDAHALE (saha.html mudahale): rakip top sahibine 2,4 m içinde; başarı nKap / nSur'a bağlı; arkadan girerse çoğunlukla sert faul
+func _mudahale(p):
+	if float(p.get_meta("mud_cd", 0.0)) > _zaman(): return
+	p.set_meta("mud_cd", _zaman() + 1.1)
+	var s = top.sahip
+	if s == null: return
+	if s.has_meta("elde_t") and s.takim != p.takim: hud.goster("Kaleci topu tutuyor", 0.7); return
+	if s.takim != p.takim and s.position.distance_to(p.position) < 2.4:
+		var sans: float = clamp(0.62 * p.nKap / max(0.6, s.nSur), 0.2, 0.9)
+		var rel: Vector3 = p.position - s.position; rel.y = 0
+		var arkadan: bool = rel.dot(s.ileri()) < -0.5
+		p.tek("Pas", 0.35, 1.4)
+		if randf() < sans:
+			_ist["kapma"] += 1
+			ses.vurus(0.2); _s("kapma", p); _oyist(p, "kap")
+			top.sahip = p; top.son_dokunan = p; p.vurus_bekle = 0.0; s.vurus_bekle = 0.5
+			hud.goster("Top kapıldı", 0.8)
+		elif arkadan and randf() < 0.6:
+			_faul(s, p, true)
+		else:
+			hud.goster("Müdahale boşa gitti", 0.7)
+
+func _zaman() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+# KONTROL GEÇİŞİ (saha.html): top fiilen bir arkadaşın ayağındaysa kontrol ona geçer; değilse topa en yakın oyuncu
+# (yeni aday 2,4 m'den yakınsa ya da eskisinden 3 m daha yakınsa). Kaleci topu ayağında tutarken kontrol kalecide kalır.
+func _oto_kontrol():
+	if demo or has_meta("oto") or durum != "oyun" or ant_tur != "" or not PEN.is_empty(): return
+	if kontrol != null and kontrol.mevki == "K" and (top.sahip == kontrol or kontrol.position.distance_to(top.position) < 2.6): return
+	if kontrol != null and kontrol.has_meta("beceri"): return
+	var sh = top.sahip
+	if sh != null and has_meta("pas_alici"): remove_meta("pas_alici")
+	if sh == null and has_meta("pas_alici") and _zaman() - float(get_meta("pas_alici")[1]) < 3.0: return   # pas yoldayken kontrol alıcıda kalır
+	if sh != null and sh.takim == 1 and sh.mevki != "K" and kontrol != sh:
+		kontrol = sh; return
+	var en = null; var ed := 1e9
+	for q in ev:
+		if q.dis or q.mevki == "K": continue
+		var d: float = q.position.distance_to(top.position)
+		if d < ed: ed = d; en = q
+	if en == null or en == kontrol: return
+	var eski: float = kontrol.position.distance_to(top.position) if kontrol != null and not kontrol.dis else 99.0
+	if ed < 2.4 or eski - ed > 3.0: kontrol = en
+
+func _kontrol_test():
+	var d := hy(1)
+	for tur in ["asirtma", "plase", "kontrollu", "normal"]:
+		durum = "oyun"
+		var p = ev[9]; kontrol = p
+		p.position = Vector3(d * (SAHA_X - 20.0), 0, 3.0); p.rotation.y = atan2(d, 0); p.hiz = Vector3.ZERO
+		top.sahip = p; top.position = p.position + Vector3(d * 0.5, Top.R, 0)
+		_sut(p, 0.7, Vector3.ZERO, false, tur)
+		var v: Vector3 = top.hiz
+		await get_tree().create_timer(1.6).timeout
+		print("KONTROL sut %s v=(%.1f,%.1f,%.1f) top_x=%.1f y=%.2f z=%.1f skor=%s" % [tur, v.x, v.y, v.z, top.position.x * d, top.position.y, top.position.z, skor])
+	# çalım
+	durum = "oyun"
+	var c = ev[8]; kontrol = c
+	c.position = Vector3(0, 0, 0); c.rotation.y = atan2(d, 0); top.sahip = c; top.position = c.position + Vector3(d * 0.5, Top.R, 0)
+	dep[5].position = c.position + Vector3(d * 2.0, 0, 0.3)
+	_beceri(c, Vector3.ZERO)
+	print("KONTROL calim beceri=%s rakip_kilit=%s" % [c.get_meta("beceri", {}).get("tur", "-"), dep[5].has_meta("kap_kilit")])
+	await get_tree().create_timer(0.8).timeout
+	# ara pas
+	durum = "oyun"; c.remove_meta("beceri")
+	top.sahip = c; top.position = c.position + Vector3(d * 0.5, Top.R, 0); kontrol = c
+	_pas(c, Vector3(d, 0, 0), "ara")
+	print("KONTROL arapas alici=%s v=(%.1f,%.1f)" % [kontrol.ad, top.hiz.x * d, top.hiz.z])
+	# müdahale
+	await get_tree().create_timer(1.0).timeout
+	durum = "oyun"
+	var r = dep[6]; var m = ev[6]; kontrol = m
+	r.position = Vector3(-d * 5.0, 0, 5.0); m.position = r.position + Vector3(d * 1.2, 0, 0)
+	top.sahip = r; top.position = r.position
+	var k := 0
+	for i in 20:
+		m.remove_meta("mud_cd"); top.sahip = r
+		if i == 0: print("KONTROL dbg uz=%.2f sahip=%s takim r=%d m=%d cd=%s" % [r.position.distance_to(m.position), top.sahip.ad if top.sahip else "-", r.takim, m.takim, m.get_meta("mud_cd", -1)])
+		_mudahale(m)
+		if top.sahip == m: k += 1
+	print("KONTROL mudahale 20 denemede %d kapma (beklenen ~%.0f)" % [k, 20 * clamp(0.62 * m.nKap / max(0.6, r.nSur), 0.2, 0.9)])
