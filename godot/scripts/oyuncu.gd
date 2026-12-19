@@ -303,3 +303,13 @@ func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
 	else:
 		_kosu_ayari("Kosu", h)
 	ap.speed_scale *= yavas
+
+# Çevrimiçi maçta konuk tarafı: ağdan gelen konum + çizilen hıza uygun koşu/bekleme animasyonu (saha.html odaNetKareAdimla insanAdim)
+func ag_poz(p: Vector3, ry: float, h: float, dt: float):
+	hiz = (p - position) / max(dt, 0.001); hiz.y = 0
+	position = p; rotation.y = ry
+	if kilit > 0.0: kilit -= dt; return
+	if h < 0.6:
+		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
+	else:
+		_kosu_ayari("Kosu", h)

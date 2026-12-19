@@ -72,7 +72,7 @@ func _binlik(n: int) -> String:
 	return ("-" if n < 0 else "") + s + o
 
 func _ac(ad: String):
-	if GIZLI.get(ad, false): ad = "takim"
+	if GIZLI.get(ad, false) and not OS.get_cmdline_user_args().has("--gizli-ac"): ad = "takim"   # (--gizli-ac yalnız test)
 	sekme = ad
 	for k in sekme_dugme:
 		var b: Button = sekme_dugme[k]; b.button_pressed = k == ad
@@ -86,6 +86,7 @@ func _ac(ad: String):
 		"talimat": icerik.add_child(_talimat_sayfa())
 		"geribildirim": icerik.add_child(_gb_sayfa())
 		"kol": icerik.add_child(_kol_sayfa())
+		"arkadas": icerik.add_child(_arkadas_sayfa())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
 # ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
@@ -977,3 +978,41 @@ func _kol_atandi(eylem: String, tus: int):
 	T[eylem] = tus
 	ayarlar.yaz("kolTus", T)
 	if sekme == "kol": _ac("kol")
+
+# ── ARKADAŞ MAÇI (saha.html odaKurEkrani / odaGirEkrani): oda kur → numarayı arkadaşına söyle; ya da numarayla gir ──
+var _oda_mesaj := ""
+func _arkadas_sayfa() -> Control:
+	var M = _main
+	var kay := ScrollContainer.new(); kay.size_flags_vertical = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 10); kay.add_child(v)
+	if M and not M.oda_degisti.is_connected(_oda_tazele): M.oda_degisti.connect(_oda_tazele)
+	if M == null or M.oda_kod == "":
+		var k := _ayar_kart("Oda kur", v)
+		var a := _e("Bir oda kur, oda numarasını arkadaşına söyle. O girince maçı başlatırsın.", 14, SOLUK); a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; k.add_child(a)
+		var kb := Button.new(); kb.text = "Oda kur"; kb.custom_minimum_size = Vector2(0, 46); _dugme(kb, Color(VURGU, 0.9), VURGU, Color("#06140b"), 16)
+		kb.pressed.connect(func(): kb.disabled = true; var kod: String = await M.oda_olustur(); _oda_mesaj = "" if kod != "" else "Oda oluşturulamadı"; _ac("arkadas"))
+		k.add_child(kb)
+		var g := _ayar_kart("Odaya gir", v)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); g.add_child(h)
+		var le := LineEdit.new(); le.placeholder_text = "Oda numarası (ör. 1234)"; le.custom_minimum_size = Vector2(240, 44); le.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(le)
+		var gb := Button.new(); gb.text = "Gir"; gb.custom_minimum_size = Vector2(110, 44); _dugme(gb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 16); h.add_child(gb)
+		gb.pressed.connect(func(): _oda_mesaj = "Oda aranıyor…"; var hata: String = await M.oda_gir(le.text); _oda_mesaj = hata; _ac("arkadas"))
+		if _oda_mesaj != "": g.add_child(_e(_oda_mesaj, 14, Color("#d8443a") if _oda_mesaj != "Oda aranıyor…" else SOLUK))
+		return kay
+	var od = M.oda_veri if M.oda_veri is Dictionary else {}
+	var k2 := _ayar_kart("Oda " + M.oda_kod.trim_prefix("Saha-"), v)
+	var t1 := _e("%s  (oda sahibi)" % String(od.get("sahipAd", "…")), 17, METIN); k2.add_child(t1)
+	var var_k: bool = od.get("konuk") != null
+	k2.add_child(_e(("%s  (rakip)" % String(od.get("konukAd", ""))) if var_k else "Rakip bekleniyor… Oda numarasını arkadaşına söyle.", 17 if var_k else 14, METIN if var_k else SOLUK))
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10); k2.add_child(hb)
+	if M.oda_sahibim:
+		var bb := Button.new(); bb.text = "Maçı başlat"; bb.custom_minimum_size = Vector2(200, 46); bb.disabled = not var_k
+		_dugme(bb, Color(VURGU, 0.9) if var_k else YUZEY2, VURGU, Color("#06140b") if var_k else SOLUK, 16); bb.pressed.connect(func(): M.oda_baslat()); hb.add_child(bb)
+	else:
+		hb.add_child(_e("Oda sahibinin maçı başlatması bekleniyor…", 14, SOLUK))
+	var cb := Button.new(); cb.text = "Odadan çık"; cb.custom_minimum_size = Vector2(160, 46); _dugme(cb, YUZEY2, Color(1, 1, 1, 0.25), METIN, 15)
+	cb.pressed.connect(func(): M.oda_cik(); _ac("arkadas")); hb.add_child(cb)
+	return kay
+
+func _oda_tazele(_v):
+	if sekme == "arkadas": _ac("arkadas")

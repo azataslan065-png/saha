@@ -122,8 +122,12 @@ func _ready():
 		var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
 		g.girildi.connect(_giristen_sonra)
 	if args.has("--menu-goster"):   # ekran görüntüsü testi: girişi atla, menüyü örnek veriyle aç
-		veri.ad = "Azat Aslan"; veri.profil = "v_azat_aslan"; veri.kullanici_oturumu = true
+		var test_profil := ""
+		for x in args:
+			if x.begins_with("--profil="): test_profil = x
+		if test_profil == "": veri.ad = "Azat Aslan"; veri.profil = "v_azat_aslan"; veri.kullanici_oturumu = true
 		await get_tree().process_frame
+		while veri.takimlar.is_empty() and veri.durum in ["bekliyor", "baglaniyor"]: await get_tree().process_frame   # sahte sunucudan veri gelene kadar
 		var ids := []
 		var t1: Dictionary = veri.takimlar[0] if veri.takimlar.size() > 0 else {}
 		var oy: Array = t1.get("oyuncular", [])
@@ -143,6 +147,8 @@ func _ready():
 		veri.havuz["p13"]["alisFiyat"] = 1200; veri.havuz["p13"]["katilimKaybi"] = 90; veri.havuz["p13"]["satisIlan"] = {"fiyat": 1110, "bitis": veri.simdi_ms() + 2400000, "sahip": "v_azat_aslan"}
 		veri.havuz["d1"] = {"ad": "Yeni Transfer", "mevki": "SLA", "guc": 69, "sahip": "v_azat_aslan", "alisFiyat": 1500, "katilimKaybi": 60}
 		veri.kayit = {"para": 12500, "takimId": "t1", "dizilis": "4-4-2", "kadro": {"ilk11": ids.slice(0, 11), "yedek": ids.slice(11)}}
+		for x in args:
+			if x.begins_with("--takim="): veri.kayit["takimId"] = x.substr(8)
 		if giris_katman: giris_katman.queue_free(); giris_katman = null
 		await get_tree().process_frame
 		_menu_goster()
@@ -558,9 +564,13 @@ func _physics_process(dt: float):
 		_kamera_degistir()
 	if Input.is_physical_key_pressed(KEY_V): set_meta("v_basili", true)
 	elif has_meta("v_basili"): remove_meta("v_basili")
+	if ag_rol == "konuk":
+		hud.yeniden_bas = false
+		_konuk_adim(dt); return
 	if hud.yeniden_bas:
 		hud.yeniden_bas = false
-		if demo: _mac_sifirla(); _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
+		if ag_rol != "": pass   # çevrimiçi maçta duraklatma yok
+		elif demo: _mac_sifirla(); _baslama_vurusu(-1); hud.goster("YENİ MAÇ", 1.2)
 		elif durum != "bitti" and durum != "devre": _duraklat(); return
 	if demo and int(sure * 60.0) % 1200 == 0 and durum == "oyun": print("dk %d skor %s %s" % [int(sure / MAC_DAKIKA_SN), skor, _ist])
 	hud.skor = "%s  %d - %d  %s" % [ev_ad, skor[0], skor[1], dep_ad]
@@ -582,6 +592,7 @@ func _physics_process(dt: float):
 	_nit_t += dt
 	if _nit_t > 0.5: _nit_t = 0.0; _nit_guncelle(); _hud_kond()
 	_saat_adim(dt)
+	_ag_host_adim(dt)
 	if has_meta("dyaz"):
 		set_meta("dyaz", get_meta("dyaz") + 1)
 		if get_meta("dyaz") % 1800 == 0: print("DURUM %s sure %.0f devre %d skor %s paused %s" % [durum, sure, devre, skor, get_tree().paused])
@@ -608,6 +619,7 @@ func _physics_process(dt: float):
 			else: _var_adim(dt); _kamera(dt); return
 	_kullanici(dt)
 	_yapay_zeka(dt)
+	_uzak_oyuncu(dt)
 	_top_kontrol(dt)
 	top.adim(dt)
 	_dokunus_izle()
@@ -752,6 +764,7 @@ func _pas(o, yon: Vector3, tur := ""):
 			hud.goster("Ara pas", 0.7)
 		if o.takim == 1 and not demo and o == kontrol: kontrol = en
 		if o.takim == 1: set_meta("pas_alici", [en, Time.get_ticks_msec() / 1000.0])
+		if o == kontrol2 and ag_rol == "host": kontrol2 = en; set_meta("pas_alici2", [en, Time.get_ticks_msec() / 1000.0])
 	else:
 		hedef = o.position + bak * 18.0
 	var d2: Vector3 = hedef - o.position; d2.y = 0
@@ -951,6 +964,7 @@ func _yapay_zeka(dt: float):
 		if o == kontrol and has_meta("oto") and ant_tur in HRK_TURLER: _hrk_oto(o, dt); continue
 		if o.has_meta("hrk_kilit") or o.has_meta("hrk_hedef"): _hrk_ai(o, dt); continue
 		if o == kontrol and not demo and not has_meta("oto"): continue
+		if o == kontrol2 and ag_rol == "host" and not (_duran_bekliyor() and o == duran_oyuncu and durum_sure < -8.0): continue   # konuk 8 sn kullanmazsa yapay zekâ kullanır
 		if _duran_bekliyor():
 			_duran_ai(o, dt)
 			continue
@@ -1277,6 +1291,19 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			if a == "--dep=" + t.id: dep_t = t
 	_takimlari_kur(ev_t, dep_t)
 	hud.veri_metni = "%s · %s" % [lig_adi, {"hazir": "test veritabanı", "ornek": "örnek veri (yerel)"}.get(veri.durum, veri.durum)]
+	for a in OS.get_cmdline_user_args():   # ağ testi: odayı kendiliğinden kur / gir
+		if a == "--ag-son": get_tree().create_timer(14.0).timeout.connect(func(): devre = 2; sure = 2.0 * HALF - 3.0; durum = "oyun")
+		if a.begins_with("--oda-bekle="):   # yalnız oda kur, menüde bekle (ekran görüntüsü)
+			await oda_olustur(a.substr(12)); menu._ac("arkadas")
+		if a.begins_with("--oda-kur="):
+			set_meta("ag_test", true); set_meta("oto_baslat", true)
+			var k: String = await oda_olustur(a.substr(10))
+			print("AG oda kuruldu %s" % k)
+		if a.begins_with("--oda-gir="):
+			set_meta("ag_test", true); set_meta("ag_girdi_test", true)
+			await get_tree().create_timer(2.0).timeout
+			var h: String = await oda_gir(a.substr(10))
+			print("AG odaya girildi %s %s" % [a.substr(10), h])
 
 func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
@@ -3746,3 +3773,391 @@ func _kontrol_test():
 		_mudahale(m)
 		if top.sahip == m: k += 1
 	print("KONTROL mudahale 20 denemede %d kapma (beklenen ~%.0f)" % [k, 20 * clamp(0.62 * m.nKap / max(0.6, r.nSur), 0.2, 0.9)])
+
+# ═════════════════════════ ÇEVRİMİÇİ MAÇ (adım 12; saha.html oda netkodu: odaNetBaslat / odaNetDurumYaz / odaNetGirdiYaz / odaUzakEylemIsle / _odaNetPaketAl / odaNetKareAdimla) ═════════════════════════
+# YÖNETEN cihaz (host) bütün fiziği, yapay zekâyı, hakemi ve saati çalıştırır; ~12 kez/sn sahaOdalar/<kod>/net/durum yazar. KONUK simülasyon yapmaz:
+# girdisini net/girdi'ye yazar (eylemler artan SAYAÇLARLA - kaybolmaz, iki kez işlenmez) ve gelen durumu uyarlanır bir tamponla geriden, iki paket
+# arasında doğrusal ara değerle çizer. A takımı = ev (yönetenin oyuncusu), B takımı = dep (konuğun oyuncusu). Paket biçimi saha.html ile aynı alanlar.
+var canli: Node
+var ag_rol := ""                 # "" | "host" | "konuk"
+var ag_kod := ""
+var ag_oda := {}
+var kontrol2 = null              # yönetende: konuğun kontrol ettiği B oyuncusu
+var _ag_dinle = null
+var _ag_yaz_t := 0.0
+var _ag_girdi_t := 0.0
+var _uzak := {}
+var _uzak_al := -99.0
+var _uzak_sayac = null
+var _uzak_sut := false
+var _uzak_sut_t := 0.0
+var _ag_n := {}                  # konuk: eylem sayaçları
+var _ag_sut_bas := false
+var _ag_st := ""
+var _ag_son_gonder := 0.0
+var _ag_tampon := []
+var _ag_ofs = null
+var _ag_ekler := []
+var _ag_gecikme := 150.0
+var _ag_son_t := 0.0
+var _ag_bitti_goster := false
+var _ag_duran_imza := ""
+
+func _ag_kur():
+	if canli: return
+	canli = load("res://scripts/canli.gd").new(); add_child(canli); canli.kur(veri)
+
+# oda: sahaOdalar/<kod> verisi; sahibim: odayı ben mi kurdum
+func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
+	_ag_kur()
+	ag_kod = kod; ag_oda = oda
+	var sim_ben: bool = (not sahibim) if String(oda.get("simHost", "sahip")) == "konuk" else sahibim   # GÜÇLÜ CİHAZ YÖNETİR
+	ag_rol = "host" if sim_ben else "konuk"
+	var bul := func(tid): return veri.takimlar.filter(func(t): return t.id == String(tid))
+	var a_l: Array = bul.call(oda.get("sahipTakim", "")); var b_l: Array = bul.call(oda.get("konukTakim", ""))
+	var A: Dictionary = a_l[0] if a_l.size() else (veri.takimlar[0] if veri.takimlar.size() else {})
+	var B: Dictionary = b_l[0] if b_l.size() else (veri.takimlar[1] if veri.takimlar.size() > 1 else A)
+	if A.id == B.id and veri.takimlar.size() > 1: B = veri.takimlar.filter(func(t): return t.id != A.id)[0]
+	set_meta("kur_ant", "")
+	_takimlari_kur(A.duplicate(), B.duplicate())
+	menu_katman.visible = false
+	hud.visible = true
+	_mac_sifirla()
+	hud.duraklat_simge = true
+	zor_kat = 1.0
+	set_meta("mac_tur", "arkadas"); set_meta("ikinci_oto", true)
+	if oda.get("hava") != null: ayarlar.yaz("hava", String(oda.hava))
+	_moral_sifirla("arkadas_ag")
+	_nit_guncelle()
+	ses.mac_ortami(true); ses.anlatim = true
+	_ag_tampon = []; _ag_ofs = null; _ag_ekler = []; _ag_son_t = 0.0; _ag_bitti_goster = false
+	_uzak = {}; _uzak_al = -99.0; _uzak_sayac = null; _uzak_sut = false; _ag_n = {}; _ag_sut_bas = false
+	if _ag_dinle: _ag_dinle.durdur(); _ag_dinle = null
+	var kok := "sahaOdalar/%s/net" % kod
+	if ag_rol == "host":
+		kontrol2 = _en_yakin(dep)
+		_ag_dinle = canli.dinle(kok + "/girdi")
+		_ag_dinle.degisti.connect(_ag_girdi_al)
+		_baslama_vurusu(-1)
+	else:
+		kontrol = null
+		_ag_dinle = canli.dinle(kok + "/durum")
+		_ag_dinle.degisti.connect(_ag_paket_al)
+		durum = "baslama"; durum_sure = 99.0
+	oyun_acik = true
+	hud.goster("ARKADAŞ MAÇI · %s - %s" % [String(oda.get("sahipAd", "")), String(oda.get("konukAd", ""))], 2.2)
+	if has_meta("ag_test"): print("AG basla rol=%s kod=%s A=%s B=%s" % [ag_rol, kod, A.get("ad", ""), B.get("ad", "")])
+	if has_meta("ag_test"):
+		var zm := Timer.new(); zm.wait_time = 2.0; zm.autostart = true; add_child(zm)
+		zm.timeout.connect(_ag_test_yaz)
+
+func _en_yakin(takim: Array):
+	var en = null; var ed := 1e9
+	for q in takim:
+		if q.dis or q.mevki == "K": continue
+		var d: float = q.position.distance_to(top.position)
+		if d < ed: ed = d; en = q
+	return en
+
+# ── YÖNETEN: konuğun girdisi ──
+func _ag_girdi_al(v):
+	if v is Dictionary: _uzak = v; _uzak_al = _zaman()
+
+func _uzak_yeni(c: Dictionary, k: String) -> int:
+	var d: int = clampi(int(c.get(k, 0)) - int(_uzak_sayac.get(k, 0)), 0, 3)
+	_uzak_sayac[k] = max(int(_uzak_sayac.get(k, 0)), int(c.get(k, 0)))
+	return d
+
+# konuğun oyuncusu: otomatik kontrol geçişi (saha.html kuralı) + hareket + eylemler (odaUzakEylemIsle)
+func _uzak_oyuncu(dt: float):
+	if ag_rol != "host": return
+	var sh = top.sahip
+	if kontrol2 == null or kontrol2.dis: kontrol2 = _en_yakin(dep)
+	if sh != null and sh.takim == -1 and sh.mevki != "K": kontrol2 = sh
+	elif sh == null and not (has_meta("pas_alici2") and _zaman() - float(get_meta("pas_alici2")[1]) < 3.0):
+		var en = _en_yakin(dep)
+		if en != null and kontrol2 != null and en != kontrol2:
+			var ed: float = en.position.distance_to(top.position); var eski: float = kontrol2.position.distance_to(top.position)
+			if ed < 2.4 or eski - ed > 3.0: kontrol2 = en
+	if sh != null and has_meta("pas_alici2"): remove_meta("pas_alici2")
+	var k = kontrol2
+	if k == null: return
+	var u: Dictionary = _uzak if _zaman() - _uzak_al < 1.5 else {}   # 1,5 sn'den eski girdi yok sayılır (bağlantı kopunca sonsuza koşmasın)
+	if u.is_empty():
+		_uzak_sut = false
+		if durum == "oyun": k.surus(dt, Vector3.ZERO, top.sahip == k)
+		return
+	var c: Dictionary = u.get("c", {}) if u.get("c") is Dictionary else {}
+	if _uzak_sayac == null: _uzak_sayac = c.duplicate()   # ilk paket: geçmiş basışlar yeniden oynatılmaz
+	var yon := Vector3(float(u.get("x", 0.0)), 0, float(u.get("y", 0.0)))
+	if yon.length() > 1.0: yon = yon.normalized()
+	k.kos = int(u.get("kos", 0)) == 1
+	var sb := _uzak_yeni(c, "sb"); var sr := _uzak_yeni(c, "sr")
+	if sb > 0 and not _uzak_sut: _uzak_sut = true; _uzak_sut_t = 0.0
+	if _uzak_sut: _uzak_sut_t += dt
+	var sut_g := -1.0
+	if (sr > 0 or int(u.get("sut", 0)) == 0) and _uzak_sut:
+		_uzak_sut = false; sut_g = clamp(_uzak_sut_t / 0.9, 0.08, 1.0)
+	var pas := _uzak_yeni(c, "pas"); var ara := _uzak_yeni(c, "ara"); var mud := _uzak_yeni(c, "mud"); var kay := _uzak_yeni(c, "kay")
+	var bec := _uzak_yeni(c, "bec"); var deg := _uzak_yeni(c, "deg")
+	if deg > 0:
+		var en2 = null; var ed2 := 1e9
+		for q in dep:
+			if q == k or q.mevki == "K" or q.dis: continue
+			var d2: float = q.position.distance_to(top.position)
+			if d2 < ed2: ed2 = d2; en2 = q
+		if en2: kontrol2 = en2; k = en2
+	if durum != "oyun":
+		if (durum == "duran" or durum == "baslama") and duran_oyuncu == k and durum_sure <= 0.0 and (pas > 0 or sut_g >= 0.0):   # başlama vuruşu / duran top: konuk kullanır
+			if duran_tur == "penalti": _penalti_vur(k, true, yon.z, sut_g if sut_g >= 0.0 else 0.5)
+			elif sut_g >= 0.0: _sut(k, sut_g, yon)
+			else: _pas(k, yon)
+		return
+	var toplu: bool = top.sahip == k
+	if toplu:
+		var bc = _beceri_adim(k, dt)
+		k.surus(dt, bc if bc != null else yon * 8.0, true)
+		if pas > 0: _pas(k, yon)
+		elif ara > 0 or kay > 0: _pas(k, yon, "ara")
+		elif mud > 0 or bec > 0: _beceri(k, yon)
+		elif sut_g >= 0.0: _sut(k, sut_g, yon, false, String(u.get("st", "normal")) if String(u.get("st", "")) != "" else "normal")
+	else:
+		var hedef := yon * 8.0
+		var rakip_topta: bool = top.sahip != null and top.sahip.takim == 1 and k.position.distance_to(top.position) > 1.7
+		if _uzak_sut and rakip_topta: hedef = (top.tahmin(0.35) - k.position).normalized() * 8.0   # baskı
+		if mud > 0: _mudahale(k)
+		if kay > 0: k.kay()
+		k.surus(dt, hedef, false)
+		if yon.length() < 0.1: k.bak(top.position, dt)
+
+# ── YÖNETEN: durum paketi (odaNetDurumYaz alanları) ──
+func _y2(n: float) -> float: return round(n * 100.0) / 100.0
+
+func _ag_diz(liste: Array) -> Array:
+	var a := []
+	for p in liste:
+		if p == null or p.dis or not p.visible: a.append_array([-999, -999, 0]); continue
+		a.append_array([_y2(p.position.x), _y2(p.position.z), _y2(p.rotation.y)])
+	return a
+
+func _ag_host_adim(dt: float):
+	if ag_rol != "host": return
+	_ag_yaz_t += dt
+	if _ag_yaz_t < 0.08 and durum != "bitti": return
+	if durum == "bitti" and _ag_yaz_t < 0.5: return
+	_ag_yaz_t = 0.0
+	var gk := []
+	for T in [ev, dep]:
+		var g = null
+		for q in T:
+			if q.mevki == "K": g = q
+		gk.append_array([_y2(g.position.y) if g else 0.0, _y2(g.rotation.z) if g else 0.0])
+	var p := {
+		"t": Time.get_unix_time_from_system() * 1000.0,
+		"sA": skor[0], "sB": skor[1], "dv": devre, "sa": _y2(sure), "dirA": yon_k,
+		"H": HALF, "uz": _y2(uzatma), "uv": 1 if uzatma_verildi else 0, "nm": {"a": ev_ad, "b": dep_ad},
+		"pen": {"a": PEN.a.map(func(x): return 1 if x else 0), "b": PEN.b.map(func(x): return 1 if x else 0), "s": PEN.get("sonuc")} if not PEN.is_empty() else null,
+		"bitti": durum == "bitti", "gol": durum == "gol", "tk": 1 if durum == "tekrar" else 0,
+		"top": {"x": _y2(top.position.x), "y": _y2(top.position.y), "z": _y2(top.position.z)},
+		"a": _ag_diz(ev), "b": _ag_diz(dep),
+		"k1": ev.find(kontrol), "k2": dep.find(kontrol2),
+		"duran": {"tip": duran_tur, "takim": 0 if (duran_oyuncu and duran_oyuncu.takim == 1) else 1} if durum == "duran" else null,
+		"h": _ag_diz([hakem] + yan_hakemler) if hakem else [],
+		"gk": gk,
+		"lb": [1 if (top.sahip != null and top.sahip.takim == 1) else 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, int(round(kontrol2.kond)) if kontrol2 else 100, 0],
+		"vb": {"b": hud.var_bant, "a": hud.var_alt} if hud.var_bant != "" else 0,
+		"hv": String(ayarlar.al("hava", "gece")),
+		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
+	}
+	canli.yaz("sahaOdalar/%s/net/durum" % ag_kod, p)
+	if durum == "bitti" and not _ag_bitti_goster:
+		_ag_bitti_goster = true
+		canli.guncelle("sahaOdalar/%s" % ag_kod, {"son": {"sA": skor[0], "sB": skor[1], "pen": PEN.get("sonuc"), "ts": p.t}})
+
+# ── KONUK: girdi (odaNetGirdiYaz) ──
+func _ag_konuk_girdi(dt: float):
+	var eylem := false
+	var n := _ag_n
+	if hud.sut_basili and not _ag_sut_bas: _ag_sut_bas = true; n["sb"] = int(n.get("sb", 0)) + 1; eylem = true
+	if hud.sut_birakti >= 0.0:
+		hud.sut_birakti = -1.0; _ag_sut_bas = false; n["sr"] = int(n.get("sr", 0)) + 1; _ag_st = hud.sut_tur; hud.sut_tur = "normal"; eylem = true
+	for e in [["pas_bas", "pas"], ["mud_bas", "mud"], ["kay_bas", "kay"], ["degistir_bas", "deg"]]:
+		if hud.get(e[0]): hud.set(e[0], false); n[e[1]] = int(n.get(e[1], 0)) + 1; eylem = true
+	_ag_girdi_t += dt
+	if not eylem and _ag_girdi_t < 0.05: return
+	_ag_girdi_t = 0.0
+	var j: Vector2 = get_meta("ag_joy_test") if has_meta("ag_joy_test") else hud.joy
+	canli.yaz("sahaOdalar/%s/net/girdi" % ag_kod, {"x": _y2(j.x), "y": _y2(j.y), "kos": 1 if hud.kos_basili else 0, "sut": 1 if hud.sut_basili else 0,
+		"c": n.duplicate(), "st": _ag_st, "e": _ag_son_t, "ts": Time.get_unix_time_from_system() * 1000.0})
+
+# ── KONUK: paket tamponu (saha.html _odaNetPaketAl: saat farkı kayan minimum, %90 gecikmeyi karşılayan tampon 110-380 ms) ──
+func _ag_paket_al(h):
+	if not (h is Dictionary) or not h.has("t") or float(h.t) == _ag_son_t: return
+	_ag_son_t = float(h.t)
+	var simdi: float = Time.get_unix_time_from_system() * 1000.0
+	var ornek: float = simdi - float(h.t)
+	if _ag_ofs == null or ornek < _ag_ofs: _ag_ofs = ornek
+	else: _ag_ofs += min(4.0, (ornek - _ag_ofs) * 0.02)
+	_ag_ekler.append(ornek - _ag_ofs)
+	if _ag_ekler.size() > 50: _ag_ekler.pop_front()
+	var so := _ag_ekler.duplicate(); so.sort()
+	var p90: float = so[mini(so.size() - 1, int(so.size() * 0.9))]
+	_ag_gecikme = lerp(_ag_gecikme, clamp(p90 + 70.0, 110.0, 380.0), 0.1)
+	if _ag_tampon.size() and float(h.t) < float(_ag_tampon[-1].t): return
+	_ag_tampon.append(h)
+	while _ag_tampon.size() > 24: _ag_tampon.pop_front()
+
+func _ag_ara(a: Array, b: Array, k: float, takim: Array, dt: float):
+	for i in takim.size():
+		var q = takim[i]
+		if i * 3 + 2 >= a.size(): continue
+		if float(a[i * 3]) < -900.0:
+			q.visible = false; continue
+		q.visible = true
+		var bx: float = float(b[i * 3]) if i * 3 + 2 < b.size() and float(b[i * 3]) > -900.0 else float(a[i * 3])
+		var bz: float = float(b[i * 3 + 1]) if i * 3 + 2 < b.size() and float(b[i * 3]) > -900.0 else float(a[i * 3 + 1])
+		var yeni := Vector3(lerp(float(a[i * 3]), bx, k), q.position.y, lerp(float(a[i * 3 + 1]), bz, k))
+		var hz: float = Vector2(yeni.x - q.position.x, yeni.z - q.position.z).length() / max(dt, 0.001)
+		q.ag_poz(yeni, lerp_angle(float(a[i * 3 + 2]), float(b[i * 3 + 2]) if i * 3 + 2 < b.size() else float(a[i * 3 + 2]), k), hz, dt)
+
+func _konuk_adim(dt: float):
+	_ag_konuk_girdi(dt)
+	hud.skor = "%s  %d - %d  %s" % [ev_ad, skor[0], skor[1], dep_ad]
+	hud.dakika = _saat_metni()
+	if _ag_tampon.is_empty() or _ag_ofs == null:
+		_kamera(dt); return
+	var hedef: float = Time.get_unix_time_from_system() * 1000.0 - _ag_ofs - _ag_gecikme
+	var A: Dictionary = _ag_tampon[0]; var B: Dictionary = A
+	for i in _ag_tampon.size():
+		if float(_ag_tampon[i].t) <= hedef: A = _ag_tampon[i]; B = _ag_tampon[min(i + 1, _ag_tampon.size() - 1)]
+	var k := 0.0
+	if float(B.t) > float(A.t): k = clamp((hedef - float(A.t)) / (float(B.t) - float(A.t)), 0.0, 1.0)
+	elif float(A.t) < hedef:   # paket gecikti: en çok 200 ms ileri tahmin yok, son konumda kal
+		k = 0.0
+	_ag_ara(A.get("a", []), B.get("a", []), k, ev, dt)
+	_ag_ara(A.get("b", []), B.get("b", []), k, dep, dt)
+	if hakem and A.get("h") is Array and (A.h as Array).size() >= 9:
+		_ag_ara(A.h, B.get("h", A.h), k, [hakem] + yan_hakemler, dt)
+	var ta: Dictionary = A.get("top", {}); var tb: Dictionary = B.get("top", ta)
+	top.position = Vector3(lerp(float(ta.get("x", 0)), float(tb.get("x", 0)), k), lerp(float(ta.get("y", 0.11)), float(tb.get("y", 0.11)), k), lerp(float(ta.get("z", 0)), float(tb.get("z", 0)), k))
+	top.hiz = Vector3.ZERO
+	var S: Dictionary = B
+	skor = [int(S.get("sA", 0)), int(S.get("sB", 0))]
+	sure = float(S.get("sa", 0.0)); devre = int(S.get("dv", 1)); uzatma = float(S.get("uz", 0.0)); uzatma_verildi = int(S.get("uv", 0)) == 1
+	var k2: int = int(S.get("k2", -1))
+	kontrol = dep[k2] if k2 >= 0 and k2 < dep.size() else null
+	var lb = S.get("lb")
+	if lb is Array and lb.size() >= 5:
+		hud.etiket = {"sut": "BASKI" if int(lb[0]) == 1 and int(lb[1]) == 0 else "ŞUT", "pas": "PAS", "mud": "ÇALIM" if int(lb[1]) == 1 else "MÜDAHALE", "kay": "ARA PAS" if int(lb[3]) == 1 else "KAY"}
+		hud.kond = float(lb[4])
+	var tk: bool = int(S.get("tk", 0)) == 1
+	hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
+	var vb = S.get("vb")
+	hud.var_bant = String(vb.get("b", "")) if vb is Dictionary else ""; hud.var_alt = String(vb.get("a", "")) if vb is Dictionary else ""
+	var msj := String(S.get("msj", ""))
+	if msj != "" and msj != _ag_duran_imza: _ag_duran_imza = msj; hud.goster(msj, 1.4)
+	if S.get("bitti", false) and not _ag_bitti_goster:
+		_ag_bitti_goster = true
+		if S.get("pen") is Dictionary and S.pen.get("s") != null: PEN = {"sonuc": S.pen.s, "faz": "bitti", "a": [], "b": []}
+		durum = "bitti"; durum_sure = 4.0
+		ses.mac_sonu(sign(skor[1] - skor[0]))
+		_mac_sonu_paneli()
+		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
+	_kamera(dt)
+
+func ag_birak():
+	if _ag_dinle: _ag_dinle.durdur(); _ag_dinle = null
+	if ag_rol == "konuk" and ag_kod != "": canli.sil("sahaOdalar/%s/net/girdi" % ag_kod)
+	ag_rol = ""; ag_kod = ""; kontrol2 = null
+	remove_meta("ikinci_oto")
+
+# ═════════ ARKADAŞ ODASI (saha.html odaOlustur / odayaGir / odaDinle / odaBaslat / odaCik) ═════════
+# sahaOdalar/Saha-XXXX = {sahip, sahipAd, sahipTakim, sahipPuan, sureDk, hava, durum:'bekliyor', ts}; konuk girince konuk* alanları;
+# sahip "Başlat" deyince {simHost, basTs, son:null, durum:'basladi'} → iki cihaz da maçı kurar. Sahip çıkarsa oda silinir.
+signal oda_degisti(v)
+var oda_kod := ""
+var oda_sahibim := false
+var oda_veri = null
+var _oda_dinle = null
+const CIHAZ_PUAN := 60   # saha.html _cihazGucPuani karşılığı (Godot sürümü: sabit orta)
+
+func _oda_kod_uret() -> String:
+	return "Saha-%04d" % (randi() % 9000 + 1000)
+
+func oda_olustur(kod := "") -> String:
+	_ag_kur()
+	for deneme in 6:
+		var k: String = kod if kod != "" else _oda_kod_uret()
+		var var_mi = await veri._oku("sahaOdalar/" + k)
+		if var_mi != null and kod == "": continue
+		var t: Dictionary = veri.benim_takim()
+		var v := {"sahip": veri.profil, "sahipAd": veri.ad if veri.ad != "" else "Oyuncu", "sahipTakim": t.get("id", null), "sahipPuan": CIHAZ_PUAN,
+			"sureDk": int(ayarlar.al("macSure", 6)), "hava": String(ayarlar.al("hava", "gece")), "dereceli": false, "durum": "bekliyor",
+			"ts": Time.get_unix_time_from_system() * 1000.0}
+		if not await veri._yaz("sahaOdalar/" + k, v): return ""
+		oda_kod = k; oda_sahibim = true
+		_oda_dinlemeye_basla()
+		return k
+	return ""
+
+func oda_gir(kod: String) -> String:
+	_ag_kur()
+	kod = kod.strip_edges()
+	if kod.length() == 4 and kod.is_valid_int(): kod = "Saha-" + kod
+	if kod.to_lower().begins_with("saha-"): kod = "Saha-" + kod.substr(5)
+	var v = await veri._oku("sahaOdalar/" + kod)
+	if not (v is Dictionary): return "Bu numarada bir oda yok."
+	if v.get("konuk") != null and String(v.konuk) != veri.profil: return "Oda dolu."
+	if String(v.get("sahip", "")) == veri.profil: return "Bu senin odan."
+	var t: Dictionary = veri.benim_takim()
+	var g := {"konuk": veri.profil, "konukAd": veri.ad if veri.ad != "" else "Oyuncu", "konukTakim": t.get("id", null), "konukPuan": CIHAZ_PUAN}
+	if not await veri._yaz("sahaOdalar/" + kod, g, HTTPClient.METHOD_PATCH): return "Odaya girilemedi."
+	oda_kod = kod; oda_sahibim = false
+	_oda_dinlemeye_basla()
+	return ""
+
+func _oda_dinlemeye_basla():
+	if _oda_dinle: _oda_dinle.durdur()
+	_oda_dinle = canli.dinle("sahaOdalar/" + oda_kod)
+	_oda_dinle.degisti.connect(_oda_isle)
+
+func _oda_isle(v):
+	var v2 = v.duplicate() if v is Dictionary else null
+	if v2 is Dictionary: v2.erase("net")
+	oda_veri = v2
+	emit_signal("oda_degisti", oda_veri)
+	if oda_veri == null:
+		if ag_rol == "": oda_cik(true)
+		return
+	if String(oda_veri.get("durum", "")) == "basladi" and ag_rol == "" and not has_meta("oda_mac_suruyor"):
+		set_meta("oda_mac_suruyor", true)
+		ag_mac_baslat(oda_kod, oda_veri, oda_sahibim)
+	if has_meta("oto_baslat") and oda_sahibim and oda_veri.get("konuk") != null and String(oda_veri.get("durum", "")) == "bekliyor":
+		remove_meta("oto_baslat"); oda_baslat()
+
+func oda_baslat():
+	if oda_kod == "" or not oda_sahibim or not (oda_veri is Dictionary) or oda_veri.get("konuk") == null: return
+	var sp: float = float(oda_veri.get("sahipPuan", CIHAZ_PUAN)); var kp: float = float(oda_veri.get("konukPuan", 0))
+	await veri._yaz("sahaOdalar/" + oda_kod, {"simHost": "konuk" if kp > sp + 40 else "sahip", "basTs": Time.get_unix_time_from_system() * 1000.0, "son": null, "durum": "basladi"}, HTTPClient.METHOD_PATCH)
+
+func oda_cik(sessiz := false):
+	var k := oda_kod
+	if _oda_dinle: _oda_dinle.durdur(); _oda_dinle = null
+	ag_birak()
+	remove_meta("oda_mac_suruyor")
+	oda_kod = ""; oda_veri = null
+	if k != "" and not sessiz:
+		if oda_sahibim: veri._yaz("sahaOdalar/" + k, null, HTTPClient.METHOD_DELETE)
+		else: veri._yaz("sahaOdalar/" + k, {"konuk": null, "konukAd": null, "net/girdi": null}, HTTPClient.METHOD_PATCH)
+	oda_sahibim = false
+
+func _ag_test_yaz():
+	if ag_rol == "": return
+	var gt: float = Time.get_unix_time_from_system()
+	print("AGT %s t=%.2f top=(%.2f,%.2f,%.2f) ev5=(%.2f,%.2f) dep5=(%.2f,%.2f) skor=%s sure=%.1f durum=%s k2=%s gecikme=%.0f tampon=%d" % [ag_rol, gt, top.position.x, top.position.y, top.position.z,
+		ev[5].position.x, ev[5].position.z, dep[5].position.x, dep[5].position.z, skor, sure, durum, (dep.find(kontrol2) if ag_rol == "host" else dep.find(kontrol)), _ag_gecikme, _ag_tampon.size()])
+	if ag_rol == "konuk" and has_meta("ag_girdi_test"):   # konuk: sağa koş, ara ara pas
+		set_meta("ag_joy_test", Vector2(1, 0)); hud.kos_basili = true
+		hud.pas_bas = true
+	if ag_rol == "host":
+		print("AGT host uzak x=%s c=%s k2_hiz=%.2f" % [_uzak.get("x", "-"), _uzak.get("c", {}), kontrol2.hiz.length() if kontrol2 else -1.0])

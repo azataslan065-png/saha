@@ -8,7 +8,8 @@ extends Node
 const KadroEsitle = preload("res://scripts/kadro_esitle.gd")
 
 const API_KEY := "AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY"
-const DB := "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app"
+const DB_GERCEK := "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app"
+var DB := DB_GERCEK            # testte --db=http://127.0.0.1:PORT ile yerel sahte sunucuya yönlenir (adım 12 ağ testleri)
 const ONEK := "test/"          # Godot sürümü şimdilik yalnız TEST veritabanını okur
 const OTURUM_DOSYA := "user://oturum.cfg"
 
@@ -37,6 +38,11 @@ func baslat(ornek_dosya := ""):
 		_isle(j.get("teams", {}), j.get("formalar", {}), String(j.get("leagueName", "Örnek lig")))
 		return
 	durum = "baglaniyor"
+	for a in OS.get_cmdline_user_args():   # ağ testleri: yerel sahte sunucu (araclar/sahte_firebase.py), oturumsuz
+		if a.begins_with("--db="): DB = a.substr(5); _id_token = "test"
+		if a.begins_with("--profil="): profil = a.substr(9); kullanici_oturumu = true
+		if a.begins_with("--ad="): ad = a.substr(5)
+		if a.begins_with("--takim="): kayit["takimId"] = a.substr(8)
 	if not await _oturum():
 		durum = "cevrimdisi"; emit_signal("hata", "Oturum açılamadı"); return
 	var lig = await _oku("sahaVeri/activeDisplayLeague")
