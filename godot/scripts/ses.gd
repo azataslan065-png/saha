@@ -703,3 +703,26 @@ func tus():
 		if _tus_akis == null: return
 	var p: AudioStreamPlayer = _havuz[_havuz.size() - 1]   # efekt düzeyinden bağımsız kanal
 	p.stream = _tus_akis; p.volume_db = linear_to_db(max(0.00001, _ana * _tus_d * float(ses_ayar.get("tusSeviye", 60)) / 100.0)); p.play()
+
+
+# ── YAĞMUR SESİ (adım 11b): 2 sn'lik yüksek geçirgen beyaz gürültü döngüsü; efekt sesine bağlı ──
+var _yagmur: AudioStreamPlayer
+func yagmur(ac: bool):
+	if not ac:
+		if _yagmur: _yagmur.stop()
+		return
+	if _yagmur == null:
+		var hz := 22050
+		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = hz; w.stereo = false
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = hz * 2
+		var d := PackedByteArray(); d.resize(hz * 2 * 2)
+		var a: float = exp(-TAU * 2200.0 / hz)   # tek kutuplu yüksek geçirgen
+		var onceki := 0.0; var cik := 0.0
+		for i in hz * 2:
+			var x := randf() * 2.0 - 1.0
+			cik = a * (cik + x - onceki); onceki = x
+			d.encode_s16(i * 2, int(clamp(cik * 0.6, -1.0, 1.0) * 32767.0))
+		w.data = d
+		_yagmur = AudioStreamPlayer.new(); _yagmur.stream = w; add_child(_yagmur)
+	_yagmur.volume_db = linear_to_db(max(0.0001, 0.35 * _efekt))
+	if not _yagmur.playing: _yagmur.play()

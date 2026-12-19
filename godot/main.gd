@@ -196,6 +196,7 @@ func _dunya():
 	env.glow_enabled = true; env.glow_intensity = 0.25; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.2
 	env.adjustment_enabled = true; env.adjustment_saturation = 0.98; env.adjustment_contrast = 1.04
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	cevre = env; gok_mat = sm
 	gunes = DirectionalLight3D.new()
 	gunes.rotation_degrees = Vector3(-52, -35, 0)
 	gunes.light_energy = 1.35; gunes.light_color = Color(1.0, 0.96, 0.9)
@@ -219,6 +220,7 @@ func _saha():
 	m.mesh = p
 	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader")
 	m.material_override = mat
+	cim_mat = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
@@ -1339,6 +1341,7 @@ func _ayar_uygula():
 		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if q == "yuksek" else Viewport.MSAA_2X)
 	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
+	_hava_uygula()
 
 func _dizilis_uygula(takim: Array, ad: String):
 	var y := dizilis_yerleri(ad)
@@ -3415,3 +3418,75 @@ func _pen_atis_bitir():
 func _pen_mac_bitir():
 	hud.pen_tablo = {}
 	_mac_bitti()
+
+# ═════════ HAVA DURUMU (saha.html HAVALAR / havaUygula / havaEfektleri) ═════════
+# Görsel: gökyüzü, sis, ışık; yağmurda düşen damlalar + ıslak parlak çim + yağmur sesi; karda kar taneleri + karlı zemin + turuncu top.
+# Projektörler (gece/akşam) ışığı yukarıdan, soğuk beyaz verir. Oynanışı değiştirmez. Ayarlar > Görüntü > Hava (varsayılan: gece).
+var cevre: Environment
+var gok_mat: ProceduralSkyMaterial
+var cim_mat: ShaderMaterial
+var _yagis: Dictionary = {}
+var _hava_su := ""
+const HAVALAR := {
+	"gunduz": {"ust": Color(0.32, 0.52, 0.82), "ufuk": Color(0.72, 0.8, 0.9), "gun": 1.35, "renk": Color(1.0, 0.96, 0.9), "ort": 0.75, "sis": 0.0, "aci": -52.0},
+	"aksam": {"ust": Color(0.26, 0.27, 0.4), "ufuk": Color(0.7, 0.55, 0.48), "gun": 1.0, "renk": Color(1.0, 0.9, 0.8), "ort": 0.6, "sis": 0.0015, "aci": -40.0},
+	"gece": {"ust": Color(0.02, 0.035, 0.08), "ufuk": Color(0.06, 0.09, 0.16), "gun": 1.15, "renk": Color(0.88, 0.92, 1.0), "ort": 0.42, "sis": 0.0, "aci": -68.0},
+	"sisli": {"ust": Color(0.6, 0.65, 0.64), "ufuk": Color(0.62, 0.66, 0.65), "gun": 0.7, "renk": Color(0.95, 0.96, 0.97), "ort": 0.8, "sis": 0.0075, "aci": -55.0},
+	"yagmur": {"ust": Color(0.27, 0.31, 0.36), "ufuk": Color(0.36, 0.4, 0.45), "gun": 0.6, "renk": Color(0.8, 0.85, 0.9), "ort": 0.62, "sis": 0.005, "aci": -58.0},
+	"kar": {"ust": Color(0.7, 0.75, 0.8), "ufuk": Color(0.78, 0.81, 0.84), "gun": 0.62, "renk": Color(0.96, 0.97, 1.0), "ort": 0.62, "sis": 0.004, "aci": -55.0},
+}
+func _hava_uygula():
+	if cevre == null or top == null or top.mesh == null or cim_mat == null: return
+	var k := String(ayarlar.al("hava", "gece"))
+	if not HAVALAR.has(k): k = "gece"
+	if k == _hava_su: return
+	_hava_su = k
+	var h: Dictionary = HAVALAR[k]
+	gok_mat.sky_top_color = h.ust; gok_mat.sky_horizon_color = h.ufuk
+	gok_mat.ground_horizon_color = h.ufuk.darkened(0.15); gok_mat.ground_bottom_color = h.ust.darkened(0.5)
+	gok_mat.sun_angle_max = 0.0 if k == "gece" else 20.0
+	cevre.ambient_light_energy = h.ort
+	cevre.fog_enabled = h.sis > 0.0
+	if h.sis > 0.0:
+		cevre.fog_light_color = h.ufuk; cevre.fog_density = h.sis; cevre.fog_sky_affect = 0.6
+	gunes.light_energy = h.gun; gunes.light_color = h.renk
+	gunes.rotation_degrees = Vector3(h.aci, -35, 0)
+	cim_mat.set_shader_parameter("islak", 1.0 if k == "yagmur" else 0.0)
+	cim_mat.set_shader_parameter("kar", 1.0 if k == "kar" else 0.0)
+	var tm: ShaderMaterial = top.mesh.material_override
+	tm.set_shader_parameter("govde", Vector3(0.98, 0.45, 0.08) if k == "kar" else Vector3(0.95, 0.95, 0.95))   # karda turuncu top
+	_yagis_kur("yagmur", k == "yagmur")
+	_yagis_kur("kar", k == "kar")
+	if ses: ses.yagmur(k == "yagmur")
+
+func _yagis_kur(tur: String, acik: bool):
+	if not acik:
+		if _yagis.has(tur): _yagis[tur].emitting = false; _yagis[tur].visible = false
+		return
+	if _yagis.has(tur):
+		_yagis[tur].visible = true; _yagis[tur].emitting = true; return
+	var dusuk: bool = String(ayarlar.al("kalite", "orta")) == "dusuk"
+	var p := CPUParticles3D.new()
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(SAHA_X + 30.0, 1.0, SAHA_Z + 28.0)
+	p.position = Vector3(0, 30.0, 0)
+	p.direction = Vector3(0, -1, 0); p.gravity = Vector3.ZERO
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if tur == "yagmur":
+		p.amount = 2200 if dusuk else 5200
+		p.lifetime = 1.35; p.initial_velocity_min = 20.0; p.initial_velocity_max = 28.0; p.spread = 4.0
+		var b := BoxMesh.new(); b.size = Vector3(0.011, 0.5, 0.011); p.mesh = b
+		m.albedo_color = Color(0.72, 0.78, 0.85, 0.3)
+	else:
+		p.amount = 4000 if dusuk else 11000
+		p.lifetime = 12.0; p.initial_velocity_min = 1.6; p.initial_velocity_max = 3.4; p.spread = 18.0
+		var q := QuadMesh.new(); q.size = Vector2(0.14, 0.14); p.mesh = q
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0))
+		var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5); gt.width = 32; gt.height = 32
+		m.albedo_texture = gt; m.albedo_color = Color(1, 1, 1, 0.95)
+	p.material_override = m
+	p.preprocess = p.lifetime
+	add_child(p)
+	_yagis[tur] = p

@@ -2,6 +2,8 @@ shader_type spatial;
 // Çim: biçilmiş şeritler + gürültü + saha çizgileri (dünya koordinatından, kenar yumuşatmalı).
 uniform vec3 acik = vec3(0.16, 0.36, 0.13);
 uniform vec3 koyu = vec3(0.125, 0.30, 0.105);
+uniform float islak = 0.0;   // yağmurda koyu ve parlak çim
+uniform float kar = 0.0;     // karla kaplı zemin: lekeli kar örtüsü, yer yer çim; çizgiler soluk yeşil
 varying vec3 dunya;
 void vertex(){ dunya = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -36,8 +38,16 @@ void fragment(){
 	L = max(L, cizgi(length(pn) - 9.15, w) * step(a.x, cx));
 	// korner yayları
 	L = max(L, cizgi(length(vec2(a.x - 52.5, a.y - 34.0)) - 1.0, w) * step(a.x, 52.5) * step(a.y, 34.0));
-	c = mix(c, vec3(0.93), L * 0.92);
+	if (kar > 0.0) {
+		float n = gur(p * 0.22) * 0.6 + gur(p * 1.3) * 0.3 + gur(p * 7.0) * 0.1;
+		float ort = smoothstep(0.34, 0.58, n) * kar * 0.92;
+		c = mix(c, vec3(0.62, 0.65, 0.67) * (0.92 + 0.1 * gur(p * 4.0)), ort);
+		c = mix(c, vec3(0.5, 0.62, 0.5), L * 0.85);
+	} else {
+		c = mix(c, vec3(0.93), L * 0.92);
+	}
+	c *= 1.0 - 0.2 * islak;
 	ALBEDO = c;
-	ROUGHNESS = 0.92;
-	SPECULAR = 0.25;
+	ROUGHNESS = mix(0.92, 0.32, islak);
+	SPECULAR = mix(0.25, 0.55, islak);
 }
