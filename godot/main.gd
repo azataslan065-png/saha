@@ -76,6 +76,8 @@ var ayarlar
 var gunes: DirectionalLight3D
 var ev_ad := "EV"
 var dep_ad := "DEP"
+var ev_tam := ""
+var dep_tam := ""
 var _mat := {1: {}, -1: {}}     # takım → forma/şort/tozluk malzemeleri (renk sonradan değişir)
 var yon_k := 1                 # ev takımının hücum yönü (+1: x=+52,5 kalesine); devre arasında ters döner
 var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
@@ -544,7 +546,7 @@ func _out_oldu(p: Vector3, son):
 	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
 	if alan == 1 and not demo: kontrol = en
 	if duran_tur == "korner": istat[alan].korner += 1; _olay("corner", en)
-	if duran_tur == "tac": _yan_hakem_tac(nokta.x, alan)
+	if duran_tur == "tac": _yan_hakem_tac(nokta.x, alan); olaylar.append({"type": "throwin", "min": mac_dakika(), "player": "", "player2": "", "team": "home" if alan == 1 else "away"})
 	if duran_tur == "kale" and _son_sut_takim == son_takim:
 		ses.olay("kacti", son_takim == 1, {"yakin": abs(p.z) < 9.0}); _s("kacti", son, {"yakin": abs(p.z) < Top.KALE_YARI + 2.5 and p.y < 3.94})
 	else: _s({"tac": "tac", "kale": "kale", "korner": "korner"}[duran_tur], en)
@@ -554,6 +556,7 @@ func _out_oldu(p: Vector3, son):
 	_degisim_uygula()
 
 func _physics_process(dt: float):
+	_lobi_adim(dt)
 	if not oyun_acik: return
 	_fps_t += dt
 	if _fps_t > 0.5:
@@ -593,6 +596,7 @@ func _physics_process(dt: float):
 	if _nit_t > 0.5: _nit_t = 0.0; _nit_guncelle(); _hud_kond()
 	_saat_adim(dt)
 	_ag_host_adim(dt)
+	_lig_canli_adim(dt)
 	if has_meta("dyaz"):
 		set_meta("dyaz", get_meta("dyaz") + 1)
 		if get_meta("dyaz") % 1800 == 0: print("DURUM %s sure %.0f devre %d skor %s paused %s" % [durum, sure, devre, skor, get_tree().paused])
@@ -1284,6 +1288,7 @@ func _kisa(ad: String) -> String:
 func _veri_hazir(takimlar: Array, lig_adi: String):
 	if takimlar.size() < 2:
 		hud.veri_metni = "Veri: en az 2 takım gerekli"; return
+	veri.sahiplik_oku()   # takım sahipleri ve maç kazancı tutarları (her girişte)
 	var ev_t: Dictionary = takimlar[0]; var dep_t: Dictionary = takimlar[1]
 	for a in OS.get_cmdline_user_args():
 		for t in takimlar:
@@ -1299,6 +1304,13 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			set_meta("ag_test", true); set_meta("oto_baslat", true)
 			var k: String = await oda_olustur(a.substr(10))
 			print("AG oda kuruldu %s" % k)
+		if a.begins_with("--lig-gir="):   # lig maçı lobisi (iki cihaz testi); --lig-bekle: girdikten sonra lig sayfasında kal (ekran görüntüsü)
+			if not OS.get_cmdline_user_args().has("--lig-bekle"): set_meta("ag_test", true)
+			if OS.get_cmdline_user_args().has("--lig-gec"): set_meta("ag_girdi_test", true); await get_tree().create_timer(2.5).timeout
+			await veri.fikstur_tazele()
+			var hl: String = await lig_lobi_gir(a.substr(10))
+			print("AG lig lobi %s hata='%s' sahip=%s" % [a.substr(10), hl, oda_sahibim])
+			menu._ac("lig")
 		if a.begins_with("--oda-gir="):
 			set_meta("ag_test", true); set_meta("ag_girdi_test", true)
 			await get_tree().create_timer(2.0).timeout
@@ -1307,6 +1319,7 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 
 func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
+	ev_tam = String(ev_t.ad); dep_tam = String(dep_t.ad)
 	_dizilis_uygula(ev, String(ev_t.get("dizilis_kendi", ev_t.get("dizilis", "4-4-2"))))
 	var diz_b: String = ayarlar.al("dizB", "")
 	_dizilis_uygula(dep, diz_b if diz_b != "" else String(dep_t.get("dizilis", "4-4-2")))
@@ -1333,8 +1346,10 @@ func _renk_farki(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 const DESEN_KOD := {"duz": 0, "dikey": 1, "yatay": 2, "yarim": 3, "bant": 4, "capraz": 5}
+var _boya_renk := {1: [Color.RED, Color.WHITE], -1: [Color.BLUE, Color.WHITE]}   # canlı yazım: gerçek forma renkleri (homeJer/awayJer, tabela.kit)
 func _boya(t: int, forma: Color, sort: Color, forma2 := Color.WHITE, desen := "duz"):
 	var m: Dictionary = _mat[t]
+	_boya_renk[t] = [forma, sort]
 	if m.has("Forma"):
 		m["Forma"].set_shader_parameter("renk_a", forma); m["Forma"].set_shader_parameter("renk_b", forma2)
 		m["Forma"].set_shader_parameter("desen", DESEN_KOD.get(desen, 0))
@@ -1536,12 +1551,12 @@ func _yon_ayarla(k: int):
 func _mac_sifirla():
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = []; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0; _son_d = null; _onceki_d = null; _son_sut_takim = 0
 	deg_hak = {1: 5, -1: 5}; deg_kuyruk = []; cikanlar = {1: [], -1: []}; _kay_cd = {}
 	for o in oyuncular:
 		o.sari = 0; o.dis = false; o.visible = true
-	skor = [0, 0]; sure = 0.0
+	skor = [0, 0]; sure = 0.0; _mac_bas_ms = Time.get_unix_time_from_system() * 1000.0; _kayit_yapildi = false
 	_ilk_baslayan = -1
 	_panel_kapat()
 
@@ -1634,9 +1649,10 @@ func _mac_bitti():
 	var ek_dk := int(round(uzatma / HALF * 45.0))
 	if not olaylar.any(func(o): return o.type == "extra_time" and o.half == 2):
 		olaylar.append({"type": "extra_time", "min": 90, "extraMin": ek_dk, "half": 2, "player": "", "player2": "", "team": "home"})
-	olaylar.append({"type": "full_time", "min": 90, "player": "", "player2": "", "team": "home"})
+	olaylar.append({"type": "match_end", "min": 90, "player": "", "player2": "", "team": "home"})
 	durum = "bitti"; durum_sure = 4.0
-	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu(); _yorgunluk_yaz()
+	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu(); _yorgunluk_yaz(); _mac_sonu_kayit()
+	if ag_rol == "host": _lig_sonuc_yaz()
 	ses.mac_sonu(sign(skor[0] - skor[1])); _s("son")
 	if demo or OS.get_cmdline_user_args().has("--durum-yaz"):
 		print("BITTI skor %s istat %s" % [skor, istat])
@@ -2019,6 +2035,7 @@ func _direk(_h: float):
 	set_meta("direk_t", Time.get_ticks_msec())
 	var son = top.son_dokunan
 	ses.olay("direk", son != null and son.takim == 1); _s("direk", son)
+	if son != null: _olay("post", son)
 
 # ═════════════════════════ ANTRENMAN (adım 10) ═════════════════════════
 # saha.html ANT_DRILLER / antDrillKur / antDrillAdim / antDrillSonuc / antrenmanDurumKur: her deneme bir döngü —
@@ -3811,6 +3828,8 @@ func _ag_kur():
 func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 	_ag_kur()
 	ag_kod = kod; ag_oda = oda
+	_lig_baglam(oda)
+	if has_meta("lig_lobi"): remove_meta("lig_lobi")
 	var sim_ben: bool = (not sahibim) if String(oda.get("simHost", "sahip")) == "konuk" else sahibim   # GÜÇLÜ CİHAZ YÖNETİR
 	ag_rol = "host" if sim_ben else "konuk"
 	var bul := func(tid): return veri.takimlar.filter(func(t): return t.id == String(tid))
@@ -4062,6 +4081,7 @@ func _konuk_adim(dt: float):
 		durum = "bitti"; durum_sure = 4.0
 		ses.mac_sonu(sign(skor[1] - skor[0]))
 		_mac_sonu_paneli()
+		_mac_sonu_kayit()
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
 	_kamera(dt)
 
@@ -4145,6 +4165,7 @@ func oda_cik(sessiz := false):
 	if _oda_dinle: _oda_dinle.durdur(); _oda_dinle = null
 	ag_birak()
 	remove_meta("oda_mac_suruyor")
+	if has_meta("lig_lobi"): remove_meta("lig_lobi")
 	oda_kod = ""; oda_veri = null
 	if k != "" and not sessiz:
 		if oda_sahibim: veri._yaz("sahaOdalar/" + k, null, HTTPClient.METHOD_DELETE)
@@ -4161,3 +4182,219 @@ func _ag_test_yaz():
 		hud.pas_bas = true
 	if ag_rol == "host":
 		print("AGT host uzak x=%s c=%s k2_hiz=%.2f" % [_uzak.get("x", "-"), _uzak.get("c", {}), kontrol2.hiz.length() if kontrol2 else -1.0])
+
+# ═════════ LİG MAÇI (saha.html LİG LOBİSİ / sahaCanliYaz / sahaFiksturSonucuKaydet) ═════════
+# Lig maçı iki gerçek kullanıcıyla, ayrı cihazlarda: her fikstür maçının sabit odası sahaOdalar/Lig-<maçId>. İlk giren odayı kurar ve geri sayımsız
+# bekler; ikinci giren katılır, oda sahibi maçı kendiliğinden başlatır. Taraf: takımın sahibi kendi takımını oynar; sahipsiz takımı herhangi bir
+# kullanıcı alabilir. Oda sahibi 5 sn'de bir lobiTs yazar; 20 sn sessiz kalan bekleme odası devralınır. Sonucu maçı YÖNETEN cihaz yazar.
+var lig_fk = null                # {ligId, matchId, homeId, awayId, benTarafHome}
+var _lobi_t := 0.0
+var _canli_t := 0.0
+var _canli_onb := {}
+
+func lig_taraf(m: Dictionary) -> String:
+	var ben := String(veri.kayit.get("takimId", ""))
+	if ben != "" and String(m.get("homeId", "")) == ben: return "home"
+	if ben != "" and String(m.get("awayId", "")) == ben: return "away"
+	if not veri.takim_sahibi(String(m.get("homeId", ""))): return "home"
+	if not veri.takim_sahibi(String(m.get("awayId", ""))): return "away"
+	return ""
+
+func lig_lobi_gir(mid: String) -> String:
+	_ag_kur()
+	var m = veri.fikstur.get(mid)
+	if not (m is Dictionary): return "Maç bulunamadı"
+	if not m.get("sahaOnayli", false): return "Bu maç henüz yönetici onayı bekliyor"
+	var taraf := lig_taraf(m)
+	if taraf == "": return "Bu maçın iki takımı da başka kullanıcılara ait"
+	var kod := "Lig-" + mid.replace(".", "_").replace("#", "_").replace("$", "_").replace("[", "_").replace("]", "_").replace("/", "_")
+	var cur = await veri._oku("sahaOdalar/" + kod)
+	var simdi: float = Time.get_unix_time_from_system() * 1000.0
+	var lig := {"ligId": veri.lig_id, "matchId": mid, "homeId": m.homeId, "awayId": m.awayId}
+	var ad: String = veri.ad if veri.ad != "" else "Oyuncu"
+	var bayat: bool = cur is Dictionary and String(cur.get("durum", "")) != "basladi" and simdi - float(cur.get("lobiTs", cur.get("ts", 0))) > 20000.0
+	if not (cur is Dictionary) or bayat or not (cur.get("lig") is Dictionary) or String(cur.lig.get("matchId", "")) != mid:
+		var tid: String = String(m.homeId if taraf == "home" else m.awayId)
+		var v := {"sahip": veri.profil, "sahipAd": ad, "sahipTakim": tid, "sahipTaraf": taraf, "sahipPuan": CIHAZ_PUAN, "sureDk": int(ayarlar.al("macSure", 6)),
+			"hava": String(ayarlar.al("hava", "gece")), "durum": "bekliyor", "ts": simdi, "lobiTs": simdi, "lig": lig}
+		if not await veri._yaz("sahaOdalar/" + kod, v): return "Maç odasına girilemedi"
+		oda_kod = kod; oda_sahibim = true
+	elif String(cur.get("sahip", "")) == veri.profil:
+		if String(cur.get("durum", "")) == "basladi": return "Bu maç şu an oynanıyor"
+		oda_kod = kod; oda_sahibim = true
+	else:
+		if cur.get("konuk") != null and String(cur.konuk) != veri.profil: return "Bu maç başka iki kullanıcı arasında oynanıyor"
+		if String(cur.get("durum", "")) == "basladi": return "Bu maç şu an oynanıyor"
+		var t2: String = "away" if String(cur.get("sahipTaraf", "home")) == "home" else "home"
+		var tid2: String = String(m.homeId if t2 == "home" else m.awayId)
+		var sh2: String = veri.takim_sahibi(tid2)
+		if sh2 != "" and sh2 != veri.profil: return "Bu maçta alabileceğin boş taraf yok"
+		if not await veri._yaz("sahaOdalar/" + kod, {"konuk": veri.profil, "konukAd": ad, "konukTakim": tid2, "konukTaraf": t2, "konukPuan": CIHAZ_PUAN}, HTTPClient.METHOD_PATCH):
+			return "Maç odasına girilemedi"
+		oda_kod = kod; oda_sahibim = false
+	set_meta("lig_lobi", mid)
+	if oda_sahibim: set_meta("oto_baslat", true)   # rakip gelince maç kendiliğinden başlar (geri sayım yok)
+	_oda_dinlemeye_basla()
+	return ""
+
+# bekleme odası canlı tutulur (5 sn'de bir lobiTs)
+func _lobi_adim(dt: float):
+	if not has_meta("lig_lobi") or not oda_sahibim or ag_rol != "" or oda_kod == "": return
+	_lobi_t += dt
+	if _lobi_t >= 5.0:
+		_lobi_t = 0.0; canli.yaz("sahaOdalar/%s/lobiTs" % oda_kod, Time.get_unix_time_from_system() * 1000.0)
+
+# Lig maçı başladığında yöneten cihaz için fikstür bağlamı
+func _lig_baglam(oda: Dictionary):
+	lig_fk = null
+	if not (oda.get("lig") is Dictionary): return
+	var L: Dictionary = oda.lig
+	lig_fk = {"ligId": String(L.get("ligId", veri.lig_id)), "matchId": String(L.matchId), "homeId": String(L.homeId), "awayId": String(L.awayId),
+		"benTarafHome": String(oda.get("sahipTakim", "")) == String(L.homeId)}
+	_canli_onb = {}; _canli_sh = {}; _canli_mom = {}
+
+func _ev_olay(olay_l: Array) -> Array:
+	var r := []
+	for e in olay_l:
+		var x: Dictionary = e.duplicate()
+		if not lig_fk.benTarafHome:
+			if x.get("team") == "home": x.team = "away"
+			elif x.get("team") == "away": x.team = "home"
+		r.append(x)
+	return r
+
+func _istat_ev_dep() -> Dictionary:
+	var t: float = istat[1].sahiplik + istat[-1].sahiplik
+	var pa := 50 if t < 1.0 else int(round(istat[1].sahiplik / t * 100.0))
+	var a: Dictionary = istat[1].duplicate(); a.sahiplik = pa
+	var b: Dictionary = istat[-1].duplicate(); b.sahiplik = 100 - pa
+	return {"home": a, "away": b} if lig_fk.benTarafHome else {"home": b, "away": a}
+
+# CANLI YAZIM (sahaCanliYaz): Puan Tablosu'nun canlı görünümü; değişmeyen alanlar gönderilmez, istatistik en çok 2 sn'de bir
+func _lig_canli_adim(dt: float):
+	if lig_fk == null or ag_rol != "host" or durum == "bitti": return
+	_canli_t += dt
+	if _canli_t < 0.5: return
+	_canli_t = 0.0
+	var yol := "sahaVeri/leagues/%s/matches/%s" % [lig_fk.ligId, lig_fk.matchId]
+	var hG: int = skor[0] if lig_fk.benTarafHome else skor[1]
+	var aG: int = skor[1] if lig_fk.benTarafHome else skor[0]
+	var simdi: float = Time.get_unix_time_from_system() * 1000.0
+	var g := {"isLive": true, "sahaMode": true, "played": false, "sahaCanliTs": simdi, "sahaOynayan": veri.profil, "homeGoals": hG, "awayGoals": aG,
+		"minute": clampi(mac_dakika(), 0, 120), "sahaUzatma": int(round(uzatma / HALF * 45.0)) if uzatma_verildi else 0}
+	if int(_canli_onb.get("evN", -1)) != olaylar.size(): _canli_onb.evN = olaylar.size(); g["events"] = _ev_olay(olaylar)
+	if simdi - float(_canli_onb.get("istT", 0)) > 2000.0: _canli_onb.istT = simdi; g["sahaStats"] = _istat_ev_dep()
+	_lig_canli_ek(g, simdi)
+	canli.guncelle(yol, g)
+
+# SONUÇ (sahaFiksturSonucuKaydet): played, skor, olaylar, istatistik, kadro, bitiş zamanı
+func _lig_sonuc_yaz():
+	if lig_fk == null or ag_rol != "host": return
+	var yol := "sahaVeri/leagues/%s/matches/%s" % [lig_fk.ligId, lig_fk.matchId]
+	var hG: int = skor[0] if lig_fk.benTarafHome else skor[1]
+	var aG: int = skor[1] if lig_fk.benTarafHome else skor[0]
+	var kadro := {"home": [], "away": []}
+	for t in [[ev, lig_fk.benTarafHome], [dep, not lig_fk.benTarafHome]]:
+		for q in t[0]: kadro["home" if t[1] else "away"].append({"name": String(q.ad), "number": String(q.forma_no), "position": String(q.mevki)})
+	var g := {"isLive": false, "played": true, "sahaMode": true, "homeGoals": hG, "awayGoals": aG, "minute": 90, "events": _ev_olay(olaylar),
+		"sahaStats": _istat_ev_dep(), "sahaKadro": kadro, "sahaBitisTs": Time.get_unix_time_from_system() * 1000.0, "tabela": null}
+	canli.sil("paylasilan/canliMaclar/" + lig_fk.matchId)
+	var ok: bool = await veri._yaz(yol, g, HTTPClient.METHOD_PATCH)
+	hud.goster("KAYDEDİLDİ · Sonuç Puan Tablosu'na işlendi" if ok else "KAYIT HATASI · Sonuç yazılamadı", 2.4)
+	if has_meta("ag_test"): print("AG lig sonuc yazildi ok=%s %d-%d" % [ok, hG, aG])
+	lig_fk = null
+
+# ───────── MAÇ SONU KAYDI (saha.html bitir → sahaMacGecmisYaz + sahaMacKazanciOde + sahaUyumArtir) ─────────
+# Her cihaz kendi tarafını yazar. Lig maçında kazanç yalnız takımın sahibine; arkadaş maçında iki oyuncuya; yapay zekâ maçında yönetici
+# tutar girdiyse. Antrenman, serbest maç ve izleme kaydedilmez.
+var _mac_bas_ms := 0.0
+var _kayit_yapildi := false
+
+func _mac_sonu_kayit():
+	if _kayit_yapildi or demo or ant_tur != "" or String(get_meta("kur_ant", "")) != "": return
+	_kayit_yapildi = true
+	var ag := ag_rol != ""
+	var benim_ev: bool = oda_sahibim if ag else true          # ev = oda sahibinin takımı (yerelde her zaman ben)
+	var ben: int = skor[0] if benim_ev else skor[1]
+	var rak: int = skor[1] if benim_ev else skor[0]
+	var rakip: String = (dep_tam if dep_tam != "" else dep_ad) if benim_ev else (ev_tam if ev_tam != "" else ev_ad)
+	var taraf := "home" if benim_ev else "away"
+	var golcu := []
+	for o in olaylar:
+		if o.get("type") in ["goal", "pen_goal"] and o.get("team") == taraf and String(o.get("player", "")) != "": golcu.append(String(o.player))
+	var sure_sn := int(round((veri.simdi_ms() - _mac_bas_ms) / 1000.0)) if _mac_bas_ms > 0.0 else 0
+	var tur := "ai"; var an := ""; var ev_mi = null; var ode := true
+	var L = ag_oda.get("lig") if ag and ag_oda is Dictionary else null
+	if L is Dictionary:
+		tur = "lig"; an = "lig_" + String(L.get("matchId", ""))
+		var ben_tid := String(ag_oda.get("sahipTakim" if oda_sahibim else "konukTakim", ""))
+		ev_mi = ben_tid == String(L.get("homeId", ""))
+		ode = String(veri.kayit.get("takimId", "")) == ben_tid      # saha: _L.sahibi
+	elif ag:
+		tur = "arkadas"; an = "ark_%s_%d" % [ag_kod, int(_mac_bas_ms)]
+	else:
+		an = "ai_%d" % int(_mac_bas_ms if _mac_bas_ms > 0.0 else veri.simdi_ms())
+	if has_meta("ag_test") or has_meta("kayit_test"): print("KAYIT tur=%s an=%s ben=%d rak=%d golcu=%s ode=%s" % [tur, an, ben, rak, golcu, ode])
+	var ok: bool = await veri.mac_gecmis_yaz(tur, an, ben, rak, rakip, golcu, ev_mi, sure_sn)
+	if not ok: return
+	if tur != "ai":
+		var ids := KadroEsitle.ilk_dizi(KadroEsitle.uygun_kadro(veri.kayit.get("kadro", {}), veri.havuz)).filter(func(x): return x != "")
+		await veri.uyum_artir(ids)
+	if not ode: return
+	var tutar: int = await veri.mac_kazanci_ode(tur, an, ben, rak)
+	if tutar > 0:
+		var ad: String = {"galibiyet": "Galibiyet", "beraberlik": "Beraberlik", "maglubiyet": "Mağlubiyet"}["galibiyet" if ben > rak else ("beraberlik" if ben == rak else "maglubiyet")]
+		hud.goster("+%d SL · %s · %s" % [tutar, ad, {"lig": "lig maçı", "ai": "yapay zekâ maçı", "arkadas": "arkadaş maçı"}[tur]], 2.6)
+
+# Puan Tablosu'nun mini sahası, baskımetre, topa sahip olma ve canlı izleme (saha.html sahaCanliYaz / _sahaTopKonumu / _sahaOyuncuKonumlari):
+# konumlar ev sahibi bakışıyla -1..1 (x: ev sahibinin hücum yönü, z aynı işaretle aynalanır), sabit alanlar 15 sn'de bir tazelenir.
+var _canli_sh := {}
+var _canli_mom := {}
+func _lig_canli_ek(g: Dictionary, simdi: float):
+	var bh: bool = lig_fk.benTarafHome
+	var dirA := 1.0 if yon_k >= 0 else -1.0
+	var konum := func(p: Vector3, lim: float) -> Array:
+		var x: float = p.x * dirA / SAHA_X * (1.0 if bh else -1.0)
+		var z: float = p.z / SAHA_Z * dirA * (1.0 if bh else -1.0)
+		return [snappedf(clampf(x, -lim, lim), 0.01), snappedf(clampf(z, -lim, lim), 0.01)]
+	var t: Array = konum.call(top.position, 1.0)
+	var son = top.son_dokunan
+	var dok_a: bool = son != null and son.takim == 1
+	var atak := "home" if dok_a == bh else "away"
+	g["ballX"] = t[0]; g["ballZ"] = t[1]; g["ballAttack"] = atak; g["ballTs"] = {".sv": "timestamp"}
+	var evT: Array = ev if bh else dep; var depT: Array = dep if bh else ev
+	g["homePlayers"] = evT.map(func(o): return null if o.dis or not o.visible else konum.call(o.position, 1.0))
+	g["awayPlayers"] = depT.map(func(o): return null if o.dis or not o.visible else konum.call(o.position, 1.0))
+	g["izleYon"] = {"dirA": int(dirA), "benHome": bh, "devre": 2 if devre == 2 else 1}
+	g["vurus"] = istat[1].sut + istat[-1].sut
+	var dk := clampi(mac_dakika(), 0, 120)
+	# topa sahip olma (dakika başına ms) ve baskımetre (−5..5)
+	var gecen := minf(3000.0, simdi - float(_canli_onb.get("shT", simdi)))
+	_canli_onb.shT = simdi
+	if gecen > 0.0:
+		var o: Dictionary = _canli_sh.get(str(dk), {"h": 0, "a": 0})
+		o["h" if atak == "home" else "a"] = int(o["h" if atak == "home" else "a"]) + int(round(gecen)); _canli_sh[str(dk)] = o
+		var yon := 1.0 if atak == "home" else -1.0
+		_canli_mom[str(dk)] = clampf(float(_canli_mom.get(str(dk), 0.0)) + yon * maxf(0.0, yon * t[0]) * gecen / 1000.0 * 0.4, -5.0, 5.0)
+		g["momentum/" + str(dk)] = snappedf(_canli_mom[str(dk)], 0.1)
+	if simdi - float(_canli_onb.get("shY", 0)) > 2000.0: _canli_onb.shY = simdi; g["sahiplik"] = _canli_sh.duplicate(true)
+	var hx := func(c: Color) -> String: return "#" + c.to_html(false)
+	var rA: Array = _boya_renk[1]; var rB: Array = _boya_renk[-1]
+	var evR: Array = rA if bh else rB; var depR: Array = rB if bh else rA
+	if simdi - float(_canli_onb.get("sabitT", 0)) > 15000.0:
+		_canli_onb.sabitT = simdi
+		g["homeJer"] = hx.call(evR[0]); g["awayJer"] = hx.call(depR[0])
+		g["sahaHavaAn"] = String(ayarlar.al("hava", "gece")); g["sahaMode"] = true
+		g["ekranOran"] = snappedf(get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.001)
+	var faz := "bitti" if durum == "bitti" else ("devre" if durum == "devre" else "oyun")
+	g["tabela"] = {"solKod": ev_ad, "sagKod": dep_ad, "solRenk": hx.call(rA[0]), "sagRenk": hx.call(rB[0]), "solSkor": skor[0], "sagSkor": skor[1],
+		"devre": "%d. YARI" % devre, "sure": _saat_metni(), "uz": ("+%d" % int(round(uzatma / HALF * 45.0))) if uzatma_verildi and uzatma > 0.0 else "",
+		"solTaraf": "home" if bh else "away", "insanTaraf": "home" if bh else "away", "saniye": snappedf(mac_saniye(), 0.1), "hiz": 2700.0 / maxf(1.0, HALF),
+		"akiyor": durum == "oyun", "ts": simdi, "faz": faz, "kit": {"h": [hx.call(evR[0]), hx.call(evR[1]), hx.call(evR[0])], "a": [hx.call(depR[0]), hx.call(depR[1]), hx.call(depR[0])]}}
+	# paylaşılan canlı maç özeti (TV sekmesi): skor/dakika değişince ya da 5 sn'de bir
+	var hG: int = int(g.homeGoals); var aG: int = int(g.awayGoals)
+	var imza := "%s|%d|%d|%d" % [lig_fk.matchId, hG, aG, dk]
+	if imza != String(_canli_onb.get("ortakI", "")) or simdi - float(_canli_onb.get("ortakT", 0)) > 5000.0:
+		_canli_onb.ortakI = imza; _canli_onb.ortakT = simdi
+		canli.yaz("paylasilan/canliMaclar/" + lig_fk.matchId, {"lig": lig_fk.ligId, "macId": lig_fk.matchId, "ev": veri.takim_adi(lig_fk.homeId), "dep": veri.takim_adi(lig_fk.awayId),
+			"evG": hG, "depG": aG, "dk": dk, "basladi": true, "t": simdi})

@@ -939,3 +939,119 @@ func geri_bildirimlerim() -> Array:
 			l.append(x)
 	l.sort_custom(func(a, b): return float(a.get("ts", 0)) > float(b.get("ts", 0)))
 	return l
+
+# ───────── MAÇ GEÇMİŞİ, MAÇ KAZANCI, TAKIM UYUMU (saha.html sahaMacGecmisYaz / sahaMacKazanciOde / sahaUyumArtir) ─────────
+# Her maç sonunda (yapay zekâ, arkadaş, lig) kullanicilar/<uid>/macGecmisi/<anahtar> = {tur, rakip, ben, rak, golcu[], ts, sure, ev?};
+# kural: kayıtlar arası en az 60 sn (sonMac). Kazanç, maç kaydı yazıldıktan SONRA ödenir: tutar globalAdminSettings/ekonomi/<tur>,
+# aynı maç iki kez ödenmez (kazancKayit), para artışı paraKanit ile kanıtlanır. Lig/arkadaş maçında ilk 11'in uyumu +1.
+var takim_sahipleri := {}
+var ekonomi := {"galibiyet": 50, "beraberlik": 10, "maglubiyet": 0}
+
+func takim_sahibi(tid: String) -> String:
+	if tid == "": return ""
+	if String(kayit.get("takimId", "")) == tid: return profil
+	return String(takim_sahipleri.get(tid, ""))
+
+func sahiplik_oku():
+	if durum == "ornek" or not await _oturum(): return
+	var ts = await _oku("takimSahipleri")
+	if ts is Dictionary: takim_sahipleri = ts
+	var e = await _oku("globalAdminSettings/ekonomi")
+	if e is Dictionary: ekonomi = e
+
+static func _temiz_anahtar(a: String) -> String:
+	for c in [".", "#", "$", "[", "]", "/"]: a = a.replace(c, "_")
+	return a
+
+func mac_gecmis_yaz(tur: String, anahtar: String, ben: int, rak: int, rakip_ad: String, golcu: Array, ev = null, sure_sn := 0) -> bool:
+	if durum == "ornek" or profil == "" or not kullanici_oturumu or anahtar == "": return false
+	if not await _oturum(): return false
+	var an := _temiz_anahtar(anahtar)
+	var yol := "kullanicilar/%s/macGecmisi/%s" % [profil, an]
+	if await _oku(yol) != null: return false
+	var k := {"tur": tur, "rakip": rakip_ad.substr(0, 40), "ben": ben, "rak": rak, "golcu": golcu.slice(0, 20), "ts": {".sv": "timestamp"}}
+	if sure_sn > 0: k["sure"] = sure_sn
+	if ev != null: k["ev"] = bool(ev)
+	var ok: bool = await _guncelle({yol: k, "kullanicilar/%s/sonMac" % profil: {".sv": "timestamp"}})
+	if ok:
+		if not (kayit.get("macGecmisi") is Dictionary): kayit["macGecmisi"] = {}
+		var yerel := k.duplicate(); yerel["ts"] = simdi_ms()
+		kayit.macGecmisi[an] = yerel
+	return ok
+
+# dönüş: ödenen tutar (0: ödeme yok)
+func mac_kazanci_ode(tur: String, anahtar: String, ben: int, rak: int) -> int:
+	if durum == "ornek" or profil == "" or not kullanici_oturumu: return 0
+	var an := _temiz_anahtar(anahtar)
+	if not (kayit.get("macGecmisi") is Dictionary) or not kayit.macGecmisi.has(an): return 0   # maç kaydı yoksa kural zaten reddeder
+	var e: Dictionary = ekonomi.get(tur) if ekonomi.get(tur) is Dictionary else ({} if tur == "ai" else ekonomi)
+	var sonuc := "galibiyet" if ben > rak else ("beraberlik" if ben == rak else "maglubiyet")
+	var tutar: int = maxi(0, int(floor(float(e.get(sonuc, 0)))))
+	if tutar <= 0: return 0
+	var P := "kullanicilar/%s/" % profil
+	if await _oku(P + "kazancKayit/" + an) != null: return 0
+	var ok: bool = await _guncelle({P + "kazancKayit/" + an: {"tur": tur, "sonuc": sonuc, "tutar": tutar, "ts": int(simdi_ms())},
+		P + "para": {".sv": {"increment": tutar}}, P + "paraKanit": {"tur": tur, "ref": an, "tutar": tutar, "ts": {".sv": "timestamp"}}})
+	if ok: kayit["para"] = int(kayit.get("para", 0)) + tutar
+	return tutar if ok else 0
+
+func uyum_artir(ids: Array):
+	if durum == "ornek" or profil == "" or ids.is_empty(): return
+	if not (kayit.get("uyum") is Dictionary): kayit["uyum"] = {}
+	var g := {}
+	for id in ids:
+		var k := _temiz_anahtar(String(id))
+		if k == "": continue
+		kayit.uyum[k] = mini(99, int(kayit.uyum.get(k, 0)) + 1)
+		g["kullanicilar/%s/uyum/%s" % [profil, k]] = kayit.uyum[k]
+	if not g.is_empty(): await _guncelle(g)
+
+# ───────── LİG SAYFASI (saha.html ligSayfaHtml / _ligTablo / _macKartHtml) ─────────
+func fikstur_tazele() -> bool:
+	if lig_id == "": return false
+	var fk = await _oku("sahaVeri/leagues/%s/matches" % lig_id)
+	if fk is Dictionary: fikstur = fk; return true
+	return false
+
+func takim_adi(tid: String) -> String:
+	for t in takimlar:
+		if String(t.id) == tid: return String(t.ad)
+	return "?"
+
+# Puan durumu: oynanmış maçlardan (P, O, G, B, M, AG, YG, form[son 5]); sıralama puan → averaj → atılan gol
+func puan_tablosu() -> Array:
+	var s := {}
+	for t in takimlar: s[String(t.id)] = {"id": String(t.id), "P": 0, "O": 0, "G": 0, "B": 0, "M": 0, "AG": 0, "YG": 0, "form": []}
+	var maclar := []
+	for k in fikstur:
+		var m = fikstur[k]
+		if m is Dictionary and m.get("played", false) and s.has(String(m.get("homeId", ""))) and s.has(String(m.get("awayId", ""))): maclar.append(m)
+	maclar.sort_custom(func(a, b): return int(a.get("week", 0)) < int(b.get("week", 0)))
+	for m in maclar:
+		var h: Dictionary = s[String(m.homeId)]; var a: Dictionary = s[String(m.awayId)]
+		var hg := int(m.get("homeGoals", 0)); var ag := int(m.get("awayGoals", 0))
+		h.O += 1; a.O += 1; h.AG += hg; h.YG += ag; a.AG += ag; a.YG += hg
+		if hg > ag: h.G += 1; a.M += 1; h.P += 3; h.form.append("G"); a.form.append("M")
+		elif hg < ag: a.G += 1; h.M += 1; a.P += 3; a.form.append("G"); h.form.append("M")
+		else: h.B += 1; a.B += 1; h.P += 1; a.P += 1; h.form.append("B"); a.form.append("B")
+	var l: Array = s.values()
+	l.sort_custom(func(x, y):
+		if x.P != y.P: return x.P > y.P
+		if x.AG - x.YG != y.AG - y.YG: return x.AG - x.YG > y.AG - y.YG
+		return x.AG > y.AG)
+	for i in l.size(): l[i]["sira"] = i + 1; l[i].form = l[i].form.slice(max(0, l[i].form.size() - 5))
+	return l
+
+# Benim takımımın oynanmamış maçları (hafta sırasıyla); takımı olmayan kullanıcıya sahipsiz takımların onaylı maçları
+func kalan_maclarim() -> Array:
+	var ben := String(kayit.get("takimId", ""))
+	var r := []
+	for k in fikstur:
+		var m = fikstur[k]
+		if not (m is Dictionary) or m.get("played", false): continue
+		var h := String(m.get("homeId", "")); var a := String(m.get("awayId", ""))
+		if ben != "" and h != ben and a != ben: continue
+		if ben == "" and (not m.get("sahaOnayli", false) or (takim_sahibi(h) != "" and takim_sahibi(a) != "")): continue
+		r.append(String(k))
+	r.sort_custom(func(x, y): return int(fikstur[x].get("week", 0)) < int(fikstur[y].get("week", 0)))
+	return r

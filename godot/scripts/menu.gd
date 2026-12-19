@@ -87,6 +87,7 @@ func _ac(ad: String):
 		"geribildirim": icerik.add_child(_gb_sayfa())
 		"kol": icerik.add_child(_kol_sayfa())
 		"arkadas": icerik.add_child(_arkadas_sayfa())
+		"lig": icerik.add_child(_lig_sayfa())
 		_: icerik.add_child(_e("Bu bölüm şu an kapalı.", 18, SOLUK))
 
 # ── Takım (adım 7a: kadro düzenleme anında yazılır — saha.html kadroYer/dizilisSec/kaptanYap) ──
@@ -1016,3 +1017,115 @@ func _arkadas_sayfa() -> Control:
 
 func _oda_tazele(_v):
 	if sekme == "arkadas": _ac("arkadas")
+
+# ── Lig (saha.html ligSayfaHtml: kulüp özeti solda; sıradaki maç büyük kart + sonraki maçlar sağda; lobi bekleme kartı) ──
+var _lig_mesaj := ""
+var _lig_yuklendi := false
+var _lig_yukleniyor := false
+func _lig_sayfa() -> Control:
+	var M = _main
+	if M and not M.oda_degisti.is_connected(_lig_oda_tazele): M.oda_degisti.connect(_lig_oda_tazele)
+	if not _lig_yuklendi:
+		_lig_yuklendi = true
+		_lig_yukle()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tablo: Array = veri.puan_tablosu()
+	var sira := {}
+	for x in tablo: sira[x.id] = x
+	var ben_id := String(veri.kayit.get("takimId", ""))
+	# sol: kulüp özeti
+	var sol := _ayar_kart(veri.takim_adi(ben_id) if ben_id != "" else "Takımın yok", h); sol.get_parent().custom_minimum_size = Vector2(300, 0)
+	if ben_id != "" and sira.has(ben_id):
+		var b: Dictionary = sira[ben_id]
+		var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 18); g.add_theme_constant_override("v_separation", 6); sol.add_child(g)
+		for p in [["Sıra", ("%d." % b.sira) if b.O > 0 else "—"], ["Puan", str(b.P)], ["G-B-M", "%d-%d-%d" % [b.G, b.B, b.M]], ["Averaj", ("+" if b.AG - b.YG > 0 else "") + str(b.AG - b.YG)]]:
+			g.add_child(_e(p[1], 22, METIN)); g.add_child(_e(p[0], 14, SOLUK))
+		sol.add_child(_form_satir(b.form))
+	else:
+		var a := _e("Yönetici seni bir takıma atayınca lig maçların burada görünür. Sahipsiz takımların onaylı maçlarını oynayabilirsin.", 14, SOLUK)
+		a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sol.add_child(a)
+	# sağ
+	var kay := ScrollContainer.new(); kay.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; h.add_child(kay)
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 10); kay.add_child(v)
+	if M and M.has_meta("lig_lobi"):
+		var mid := String(M.get_meta("lig_lobi"))
+		var m: Dictionary = veri.fikstur.get(mid, {})
+		var od = M.oda_veri if M.oda_veri is Dictionary else {}
+		var k := _ayar_kart("Maç odası · " + veri.takim_adi(String(m.get("homeId", ""))) + " – " + veri.takim_adi(String(m.get("awayId", ""))), v)
+		var var_k: bool = od.get("konuk") != null
+		k.add_child(_e(("Rakip geldi: %s · maç başlıyor…" % String(od.get("konukAd" if M.oda_sahibim else "sahipAd", ""))) if (var_k or not M.oda_sahibim) else "Rakip bekleniyor… Rakip maça girince maç kendiliğinden başlar.", 15, METIN if var_k else SOLUK))
+		var cb := Button.new(); cb.text = "Bekleme odasından çık"; cb.custom_minimum_size = Vector2(0, 44); _dugme(cb, YUZEY2, Color(1, 1, 1, 0.25), METIN, 15)
+		cb.pressed.connect(func(): M.oda_cik(); _ac("lig")); k.add_child(cb)
+		return h
+	var kalan: Array = veri.kalan_maclarim()
+	if kalan.is_empty():
+		v.add_child(_e("Fikstür yükleniyor…" if _lig_yukleniyor else "Şu an sırada bekleyen maçın yok.", 16, SOLUK))
+	else:
+		v.add_child(_e("Sıradaki maç", 16, SOLUK))
+		v.add_child(_mac_kart(kalan[0], true, sira))
+		if kalan.size() > 1:
+			v.add_child(_e("Sonraki maçlar  %d" % (kalan.size() - 1), 16, SOLUK))
+			for id in kalan.slice(1): v.add_child(_mac_kart(id, false, sira))
+	if _lig_mesaj != "": v.add_child(_e(_lig_mesaj, 14, Color("#d8443a")))
+	return h
+
+func _lig_yukle():
+	_lig_yukleniyor = true
+	await veri.fikstur_tazele()
+	_lig_yukleniyor = false
+	if sekme == "lig": _ac("lig")
+
+func _lig_oda_tazele(_v):
+	if sekme == "lig": _ac("lig")
+
+func _form_satir(f: Array) -> Control:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 4)
+	for x in f:
+		var p := PanelContainer.new(); p.custom_minimum_size = Vector2(24, 24)
+		p.add_theme_stylebox_override("panel", _kutu({"G": Color("#2fbf71"), "B": Color("#8a96a3"), "M": Color("#d8443a")}[x], 6, Color(0, 0, 0, 0), 4, 2))
+		var l := _e(x, 13, Color.WHITE); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.add_child(l); h.add_child(p)
+	return h
+
+func _mac_kart(id: String, buyuk: bool, sira: Dictionary) -> Control:
+	var m: Dictionary = veri.fikstur[id]
+	var ben_id := String(veri.kayit.get("takimId", ""))
+	var ben_home := String(m.get("homeId", "")) == ben_id
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _kutu(YUZEY if buyuk else YUZEY2, 16 if buyuk else 12, Color("#d8443a") if m.get("isLive", false) else Color(1, 1, 1, 0.08), 16, 12 if buyuk else 8))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v)
+	var ust := ", ".join([("%d. Hafta" % int(m.week)) if m.get("week") else "", String(m.get("date", "")), String(m.get("time", ""))].filter(func(x): return x != "")).replace(", ", " · ")
+	var oyna: Button = null
+	if m.get("isLive", false) or m.get("sahaOnayli", false):
+		oyna = Button.new(); oyna.text = "Maça gir" if m.get("isLive", false) else "Oyna"; oyna.custom_minimum_size = Vector2(130, 44)
+		_dugme(oyna, Color("#d8443a") if m.get("isLive", false) else Color(VURGU, 0.9), VURGU, Color.WHITE if m.get("isLive", false) else Color("#06140b"), 16)
+		oyna.pressed.connect(func():
+			oyna.disabled = true; _lig_mesaj = ""
+			var hata: String = await _main.lig_lobi_gir(id)
+			_lig_mesaj = hata; _ac("lig"))
+	if not buyuk:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
+		var rid := String(m.awayId if ben_home else m.homeId)
+		h.add_child(_e(str(int(m.week)) if m.get("week") else "–", 20, VURGU))
+		var sv := VBoxContainer.new(); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sv.add_theme_constant_override("separation", 0); h.add_child(sv)
+		sv.add_child(_e(veri.takim_adi(rid), 16, METIN))
+		sv.add_child(_e(((String(m.get("date", "")) + " · ") if m.get("date") else "") + ("İç saha" if ben_home else "Deplasman"), 12, SOLUK))
+		if oyna: oyna.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(oyna)
+		return p
+	var uh := HBoxContainer.new(); v.add_child(uh)
+	var ul := _e(ust if ust != "" else "Tarih belirtilmedi", 13, SOLUK); ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL; uh.add_child(ul)
+	uh.add_child(_e("İç saha" if ben_home else "Deplasman", 13, VURGU))
+	var kh := HBoxContainer.new(); kh.add_theme_constant_override("separation", 10); v.add_child(kh)
+	for i in 3:
+		if i == 1:
+			var vs := _e("CANLI" if m.get("isLive", false) else "VS", 22, Color("#d8443a") if m.get("isLive", false) else SOLUK); vs.custom_minimum_size = Vector2(70, 0)
+			vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER; kh.add_child(vs); continue
+		var tid := String(m.homeId if i == 0 else m.awayId)
+		var tv := VBoxContainer.new(); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tv.alignment = BoxContainer.ALIGNMENT_CENTER; kh.add_child(tv)
+		var ad := _e(veri.takim_adi(tid), 19, VURGU if tid == ben_id else METIN); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tv.add_child(ad)
+		var s2 = sira.get(tid)
+		var al := _e(("%d. sıra · %d puan" % [s2.sira, s2.P]) if s2 and s2.O > 0 else "henüz maç yok", 12, SOLUK); al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tv.add_child(al)
+		if s2:
+			var fs := _form_satir(s2.form); fs.alignment = BoxContainer.ALIGNMENT_CENTER; tv.add_child(fs)
+	var eh := HBoxContainer.new(); eh.alignment = BoxContainer.ALIGNMENT_END; v.add_child(eh)
+	if oyna: eh.add_child(oyna)
+	else: eh.add_child(_e("Yönetici onayı bekleniyor", 14, SOLUK))
+	return p
