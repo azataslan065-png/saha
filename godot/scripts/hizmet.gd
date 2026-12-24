@@ -50,7 +50,7 @@ func basla():
 	var h = await veri._oku("referees")
 	if h is Dictionary: hakemler = h.values().filter(func(r): return r is Dictionary and String(r.get("role", "")) == "main" and String(r.get("name", "")) != "").map(func(r): return String(r.name).strip_edges())
 	var r = await veri._oku("reklamPanolari")
-	if r is Dictionary: reklam = r; reklam_uygula()
+	if r is Dictionary: reklam = r; reklam_uygula(); _var_ark_yukle()
 
 func durdur():
 	if _basladi: _aktif_yaz(false); veri._yaz("sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE)
@@ -267,6 +267,17 @@ func _oge_liste(n) -> Array:
 	if o is Dictionary: var ks: Array = o.keys(); ks.sort(); for k in ks: l.append(o[k])
 	elif o is Array: l = o
 	return l.filter(func(x): return x is Dictionary and String(x.get("tur", "yazi")) != "video" and (String(x.get("kaynak", "")) != "" or String(x.get("yazi", "")) != ""))
+
+var var_ark = null            # VAR yayınının yönetici arka planı (reklamPanolari/varArkaPlan = {url})
+var var_ark_renk := Color("#8c0b14")
+func _var_ark_yukle():
+	var v = reklam.get("varArkaPlan") if reklam is Dictionary else null
+	if not (v is Dictionary) or String(v.get("url", "")) == "": return
+	var t: Texture2D = await gorsel_al(String(v.url)); if t == null: return
+	var im := t.get_image(); if im == null: return
+	if im.is_compressed(): im.decompress()
+	im = im.duplicate(); im.resize(1, 1, Image.INTERPOLATE_BILINEAR); var_ark = t; var_ark_renk = im.get_pixel(0, 0).darkened(0.2)
+	if ana._var_yayin != null: ana._var_yayin.ark = t; ana._var_yayin.ark_renk = var_ark_renk
 
 func reklam_uygula():
 	if reklam == null or ana.stadyum == null: return

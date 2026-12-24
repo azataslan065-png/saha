@@ -362,11 +362,7 @@ func _draw():
 	if not tekrar_gizle and not var_ekran and not duzen_modu: _ust_ciz()
 	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
 	if var_ekran:
-		var va := ekran_etiket.begins_with("VAR"); var fs := int(16 * o); var et := ekran_etiket   # .tekrarEt: sol altta kayıt noktası ve etiket
-		var ew := _font.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var kr := Rect2(Vector2(18 * o, size.y - 52 * o), Vector2(ew + 44 * o, 34 * o))
-		draw_rect(kr, Color("#6d3df0") if va else Color(0.784, 0.157, 0.118, 0.9))
-		draw_circle(kr.position + Vector2(17 * o, 17 * o), 5 * o, Color(1, 1, 1, 0.45 + 0.55 * absf(sin(Time.get_ticks_msec() * 0.004))), true, -1, true)
-		draw_string(_font, kr.position + Vector2(31 * o, 23 * o), et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		pass   # tekrarda yazı / çerçeve yok (AZAT, 25 Ara)
 	if var_bant != "":
 		var bs := int(18 * o); var as_ := int(13 * o)
 		var bw: float = max(_font.get_string_size(var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x, _font.get_string_size(var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_).x) + 86 * o

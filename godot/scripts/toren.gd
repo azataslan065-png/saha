@@ -75,7 +75,7 @@ func konuk(dt: float, v: Dictionary):
 		konukta = true; _katman.visible = true; _gec.visible = false; ana.hud.visible = false; ana.halka.visible = false; _kka = 0; _kkes = false; _kp = Vector3.ZERO
 	var k: Array = v.k; var p := Vector3(k[0], k[1], k[2]); var b := Vector3(k[3], k[4], k[5])
 	var ks: bool = int(v.get("ks", 0)) == 1
-	if ks and not _kkes: var r: Array = ana._boya_renk[1]; ana.gecis().oynat(r[0], r[1], "", Callable())
+	if ks and not _kkes: var r: Array = ana._boya_renk[1]; ana.gecis().oynat(r[0], r[1], Callable())
 	_kkes = ks
 	if _kp == Vector3.ZERO or _kp.distance_to(p) > 12.0 or _kb.dot(b) < 0.3: _kp = p; _kb = b
 	_kp = _kp.lerp(p, minf(1.0, dt * 9.0)); _kb = _kb.lerp(b, minf(1.0, dt * 9.0))
@@ -147,7 +147,7 @@ func adim(dt: float):
 	if y0.x * y1.x + y0.z * y1.z < 0.0:   # kamera arkasını dönecekse savrulmaz: yayın geçişiyle kesilir
 		if not _kes:
 			_kes = true; var r: Array = ana._boya_renk[1]
-			ana.gecis().oynat(r[0], r[1], "", func(): if aktif: var h := _kamera_hedef(); _kp = h[0]; _kb = h[1]; ana.kamera.position = _kp; ana.kamera.fov = 44.0; _kes = false)
+			ana.gecis().oynat(r[0], r[1], func(): if aktif: var h := _kamera_hedef(); _kp = h[0]; _kb = h[1]; ana.kamera.position = _kp; ana.kamera.fov = 44.0; _kes = false)
 		kn = [_kp, _kb]
 	_kp = _kp.lerp(kn[0], minf(1.0, dt * 1.2)); _kb = _kb.lerp(kn[1], minf(1.0, dt * 1.6))
 	ana.kamera.position = ana.kamera.position.lerp(_kp, minf(1.0, dt * 1.6)); ana.kamera.fov = lerpf(ana.kamera.fov, 44.0, minf(1.0, dt * 2.0)); ana.kamera.look_at(_kb)
