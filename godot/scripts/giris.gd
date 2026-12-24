@@ -140,8 +140,11 @@ func _ipucu_tazele():
 	cikis_btn.visible = ad != ""
 
 func _gorsel_yukle():
-	var t = await veri.giris_gorseli()
-	if t != null: arka.texture = t
+	var o: Texture2D = veri.gorsel_onbellek("girisArkaplan")
+	if o != null: arka.texture = o
+	var t = await veri.gorsel_guncelle("girisArkaplan")
+	if t is Texture2D: arka.texture = t
+	elif t is String: arka.texture = load("res://assets/arayuz/giris.jpg")
 
 func _process(dt):
 	_t += dt

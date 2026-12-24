@@ -34,6 +34,10 @@ func kur(v, a):
 	theme = T.yazi_temasi()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var perde := ColorRect.new(); perde.color = ZEMIN; perde.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(perde)
+	# yöneticinin uygulama içi arka planı (saha.html #oyunArkaplan + koyu geçiş)
+	_ark = TextureRect.new(); _ark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _ark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; _ark.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ark.visible = false; add_child(_ark)
+	var ag := Gradient.new(); ag.offsets = PackedFloat32Array([0.0, 0.38, 1.0]); ag.colors = PackedColorArray([Color(ZEMIN, 0.86), Color(ZEMIN, 0.7), Color(ZEMIN, 0.92)]); var agt := GradientTexture2D.new(); agt.gradient = ag; agt.fill_to = Vector2(0, 1); agt.width = 8; agt.height = 128
+	var agr := TextureRect.new(); agr.texture = agt; agr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; agr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); agr.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ark.add_child(agr)
 	var isik := TextureRect.new(); var gt := GradientTexture2D.new(); var g := Gradient.new()   # üstte hafif yeşil stadyum ışığı
 	g.colors = PackedColorArray([Color(VURGU2, 0.16), Color(VURGU2, 0.0)]); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.0); gt.fill_to = Vector2(0.5, 1.0); gt.width = 256; gt.height = 128
 	isik.texture = gt; isik.stretch_mode = TextureRect.STRETCH_SCALE; isik.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; isik.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); isik.offset_bottom = 330; isik.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(isik)
@@ -46,6 +50,7 @@ func kur(v, a):
 	var logo := TextureRect.new(); logo.texture = preload("res://assets/yazi/saha-logo.png"); logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(37, 37)
 	var lk := PanelContainer.new(); lk.clip_children = CanvasItem.CLIP_CHILDREN_ONLY; lk.add_theme_stylebox_override("panel", T.kutu(Color.WHITE, 11, Color(0, 0, 0, 0), 0, 0)); lk.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lk.add_child(logo); sol.add_child(lk)
+	_gorsel_uygula(logo)
 	takim_ad = T.yazi("S A H A", 18, METIN, T.Y9); sol.add_child(takim_ad)
 	_profil_k = HBoxContainer.new(); _profil_k.add_theme_constant_override("separation", 9); sol.add_child(_profil_k)
 	alt_bilgi = T.yazi("", 17, Color(METIN, 0.85), T.Y6)
@@ -185,6 +190,17 @@ func _takim() -> Control:
 
 # Dikey kaydırmalı sayfa gövdesi; yeniden çizimde kaldığı yer korunur
 var _kay_y := {}
+var _ark: TextureRect
+func _gorsel_uygula(logo: TextureRect):
+	var a: Texture2D = veri.gorsel_onbellek("oyunArkaplan"); if a != null: _ark.texture = a; _ark.visible = true
+	var l: Texture2D = veri.gorsel_onbellek("logo"); if l != null: logo.texture = l
+	var a2 = await veri.gorsel_guncelle("oyunArkaplan")
+	if a2 is Texture2D: _ark.texture = a2; _ark.visible = true
+	elif a2 is String: _ark.visible = false
+	var l2 = await veri.gorsel_guncelle("logo")
+	if l2 is Texture2D: logo.texture = l2
+	elif l2 is String: logo.texture = preload("res://assets/yazi/saha-logo.png")
+
 func _kaydir() -> ScrollContainer:
 	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; kay.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 14); kay.add_child(v)
@@ -763,7 +779,7 @@ func _transfer() -> Control:
 		"al": _tr_al(l, v)
 		"sat": _tr_sat(l)
 		_: _tr_piyasa(l)
-	v.add_child(_bilgi)
+	if _bilgi.get_parent() == null: v.add_child(_bilgi)
 	return v
 
 # .sh-satir: avatar + ad/alt + fiyat rozeti + düğme

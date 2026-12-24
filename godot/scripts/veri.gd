@@ -247,22 +247,43 @@ func _bakim_hesapla(mt) -> bool:
 	return true
 
 # Yönetici giriş arka planı: sahaGorunum/girisArkaplan (URL ya da data: görsel). null: yok / indirilemedi
-func giris_gorseli() -> Texture2D:
+# YÖNETİCİ GÖRSELLERİ (saha.html sahaArkaplanDinle): sahaGorunum/{girisArkaplan, oyunArkaplan, logo}. Son görsel cihazda saklanır ve
+# açılışta hemen kullanılır; sunucudaki değiştiyse arkada çözülüp yenilenir.
+func _gorsel_coz(b: PackedByteArray) -> Texture2D:
+	if b.size() < 12: return null
+	var img := Image.new(); var ok := false
+	if b[0] == 0xFF: ok = img.load_jpg_from_buffer(b) == OK
+	elif b[0] == 0x89: ok = img.load_png_from_buffer(b) == OK
+	elif b[0] == 0x52: ok = img.load_webp_from_buffer(b) == OK
+	return ImageTexture.create_from_image(img) if ok else null
+
+func gorsel_onbellek(alan: String) -> Texture2D:
+	var y := "user://gorsel_%s_%s.img" % ["kok" if ONEK == "" else "test", alan]
+	return _gorsel_coz(FileAccess.get_file_as_bytes(y)) if FileAccess.file_exists(y) else null
+
+# dönen: yeni görsel, "" (kaldırılmış) ya da null (değişmedi / okunamadı)
+func gorsel_guncelle(alan: String):
 	if not await _oturum(): return null
-	var u = await _oku("sahaGorunum/girisArkaplan")
-	if not (u is String) or u == "": return null
-	var veri_b := PackedByteArray()
-	if u.begins_with("data:image/"):
-		veri_b = Marshalls.base64_to_raw(u.substr(u.find(",") + 1))
-	elif u.begins_with("http"):
+	var y := "user://gorsel_%s_%s.img" % ["kok" if ONEK == "" else "test", alan]; var oz := y + ".oz"
+	var u = await _oku("sahaGorunum/" + alan)
+	if u == null and durum != "hazir": return null
+	if not (u is String) or not (u.begins_with("data:image/") or u.begins_with("http")):
+		if u == null and FileAccess.file_exists(y): DirAccess.remove_absolute(y); DirAccess.remove_absolute(oz); return ""
+		return null
+	if FileAccess.file_exists(oz) and FileAccess.file_exists(y) and FileAccess.get_file_as_string(oz) == u.md5_text(): return null
+	var b := PackedByteArray()
+	if u.begins_with("data:"): b = Marshalls.base64_to_raw(u.substr(u.find(",") + 1))
+	else:
 		var h := HTTPRequest.new(); h.timeout = 15.0; add_child(h)
 		if h.request(u.split("#")[0]) != OK: h.queue_free(); return null
 		var r = await h.request_completed; h.queue_free()
 		if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200: return null
-		veri_b = r[3]
-	var img := Image.new()
-	if img.load_jpg_from_buffer(veri_b) != OK and img.load_png_from_buffer(veri_b) != OK and img.load_webp_from_buffer(veri_b) != OK: return null
-	return ImageTexture.create_from_image(img)
+		b = r[3]
+	var t := _gorsel_coz(b)
+	if t != null:
+		var f := FileAccess.open(y, FileAccess.WRITE); if f: f.store_buffer(b); f.close()
+		f = FileAccess.open(oz, FileAccess.WRITE); if f: f.store_string(u.md5_text()); f.close()
+	return t
 
 # ───────── KULLANICI KAYDI VE KADRO (adım 6) ─────────
 func kayit_oku() -> Dictionary:

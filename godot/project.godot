@@ -4,7 +4,11 @@ config_version=5
 config/kanal="test"
 config/version="0.9"
 config/name="SAHA Godot Deneme"
-run/main_scene="res://main.tscn"
+run/main_scene="res://acilis.tscn"
+config/icon="res://icon.png"
+boot_splash/show_image=false
+boot_splash/image="res://assets/simge/bos.png"
+boot_splash/bg_color=Color(0.0588, 0.4353, 0.9882, 1)
 config/features=PackedStringArray("4.6", "Mobile")
 
 [display]

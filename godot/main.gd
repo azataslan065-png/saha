@@ -93,6 +93,7 @@ func _ready():
 			ayarlar.yaz(kv[0], dv)
 	ayarlar.degisti.connect(func(_k, _v): _ayar_uygula())
 	demo = OS.get_cmdline_user_args().has("--demo")
+	get_tree().node_added.connect(_kaydirma_gecir)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kam="): test_kam = a.substr(6)
 	_dunya()
@@ -175,6 +176,7 @@ func _ready():
 			if a.begins_with("--ant="): set_meta("test_ant", true); _mac_baslat("ant:" + a.substr(6))
 			if a == "--secim-test": (func(): await get_tree().create_timer(4.0).timeout; hizmet._takim_sec(veri.takimlar[1], func(): pass); await get_tree().create_timer(1.0).timeout; menu.emit_signal("_onay_sonuc", true)).call()
 			if a == "--hizmet-test": veri.kullanici_oturumu = true; await veri.kayit_oku(); if menu: menu.tazele(); hizmet.basla()
+			if a == "--kaydir-test": _kaydir_test()
 			if a == "--vk-test": set_meta("vk_test", 0.0)
 			if a == "--ikinci-yari-otomatik": set_meta("ikinci_oto", true)
 			if a == "--durum-yaz": set_meta("dyaz", 0)
@@ -552,6 +554,55 @@ func _out_oldu(p: Vector3, son):
 	set_meta("baraj", [])
 	_korner_kur(alan)
 	_degisim_uygula()
+
+# 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
+func _process(_dt):
+	var g: bool = not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac"))
+	if get_viewport().disable_3d != g: get_viewport().disable_3d = g
+
+# KAYDIRMA: kart, düğme ve kutular dokunuşu kendinde tutuyordu; parmak onların üstünden başlayınca sayfa kaymıyordu. Kaydırılan alanın içindeki
+# her öğe olayı üste geçirir (düğme yine basılır; parmak kayınca basma iptal olur). Kaydırma çubuğu, sürükle-bırak kartı ve yazı alanı hariç.
+func _kaydirma_gecir(n: Node):
+	if not (n is Control) or n.mouse_filter != Control.MOUSE_FILTER_STOP or n is Range or n is TextEdit or n is ScrollContainer or n.has_method("_get_drag_data"): return
+	var u := n.get_parent()
+	while u is Control:
+		if u is ScrollContainer: n.mouse_filter = Control.MOUSE_FILTER_PASS; return
+		u = u.get_parent()
+
+func _kaydir_test():   # her sayfada her kaydırma alanını birçok noktadan parmakla sürükler, kaymayan noktayı yazar
+	Input.emulate_touch_from_mouse = true
+	var sayfa := [["takim", "kadro"], ["takim", "transfer:al"], ["takim", "transfer:sat"], ["takim", "transfer:piyasa"], ["takim", "forma"], ["antrenman", ""], ["rastgele", ""], ["ayarlar", ""], ["talimat", ""], ["geribildirim", ""], ["kol", ""], ["lig", ""], ["rehber", ""], ["yenilik", ""]]
+	for s in sayfa:
+		if s[1] != "": menu._alt = s[1].split(":")[0]
+		if s[1].contains(":"): menu._tr_alt = s[1].split(":")[1]
+		if s[0] == "rehber": menu.rehber_ac()
+		elif s[0] == "yenilik": menu.yenilikler()
+		else: menu._ac(s[0])
+		for i in 6: await get_tree().process_frame
+		var l: Array = menu.find_children("*", "ScrollContainer", true, false)
+		for k in l:
+			if not is_instance_valid(k) or not k.is_visible_in_tree(): continue
+			var fazla: float = k.get_child(0).get_combined_minimum_size().y - k.size.y; var r: Rect2 = k.get_global_rect(); var ok := 0; var kotu := []
+			if fazla < 4.0: print("KAYDIR %s boy yeterli (%.0f / %.0f)%s" % [s, k.get_child(0).size.y, k.size.y, "" if r.end.y <= get_viewport().get_visible_rect().size.y + 1 else " TAŞIYOR " + str(r.end.y)]); continue
+			for gx in 6:
+				for gy in 3:
+					k.scroll_vertical = 0; await get_tree().process_frame
+					var p := r.position + r.size * Vector2((gx + 0.5) / 6.0, 0.35 + gy * 0.28)
+					_dokunus(p, true)
+					for a in 6: p.y -= 14; _surukle(p, Vector2(0, -14)); await get_tree().process_frame
+					var y: int = k.scroll_vertical if is_instance_valid(k) else 0
+					_dokunus(p, false); await get_tree().process_frame
+					if not is_instance_valid(k): kotu.append("SAYFA DEĞİŞTİ"); break
+					if y > 10: ok += 1
+					else: var c := get_viewport().gui_get_hovered_control(); kotu.append("%d,%d:%s" % [gx, gy, c.get_class() if c else "-"])
+				if not is_instance_valid(k): break
+			print("KAYDIR %s kayan=%d kotu=%s fazla=%.0f alt=%.0f" % [s, ok, kotu, fazla, r.end.y])
+	print("KAYDIR bitti"); get_tree().quit()
+
+func _dokunus(p: Vector2, b: bool):
+	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = b; e.position = get_viewport().get_screen_transform() * p; e.global_position = e.position; Input.parse_input_event(e)
+func _surukle(p: Vector2, d: Vector2):
+	var e := InputEventMouseMotion.new(); e.position = get_viewport().get_screen_transform() * p; e.global_position = e.position; e.relative = d; e.button_mask = MOUSE_BUTTON_MASK_LEFT; Input.parse_input_event(e)
 
 func _physics_process(dt: float):
 	_lobi_adim(dt)
@@ -1475,9 +1526,12 @@ func _isimler(takim: Array, liste: Array):
 		if p != null: o.ad = p.ad; o.forma_no = p.no; o.havuz_id = String(p.get("id", ""))
 
 func _giristen_sonra():
-	giris_katman.queue_free(); giris_katman = null
+	# giriş ekranı, kullanıcı kaydı okunup menü çizilene dek üstte kalır (önce kapatılınca arkadaki saha bir an görünüyordu)
+	var gk = giris_katman.get_child(0); gk._mesgul = true; gk.ipucu.text = "Kadro yükleniyor…"
 	await veri.kayit_oku()
 	_menu_goster()
+	await get_tree().process_frame; await get_tree().process_frame
+	giris_katman.queue_free(); giris_katman = null
 	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
 	hizmet.basla()
 	if not ayarlar.al("rehberGor", false) and menu:   # ilk girişte rehber bir kez (saha.html rehberIlkGiris)
