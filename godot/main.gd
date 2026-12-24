@@ -636,7 +636,9 @@ func _physics_process(dt: float):
 	hud_tabela()
 	if kontrol != null and kontrol.ad != "": hud.oyuncu_metni = ("%s  %s" % [kontrol.forma_no, kontrol.ad]).strip_edges()
 	hud.dakika = _saat_metni(); hud.ek_metin = "+%d" % int(round(uzatma / HALF * 45.0)) if uzatma_verildi and uzatma > 0.0 else ""
-	if toren != null and toren.aktif: toren.adim(dt); return
+	if toren != null and toren.aktif:
+		toren.adim(dt); _ag_host_adim(dt)
+		return
 	if ant_tur in HRK_TURLER:
 		hud.skor = _hrk_metin; hud.dakika = ""
 	elif _serbest(): hud.skor = "Serbest çalışma  ·  Gol %d" % skor[0]; hud.dakika = ""
@@ -1896,7 +1898,7 @@ var _kalite_son := ""
 var lig_son = null          # maç sonu ekranı ve paylaşım: biten lig maçı (lig_fk yazımdan sonra silinir)
 var oncesi = null
 func _toren_uygun() -> bool:
-	return not demo and ant_tur == "" and ag_rol == "" and (menu_katman != null) and (not has_meta("oto") or OS.get_cmdline_user_args().has("--toren")) and (not has_meta("hizli_mac") or OS.get_cmdline_user_args().has("--toren"))
+	return not demo and ant_tur == "" and ag_rol != "konuk" and (menu_katman != null) and (not (has_meta("oto") or has_meta("ag_test")) or OS.get_cmdline_user_args().has("--toren")) and (not has_meta("hizli_mac") or OS.get_cmdline_user_args().has("--toren"))
 
 # Maçın oyuncusu (saha.html sahaOyuncuMacPuani / sahaMvpHesapla)
 func mac_puani(o) -> float:
@@ -2374,6 +2376,8 @@ func _mac_sonu_paneli():
 
 func _mactan_cik():
 	if toren != null and toren.aktif: toren.bitis = Callable(); toren.bitir()
+	if toren != null and toren.konukta: toren.konuk_bitir()
+	if oncesi != null and oncesi.acik: oncesi.kapat()
 	for o in oyuncular: o.visible = true
 	hud.gol_bant = {}; hud.deg_bant = []
 	if has_meta("korner_atici"): remove_meta("korner_atici")
@@ -4331,11 +4335,22 @@ func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 		_ag_dinle = canli.dinle(kok + "/durum")
 		_ag_dinle.degisti.connect(_ag_paket_al)
 		durum = "baslama"; durum_sure = 99.0
-	oyun_acik = true
-	remove_meta("hukmen"); _bag_basla()
+	remove_meta("hukmen")
 	var ev_b: bool = lig_fk != null and not lig_fk.benTarafHome   # lig maçı: ev sahibinin stadı; arkadaş maçı: tarafsız
 	_stat_uygula(stadyum.takim_temasi(String((B if ev_b else A).get("ad", ""))) if lig_fk != null else "notr", ev_b)
-	hud.goster("ARKADAŞ MAÇI · %s - %s" % [String(oda.get("sahipAd", "")), String(oda.get("konukAd", ""))], 2.2)
+	# maç öncesi ekranı iki cihazda da açılır (15 sn sonra kendiliğinden girilir); yöneten girince konuk da girer. Ardından tören.
+	var gir := func():
+		if ag_kod != kod: return
+		oyun_acik = true; _bag_basla()
+		hud.goster("%s · %s - %s" % ["LİG MAÇI" if lig_fk != null else "ARKADAŞ MAÇI", String(oda.get("sahipAd", "")), String(oda.get("konukAd", ""))], 2.2)
+		if ag_rol == "host":
+			if _toren_uygun(): _toren().basla("giris", func(): durum = "baslama"; durum_sure = 1.2; ses.duduk(false); _s("basla"))
+		elif has_meta("ag_test"): print("AG konuk maça girdi")
+	if has_meta("ag_test") and not OS.get_cmdline_user_args().has("--toren"): gir.call()
+	else:
+		var bl := _oncesi_bilgi("Lig maçı" if lig_fk != null else "Arkadaş maçı", int(HALF / 30.0)); bl["cevrimici"] = true
+		if ag_rol == "konuk": _baslama_yer(); durum = "baslama"
+		_oncesi_ac(bl, gir, Callable())
 	if has_meta("ag_test"): print("AG basla rol=%s kod=%s A=%s B=%s" % [ag_rol, kod, A.get("ad", ""), B.get("ad", "")])
 	if has_meta("ag_test"):
 		var zm := Timer.new(); zm.wait_time = 2.0; zm.autostart = true; add_child(zm)
@@ -4435,8 +4450,9 @@ func _ag_diz(liste: Array) -> Array:
 func _ag_host_adim(dt: float):
 	if ag_rol != "host": return
 	_ag_yaz_t += dt
-	if _ag_yaz_t < 0.08 and durum != "bitti": return
-	if durum == "bitti" and _ag_yaz_t < 0.5: return
+	var tr: bool = toren != null and toren.aktif
+	if _ag_yaz_t < 0.08 and (tr or durum != "bitti"): return
+	if durum == "bitti" and not tr and _ag_yaz_t < 0.5: return
 	_ag_yaz_t = 0.0
 	var gk := []
 	for T in [ev, dep]:
@@ -4462,6 +4478,9 @@ func _ag_host_adim(dt: float):
 		"hv": _hava_aktif(),
 		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
 	}
+	if tr:   # tören: konuk aynı kamerayı ve kadro kartını görür
+		var kb: Vector3 = -kamera.global_transform.basis.z; var kp: Vector3 = kamera.position
+		p["tr"] = {"k": [_y2(kp.x), _y2(kp.y), _y2(kp.z), snappedf(kb.x, 0.001), snappedf(kb.y, 0.001), snappedf(kb.z, 0.001), _y2(kamera.fov)], "ka": toren.kart_takim, "ks": 1 if toren._kes else 0}
 	canli.yaz("sahaOdalar/%s/net/durum" % ag_kod, p)
 	if durum == "bitti" and not _ag_bitti_goster:
 		_ag_bitti_goster = true
@@ -4486,6 +4505,7 @@ func _ag_konuk_girdi(dt: float):
 # ── KONUK: paket tamponu (saha.html _odaNetPaketAl: saat farkı kayan minimum, %90 gecikmeyi karşılayan tampon 110-380 ms) ──
 func _ag_paket_al(h):
 	if not (h is Dictionary) or not h.has("t") or float(h.t) == _ag_son_t: return
+	if oncesi != null and oncesi.acik and not h.get("bitti", false): oncesi._girildi()
 	_ag_son_t = float(h.t)
 	var simdi: float = Time.get_unix_time_from_system() * 1000.0
 	var ornek: float = simdi - float(h.t)
@@ -4580,6 +4600,9 @@ func _konuk_adim(dt: float):
 		_mac_sonu_paneli()
 		_mac_sonu_kayit()
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
+	var trr = S.get("tr")
+	if trr is Dictionary and trr.get("k") is Array: _toren().konuk(dt, trr); return
+	elif toren != null and toren.konukta: toren.konuk_bitir()
 	_kamera(dt)
 
 var _konuk_tk := false

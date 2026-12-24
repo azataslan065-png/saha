@@ -65,6 +65,32 @@ func _kamera_hedef() -> Array:
 	if faz == "son": return [Vector3(kutlamaX * 0.55, 7, -6), Vector3(kutlamaX, 1.4, 0)]
 	return [Vector3(0, 24, 44), Vector3(0, 0, -4)]   # maçın kendi yönü: santraya geçerken takımlar yer değiştirmez
 
+# ── ÇEVRİMİÇİ KONUK: yönetenin töreni; oyuncu konumları paketten gelir, burada kamera, geçiş ve kadro kartı izlenir ──
+var konukta := false
+var kart_takim := 0
+var _kka := 0
+var _kkes := false
+func konuk(dt: float, v: Dictionary):
+	if not konukta:
+		konukta = true; _katman.visible = true; _gec.visible = false; ana.hud.visible = false; ana.halka.visible = false; _kka = 0; _kkes = false; _kp = Vector3.ZERO
+	var k: Array = v.k; var p := Vector3(k[0], k[1], k[2]); var b := Vector3(k[3], k[4], k[5])
+	var ks: bool = int(v.get("ks", 0)) == 1
+	if ks and not _kkes: var r: Array = ana._boya_renk[1]; ana.gecis().oynat(r[0], r[1], "", Callable())
+	_kkes = ks
+	if _kp == Vector3.ZERO or _kp.distance_to(p) > 12.0 or _kb.dot(b) < 0.3: _kp = p; _kb = b
+	_kp = _kp.lerp(p, minf(1.0, dt * 9.0)); _kb = _kb.lerp(b, minf(1.0, dt * 9.0))
+	ana.kamera.position = _kp; ana.kamera.fov = float(k[6]); ana.kamera.look_at(_kp + _kb * 10.0)
+	var ka := int(v.get("ka", 0))
+	if ka != _kka:
+		_kka = ka
+		if ka != 0: _kart_kapat(); kart_sira = [ka]; kart_t = 0.0
+		else: _kart_kapat(); kart_sira = []; kart_t = -1.0
+	if _kart != null or not kart_sira.is_empty(): _kart_adim(dt)
+
+func konuk_bitir():
+	konukta = false; _katman.visible = false; _gec.visible = true; _kart_kapat(); kart_sira = []; kart_t = -1.0
+	ana.hud.visible = true; ana.halka.visible = true; ana.kamera.position = Vector3(0, 18, 42); ana._kam_hedef = Vector3(0, 0, -2); ana.kamera.fov = 38.0
+
 func _yuru(o, h: Vector3, hiz: float, dt: float) -> float:
 	var d := Vector3(h.x - o.position.x, 0, h.z - o.position.z); var u := d.length()
 	o.kos = hiz > 5.2
@@ -161,6 +187,7 @@ func _kart_adim(dt: float):
 		kart_t = 0.8 if not kart_sira.is_empty() else -1.0
 
 func _kart_kapat():
+	kart_takim = 0
 	if _kart != null:
 		var k := _kart; _kart = null
 		var tw := k.create_tween(); tw.tween_property(k, "modulate:a", 0.0, 0.3); tw.tween_callback(k.queue_free)
@@ -169,6 +196,7 @@ func _soyad(a: String) -> String:
 	var p := a.strip_edges().split(" ", false); return p[p.size() - 1] if p.size() > 0 else ""
 
 func _kart_ac(tk: int):
+	kart_takim = tk
 	var tl: Array = ana.ev if tk == 1 else ana.dep; var ad: String = ana.ev_tam if tk == 1 else ana.dep_tam; var renk: Color = ana._boya_renk[tk][0]
 	if ad == "": ad = ana.ev_ad if tk == 1 else ana.dep_ad
 	if renk.get_luminance() < 0.06: renk = renk.lightened(0.3)
