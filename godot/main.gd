@@ -173,6 +173,7 @@ func _ready():
 				for b in OS.get_cmdline_user_args():
 					if b.begins_with("--egitim-adim="): EGT.i = int(b.substr(14)); _egt_adim_kur()
 			if a.begins_with("--ant="): set_meta("test_ant", true); _mac_baslat("ant:" + a.substr(6))
+			if a == "--secim-test": (func(): await get_tree().create_timer(4.0).timeout; hizmet._takim_sec(veri.takimlar[1], func(): pass); await get_tree().create_timer(1.0).timeout; menu.emit_signal("_onay_sonuc", true)).call()
 			if a == "--hizmet-test": veri.kullanici_oturumu = true; await veri.kayit_oku(); if menu: menu.tazele(); hizmet.basla()
 			if a == "--vk-test": set_meta("vk_test", 0.0)
 			if a == "--ikinci-yari-otomatik": set_meta("ikinci_oto", true)
@@ -3900,7 +3901,9 @@ const HAVA_FIZIK := {
 }
 var _hava_mac := ""        # maça özgü hava (oda havası / maç içi değişim); kullanıcının kendi ayarı değişmez, maç bitince geri döner
 var _hava_ilk := ""
+var _hava_arg := Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--hava="))
 func _hava_aktif() -> String:
+	if _hava_arg.size() > 0: return _hava_arg[0].substr(7)
 	var k := _hava_mac if _hava_mac != "" else String(ayarlar.al("hava", "gece"))
 	return k if HAVALAR.has(k) else "gece"
 func _hava_fizik() -> Dictionary:
