@@ -25,7 +25,7 @@ void fragment(){
 	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2;
 	vec3 gov = (r1 < 0.72 ? ana : iki) * (0.6 + 0.5 * r4);
 	vec3 ten = r3 < 0.25 ? vec3(0.74, 0.46, 0.27) : (r3 < 0.5 ? vec3(0.58, 0.34, 0.17) : (r3 < 0.75 ? vec3(0.43, 0.2, 0.09) : vec3(0.69, 0.4, 0.19)));
-	vec3 c = mix(ana, iki, step(0.72, r1)) * 0.35;
+	vec3 c = mix(ana, iki, step(0.72, r1)) * 0.6;
 	float gx = abs(f.x - 0.5);
 	if (y > 0.36 && gx < 0.42) c = gov;
 	if (y > 0.1 && y < 0.38 && gx < 0.25) c = ten;

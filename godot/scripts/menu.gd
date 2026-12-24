@@ -138,12 +138,13 @@ func _binlik(n: int) -> String:
 func _ac(ad: String):
 	if GIZLI.get(ad, false) and not OS.get_cmdline_user_args().has("--gizli-ac"): ad = "takim"   # (--gizli-ac yalnız test)
 	sekme = ad
-	for k in sekme_dugme: _sekme_ciz(sekme_dugme[k], k, k == ad or (k == "ayarlar" and ad in ["talimat", "geribildirim", "kol"]))
+	for k in sekme_dugme: _sekme_ciz(sekme_dugme[k], k, k == ad or (k == "antrenman" and ad == "rastgele") or (k == "ayarlar" and ad in ["talimat", "geribildirim", "kol"]))
 	if is_instance_valid(_ayar_kay): _ayar_y = _ayar_kay.scroll_vertical
 	for c in icerik.get_children(): c.queue_free()
 	match ad:
 		"takim": icerik.add_child(_takim())
 		"antrenman": icerik.add_child(_antrenman())
+		"rastgele": icerik.add_child(_rastgele_kur())
 		"ayarlar": icerik.add_child(_ayarlar())
 		"talimat": icerik.add_child(_talimat_sayfa())
 		"geribildirim": icerik.add_child(_gb_sayfa())
@@ -1006,12 +1007,34 @@ func _antrenman() -> Control:
 		"savunma": ["Savunma", "Topla gelen rakibi ceza sahasına girmeden durdur"], "pasAlis": ["Pas isabeti", "Parlayan takım arkadaşına doğru pas; isabet ve süre puanı"],
 		"slalom": ["Top sürme slalomu", "Kapılardan topla geç; en iyi süren kaydedilir"], "kapiAvi": ["Kapı avı", "Sırayla beliren 8 kapıdan topla geç; süre yarışı"],
 		"hizSurus": ["Hızlı top sürme", "Koridordan çıkmadan topla 45 m depar; süre yarışı"], "topKoruma": ["Topu koru", "Karedeki rakibe topu 20 saniye kaptırma"],
-		"serbestMac": ["Serbest maç", "Kendi 11'inle, antrenman takımına karşı"], "rastgeleMac": ["Rastgele maç", "Ligden rastgele bir takım antrenman amaçlı karşına çıkar"]}
+		"serbestMac": ["Serbest maç", "Yalnızca kendi 11 oyuncun; pas ve şut çalışması"], "rastgeleMac": ["Rastgele maç", "Ligden rastgele bir takım antrenman amaçlı karşına çıkar"]}
 	for grup in [["BECERİ", ["sut", "hedefSut", "kafa", "pasAlis", "savunma"]], ["TOP SÜRME", ["slalom", "kapiAvi", "hizSurus", "topKoruma"]], ["DURAN TOPLAR", ["serbest", "korner", "penalti", "kurtaris"]], ["MAÇ", ["serbestMac", "rastgeleMac"]]]:
 		v.add_child(T.yazi(grup[0], 16, Color(METIN, 0.72), T.Y8))
 		var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); v.add_child(g)
-		for m in grup[1]: g.add_child(_ant_kart(m, A[m][0], A[m][1], func(): emit_signal("mac_baslat", {"serbestMac": "serbest", "rastgeleMac": "rastgele"}.get(m, "ant:" + m))))
+		for m in grup[1]: g.add_child(_ant_kart(m, A[m][0], A[m][1], func(): (_ac("rastgele") if m == "rastgeleMac" else emit_signal("mac_baslat", {"serbestMac": "serbest"}.get(m, "ant:" + m)))))
 		for i in (3 - grup[1].size() % 3) % 3: var bs := Control.new(); bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(bs)
+	var alt := Control.new(); alt.custom_minimum_size = Vector2(0, 14); v.add_child(alt)
+	return kay
+
+# RASTGELE MAÇ KURULUMU (saha.html rastgeleKurEkrani): Rakip · Stat · Hava
+var _rm := {"rakip": "", "stat": "notr", "hava": ""}
+func _rastgele_kur() -> Control:
+	var Stad := preload("res://scripts/stadyum.gd")
+	if _rm.hava == "": _rm.hava = String(ayarlar.al("hava", "gunduz"))
+	var kay := _kaydir(); var v: VBoxContainer = kay.get_child(0); v.add_theme_constant_override("separation", 14)
+	v.add_child(T.yazi("Maçtan önce rakibi, statı ve havayı seç. Sonuç lig tablosuna yazılmaz.", 17, SOLUK, T.Y5))
+	var ben: String = veri.benim_takim().get("id", ""); var tk: Array = veri.takimlar.filter(func(t): return t.id != ben); tk.sort_custom(func(a, b): return String(a.ad).naturalnocasecmp_to(String(b.ad)) < 0)
+	var bolum := func(ad: String, k: String, L: Array):
+		var c := _ayar_kart(ad, v); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 9); f.add_theme_constant_override("v_separation", 9); c.add_child(f)
+		for x in L: f.add_child(_cip(x[1], String(_rm[k]) == String(x[0]), func(): _rm[k] = x[0]; _ac("rastgele")))
+		if k == "hava" and _rm.hava == "kar": c.add_child(T.yazi("Karlı havada top turuncu, deseni siyah olur.", 16, SOLUK, T.Y5))
+	bolum.call("Rakip", "rakip", [["", "Rastgele"]] + tk.map(func(t): return [t.id, t.ad]))
+	bolum.call("Stat", "stat", Stad.TEMALAR.keys().map(func(t): return [t, Stad.TEMALAR[t]]))
+	bolum.call("Hava", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]])
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 11); v.add_child(h)
+	h.add_child(_cip("← Geri", false, func(): _ac("antrenman"), 130))
+	var b := Button.new(); b.text = "▶  Maça başla"; b.custom_minimum_size = Vector2(0, 58); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; T.dugme_zemin(b, T.grad(22, 18, 9), T.ACTX, 20); h.add_child(b)
+	b.pressed.connect(func(): get_tree().call_group("ses", "tus"); emit_signal("mac_baslat", "rm:" + JSON.stringify(_rm)))
 	var alt := Control.new(); alt.custom_minimum_size = Vector2(0, 14); v.add_child(alt)
 	return kay
 

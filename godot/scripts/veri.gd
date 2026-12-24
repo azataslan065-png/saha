@@ -837,8 +837,17 @@ func artirma_denetle() -> Array:
 # ───────── OYUNCU GELİŞİMİ (adım 12a; saha.html GELISIM / sahaGelisimEkle / gelisimAntrenman) ─────────
 var gelisim_ayar := {"max": 10, "xpGuc": 100}
 
+# Maç süresi (gerçek dakika) — yönetici mod başına belirler (saha.html sahaModSuresiDk)
+var _mod_sure := {}
+const MOD_SURE_VARSAYILAN := {"lig": 10, "arkadas": 6, "rastgele": 6, "hizli": 5}
+func mod_suresi(tur: String) -> int:
+	var x := int(_mod_sure.get(tur, 0)); return x if x >= 2 and x <= 90 else MOD_SURE_VARSAYILAN.get(tur, 5)
+
 func gelisim_ayar_oku():
 	if durum == "ornek" or not await _oturum(): return
+	for k in [["lig", "sahaMacSuresiDk"], ["arkadas", "sahaArkadasSuresiDk"], ["rastgele", "sahaRastgeleSuresiDk"], ["hizli", "sahaHizliSuresiDk"]]:
+		var sv = await _oku("globalAdminSettings/" + k[1])
+		if sv is float or sv is int or (sv is String and sv.is_valid_float()): _mod_sure[k[0]] = int(float(sv))
 	var v = await _oku("globalAdminSettings/sahaGelisim")
 	if v is Dictionary:
 		var m = v.get("max"); var x = float(v.get("xpGuc", 100))

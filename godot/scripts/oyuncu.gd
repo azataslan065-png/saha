@@ -224,7 +224,9 @@ func dal(yon: Vector3):
 	tek("Kaleci_Plonjon_1" if yon.dot(Vector3(0, 0, 1).rotated(Vector3.UP, rotation.y + PI / 2)) > 0 else "Kaleci_Plonjon_2", 1.1, 1.3)
 
 var zip := 0.0            # kalan zıplama süresi (sn)
+var serbest := false      # törende tünele/kulübeye yürüyebilir
 func _sinirla():
+	if serbest: return
 	position.x = clamp(position.x, -56.0, 56.0)
 	position.z = clamp(position.z, -37.0, 37.0)
 	if zip > 0.0:   # zıplama (baraj / kafa vuruşu)

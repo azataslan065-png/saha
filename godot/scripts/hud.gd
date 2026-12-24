@@ -1,5 +1,20 @@
 # Dokunmatik kontroller ve skor tabelası. Çoklu dokunuş: sol yarıda serbest çubuk, sağda düğmeler.
 extends Control
+const T := preload("res://scripts/tema.gd")
+var ana                      # main (isim etiketleri, radar)
+var kod := ["", ""]          # skorbord: takım kodları (boşsa metin skoru — antrenman)
+var renk := [Color("#d8443a"), Color("#3d7fd4")]
+var yazi := [Color.WHITE, Color.WHITE]
+var skor_s := [0, 0]
+var ek_metin := ""           # uzatma: +2
+var gol_bant := {}           # {kod, renk, yazi, ad, dk, kk} — 5 sn (saha.html golBant)
+var _gb_t := 0.0
+var deg_bant := []           # sıradaki değişiklik bantları [{faz, ad, kod, renk, yazi, sira}] (saha.html degBant)
+var _db_t := 0.0
+var agirlik_acik := 0.0      # DENGE paneli açık kalma süresi
+const AGIRLIK_SV := [["Kapan", "KAPAN", -6, 0, "Tüm takım geride, pres yok; alan kapatılır."], ["Savunma", "SAVUN", -6, 7, "Hat geride, topa en yakın iki oyuncu baskı yapar."],
+	["Dengeli", "DENGE", 0, 7, "Orta blok, dengeli baskı."], ["Hücum", "HÜCUM", 7, 7, "Hat yukarıda, oyuncular rakip yarıda karşılar."], ["Tam pres", "PRES", 7, 13, "Hat yukarıda, geniş alanda topa koşarak önde baskı."]]
+const AGIRLIK_RENK := ["#5ec8f0", "#7ee0a0", "#f0c14b", "#f39a4a", "#f05a4a"]
 
 var joy := Vector2.ZERO
 var sut_basili := false
@@ -31,7 +46,7 @@ var kond := -1.0             # adım 12b: kontrol edilen oyuncunun kondisyonu (-
 var deg_hak := 5
 var moral := "Normal"
 var kamera_bas := false      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
-var etiket := {"sut": "ŞUT", "pas": "PAS", "mud": "MÜDAHALE", "kay": "KAY"}   # duruma göre: Baskı / Kaleci / Çalım / Ara pas
+var etiket := {"sut": "Şut", "pas": "Pas", "mud": "Müdahale", "kay": "Kay"}   # duruma göre: Baskı / Kaleci / Çalım / Ara pas
 var mud_bas := false
 var kay_bas := false
 var sut_tur := "normal"      # şut düğmesinden bırakırken kaydırma: yukarı aşırtma, yana plase, aşağı kontrollü
@@ -63,7 +78,7 @@ var _font: Font
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = ThemeDB.fallback_font
+	_font = T.Y8
 
 func _dugmeler() -> Dictionary:
 	var D := _dugmeler_varsayilan()
@@ -72,7 +87,7 @@ func _dugmeler() -> Dictionary:
 		if D.has(k) and Y[k] is Dictionary: D[k][0] = Vector2(float(Y[k].x) * size.x, float(Y[k].y) * size.y)
 	if egt_gorunur is Array and not duzen_modu:
 		for k in D.keys():
-			if k != "yen" and not egt_gorunur.has(k): D.erase(k)
+			if not egt_gorunur.has(k): D.erase(k)
 	return D
 
 # joystick boşta gösterim yeri (yerleşimde taşınabilir)
@@ -87,23 +102,58 @@ func _dugmeler_varsayilan() -> Dictionary:
 	var k: float = clamp(s.y / 400.0, 0.8, 2.4) * boyut      # saha.html CSS pikseli
 	var kap := Vector2(s.x - 14.0 * k - 200.0 * k, s.y - 14.0 * k - 200.0 * k)   # #tbtns sol-üst köşe
 	var E: Dictionary = etiket
-	var ks := "ATLA" if kaleci else ""
+	var ks := "Atla" if kaleci else ""
+	var kn := Color(1, 1, 1, 0.2)
 	# [merkez, yarıçap, etiket, dolgu, kenar]
 	return {
-		"sut": [kap + Vector2(157, 69) * k, 43.0 * k, ks if ks != "" else String(E.get("sut", "ŞUT")), Color(0.247, 0.541, 0.271, 0.92), Color(1, 1, 1, 0.0)],
-		"kos": [kap + Vector2(152, 160) * k, 40.0 * k, "KOŞ", Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
-		"pas": [kap + Vector2(37, 81) * k, 37.0 * k, ks if ks != "" else String(E.get("pas", "PAS")), Color(0.07, 0.11, 0.09, 0.84), Color(0.247, 0.541, 0.271, 0.75)],
-		"mud": [kap + Vector2(46, 158) * k, 36.0 * k, String(E.get("mud", "MÜDAHALE")), Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
-		"kay": [kap + Vector2(35, 11) * k, 31.0 * k, String(E.get("kay", "KAY")), Color(0.07, 0.11, 0.09, 0.84), Color(1, 1, 1, 0.22)],
-		"yen": [Vector2(s.x - 40 * o, 38 * o), 22 * o, "II" if duraklat_simge else "⟲", Color(0.08, 0.1, 0.12, 0.6), Color(0.6, 0.6, 0.65, 0.9)],
-		"kam": [Vector2(s.x - 92 * o, 38 * o), 22 * o, "KAM", Color(0.08, 0.1, 0.12, 0.6), Color(0.6, 0.6, 0.65, 0.9)],
+		"sut": [kap + Vector2(157, 69) * k, 43.0 * k, ks if ks != "" else String(E.get("sut", "Şut")), T.AC, Color(1, 1, 1, 0.0)],
+		"kos": [kap + Vector2(152, 160) * k, 40.0 * k, "Koş", Color(0.07, 0.11, 0.09, 0.84), kn],
+		"pas": [kap + Vector2(37, 81) * k, 37.0 * k, ks if ks != "" else String(E.get("pas", "Pas")), Color(0.07, 0.11, 0.09, 0.84), Color(T.AC, 0.7)],
+		"mud": [kap + Vector2(46, 158) * k, 36.0 * k, String(E.get("mud", "Müdahale")), Color(0.07, 0.11, 0.09, 0.84), kn],
+		"kay": [kap + Vector2(35, 11) * k, 31.0 * k, String(E.get("kay", "Kay")), Color(0.07, 0.11, 0.09, 0.84), kn],
 	}
+
+# sağ üst çubuk (saha.html baskiBtn 103×40 · kamBtn 46×40 · ayarBtn 46×40)
+func _ust_yerler() -> Dictionary:
+	var k: float = _olc()
+	var W := size.x
+	var r := {"yen": Rect2(W - 46 * k, 0, 46 * k, 40 * k), "kam": Rect2(W - 92 * k, 0, 46 * k, 40 * k)}
+	if kod[0] != "": r["agr"] = Rect2(W - 195 * k, 0, 103 * k, 40 * k)
+	return r
+
+func _olc() -> float: return clamp(size.y / 412.0, 0.8, 2.4)
+
+func _agr_panel() -> Rect2:
+	var k := _olc(); return Rect2(size.x - 6 * k - 262 * k, 46 * k, 262 * k, 96 * k)
+
+func agirlik_seviye() -> int:
+	var a := int(ana.ayarlar.al("agirlik", 0)); var b := int(ana.ayarlar.al("baski", 7))
+	for i in 5: if AGIRLIK_SV[i][2] == a and AGIRLIK_SV[i][3] == b: return i
+	return 3 if a > 0 else (1 if a < 0 else 2)
+
+func agirlik_sec(i: int):
+	ana.ayarlar.yaz("agirlik", AGIRLIK_SV[i][2]); ana.ayarlar.yaz("baski", AGIRLIK_SV[i][3]); agirlik_acik = 1.4
+
+func _ust_dokun(p: Vector2) -> bool:
+	if agirlik_acik > 0.0:
+		var pr := _agr_panel()
+		if pr.has_point(p): agirlik_sec(clampi(int((p.x - pr.position.x) / (pr.size.x / 5.0)), 0, 4)); return true
+	var Y := _ust_yerler()
+	for a in Y:
+		if Y[a].has_point(p):
+			get_tree().call_group("ses", "tus")
+			if a == "agr": agirlik_acik = 0.0 if agirlik_acik > 0.0 else 6.0
+			else: agirlik_acik = 0.0; _bas(a, true)
+			return true
+	agirlik_acik = 0.0
+	return false
 
 func _input(e):
 	if duzen_modu:
 		_duzen_input(e); return
 	if e is InputEventScreenTouch:
 		if e.pressed:
+			if _ust_dokun(e.position): queue_redraw(); return
 			var hangi := _dugme_bul(e.position)
 			if hangi != "":
 				_dugme_id[e.index] = hangi
@@ -178,25 +228,136 @@ func _process(dt):
 		mesaj_sure -= dt
 		if mesaj_sure <= 0.0: mesaj = ""
 	kart_sure = max(0.0, kart_sure - dt)
+	agirlik_acik = max(0.0, agirlik_acik - dt)
+	if not gol_bant.is_empty():
+		_gb_t += dt
+		if _gb_t > 5.4: gol_bant = {}
+	if not deg_bant.is_empty():
+		_db_t += dt
+		if _db_t > 2.0: deg_bant.pop_front(); _db_t = 0.0
 	queue_redraw()
 
 func kart(renk: Color):
 	kart_renk = renk; kart_sure = 1.3
 
-func goster(m: String, s := 2.0):
-	mesaj = m; mesaj_sure = s
+# Maç sürerken olay yazısı gösterilmez (saha.html SAHA_OLAY_YAZI = false); antrenmanda ve zorunlu bildirimde görünür
+var mesaj_zorla := false
+func goster(m: String, s := 2.0, zorla := false):
+	mesaj = m; mesaj_sure = s; mesaj_zorla = zorla
+
+# Düğme: koyu dikey geçiş; Şut yeşil gradyan
+func _yuvarlak(m: Vector2, r: float, vurgu: bool, basili: bool, a: float, kenar: Color):
+	draw_circle(m + Vector2(0, 5), r + 3, Color(0, 0, 0, 0.16 * a), true, -1, true)
+	var p := PackedVector2Array(); var c := PackedColorArray(); var c1 := T.AC if vurgu else Color(0.086, 0.133, 0.106, 0.82); var c2 := T.AC2 if vurgu else Color(0.035, 0.06, 0.047, 0.86)
+	if basili: c1 = c1.lightened(0.25); c2 = c2.lightened(0.2)
+	for i in 48:
+		var n := Vector2.from_angle(i * TAU / 48.0); p.append(m + n * r); var q := c1.lerp(c2, clampf((n.x * 0.5 + n.y * 0.866) * 0.5 + 0.5, 0, 1)); q.a *= a; c.append(q)
+	draw_polygon(p, c)
+	draw_arc(m, r - 0.5, 0, TAU, 56, Color(kenar if kenar.a > 0.0 else c1, (kenar.a if kenar.a > 0.0 else 1.0) * a), 2.0, true)
+
+func _yuv_kutu(r: Rect2, z: Color, yc: float, kenar := Color(0, 0, 0, 0)):
+	var st := StyleBoxFlat.new(); st.bg_color = z; st.set_corner_radius_all(int(yc)); st.border_color = kenar; st.set_border_width_all(1 if kenar.a > 0.0 else 0); draw_style_box(st, r)
+
+func _gen(f: Font, m: String, b: int) -> float: return f.get_string_size(m, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
+
+# SKORBORD (saha.html #board): kod | skor | kod | süre; değişiklikte bant, golde altında gol bandı
+func _tabela() -> Rect2:
+	var k := _olc() * 0.98; var h := 38.0 * k; var y0 := 0.0
+	var cam: Rect2
+	if kod[0] == "":   # antrenman: metin
+		var f1 := int(15 * k); cam = Rect2(0, 0, _gen(T.Y8, skor, f1) + 28 * k + (_gen(T.Y8, dakika, f1) + 12 * k if dakika != "" else 0.0), h)
+		if skor.strip_edges() == "": return Rect2(0, 0, 10, h)
+		_yuv_kutu(cam, Color(0.03, 0.055, 0.043, 0.78), 14 * k, Color(1, 1, 1, 0.14))
+		draw_string(T.Y8, Vector2(14 * k, h * 0.5 + f1 * 0.36), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, f1, Color.WHITE)
+		if dakika != "": draw_string(T.Y8, Vector2(cam.size.x - 14 * k - _gen(T.Y8, dakika, f1), h * 0.5 + f1 * 0.36), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, f1, Color("#f0c14b"))
+		return cam
+	var fk := int(13 * k); var fs := int(19 * k); var ft := int(12.5 * k)
+	var kw := [_gen(T.Y9, kod[0], fk) + 22 * k, _gen(T.Y9, kod[1], fk) + 22 * k]
+	var sm := "%d - %d" % skor_s; var sw := _gen(T.Y9, sm, fs) + 22 * k; var tw := maxf(_gen(T.Y8, dakika, ft), 34 * k) + 18 * k + (_gen(T.Y8, ek_metin, int(11 * k)) + 6 * k if ek_metin != "" else 0.0)
+	cam = Rect2(0, 0, 8 * k + kw[0] + sw + kw[1] + 8 * k + tw, h)
+	draw_circle(Vector2(-100, -100), 1, Color.WHITE)
+	_yuv_kutu(cam, Color(0.03, 0.055, 0.043, 0.78), 14 * k, Color(1, 1, 1, 0.14))
+	var x := 4 * k; var by := h * 0.5
+	for i in 2:
+		if i == 1: x += sw + 4 * k
+		_yuv_kutu(Rect2(x, 4 * k, kw[i], h - 8 * k), renk[i], 9 * k); draw_string(T.Y9, Vector2(x + 11 * k, by + fk * 0.36), kod[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fk, yazi[i]); x += kw[i]
+	draw_string(T.Y9, Vector2(4 * k + kw[0] + 2 * k, by + fs * 0.36), sm, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, Color.WHITE)
+	x += 4 * k; draw_line(Vector2(x, 8 * k), Vector2(x, h - 8 * k), Color(1, 1, 1, 0.14), 1.0)
+	draw_string(T.Y8, Vector2(x + 9 * k, by + ft * 0.36), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, ft, Color(1, 1, 1, 0.92))
+	if ek_metin != "": draw_string(T.Y8, Vector2(x + 14 * k + _gen(T.Y8, dakika, ft), by + ft * 0.36), ek_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color("#f0c14b"))
+	if not deg_bant.is_empty():
+		var d: Dictionary = deg_bant[0]; var gir: bool = d.faz == "gir"; var fa := int(13.5 * k); var fe := int(9 * k)
+		var ad := String(d.ad).replace("i", "İ").to_upper(); var dg := maxf(cam.size.x, _gen(T.Y9, d.kod, fk) + _gen(T.Y9, ad, fa) + 80 * k + _gen(T.Y8, d.sira, int(10.5 * k)))
+		var ka := clampf(_db_t / 0.3, 0.0, 1.0)
+		var dr := Rect2(0, 0, dg * ka, h); _yuv_kutu(dr, Color("#0d1216"), 14 * k, Color(1, 1, 1, 0.14))
+		if ka >= 1.0:
+			var dk: float = _gen(T.Y9, d.kod, fk) + 18 * k; _yuv_kutu(Rect2(4 * k, 4 * k, dk, h - 8 * k), d.renk, 9 * k); draw_string(T.Y9, Vector2(13 * k, by + fk * 0.36), d.kod, HORIZONTAL_ALIGNMENT_LEFT, -1, fk, d.yazi)
+			draw_rect(Rect2(dk + 8 * k, 4 * k, 24 * k, h - 8 * k), Color("#2fae7a") if gir else Color("#d8443a"))
+			var uc := Vector2(dk + 20 * k, by); var u := -5.0 * k if gir else 5.0 * k; draw_colored_polygon(PackedVector2Array([uc + Vector2(-6 * k, -u), uc + Vector2(6 * k, -u), uc + Vector2(0, u)]), Color.WHITE)
+			draw_string(T.Y8, Vector2(dk + 40 * k, by - 5 * k), "OYUNA GİRİYOR" if gir else "OYUNDAN ÇIKIYOR", HORIZONTAL_ALIGNMENT_LEFT, -1, fe, Color(1, 1, 1, 0.65)); draw_string(T.Y9, Vector2(dk + 40 * k, by + 11 * k), ad, HORIZONTAL_ALIGNMENT_LEFT, -1, fa, Color.WHITE)
+			if d.sira != "": draw_string(T.Y8, Vector2(0, by + 4 * k), d.sira, HORIZONTAL_ALIGNMENT_RIGHT, dg - 9 * k, int(10.5 * k), Color(1, 1, 1, 0.7))
+	if not gol_bant.is_empty():
+		var g: Dictionary = gol_bant; var ac := clampf(_gb_t / 0.4, 0.0, 1.0) * clampf((5.4 - _gb_t) / 0.35, 0.0, 1.0); var gh := 36.0 * k; var gy := h + 4 * k
+		var ga := (String(g.ad) if g.ad != "" else "Gol").replace("i", "İ").to_upper(); var f3 := int(15 * k); var gk: float = _gen(T.Y9, g.kod, fk) + 24 * k; var dks := "%d'" % g.dk
+		var gw := maxf(cam.size.x, gk + 36 * k + maxf(_gen(T.Y9, ga, f3), 70 * k) + 24 * k + _gen(T.Y8, dks, int(12 * k)) + 20 * k)
+		_yuv_kutu(Rect2(0, gy, gw, gh * ac), Color("#0d1216"), 18 * k, Color(1, 1, 1, 0.18))
+		if ac > 0.95:
+			_yuv_kutu(Rect2(0, gy, gk, gh), g.renk, 18 * k); draw_string(T.Y9, Vector2(12 * k, gy + gh * 0.5 + fk * 0.36), g.kod, HORIZONTAL_ALIGNMENT_LEFT, -1, fk, g.yazi)
+			draw_char(T.IKON, Vector2(gk + 9 * k, gy + gh * 0.5 + 7 * k), String.chr(0xe95d), int(17 * k), Color.WHITE)
+			draw_string(T.Y8, Vector2(gk + 36 * k, gy + 13 * k), "KENDİ KALESİNE" if g.kk else "GOL", HORIZONTAL_ALIGNMENT_LEFT, -1, int(9.5 * k), Color("#f0c14b")); draw_string(T.Y9, Vector2(gk + 36 * k, gy + 29 * k), ga, HORIZONTAL_ALIGNMENT_LEFT, -1, f3, Color.WHITE)
+			draw_string(T.Y8, Vector2(0, gy + gh * 0.5 + 4.5 * k), dks, HORIZONTAL_ALIGNMENT_RIGHT, gw - 14 * k, int(12 * k), Color(1, 1, 1, 0.75))
+	return cam
+
+func _ust_ciz():
+	var k := _olc(); var Y := _ust_yerler(); var sol: float = Y.kam.position.x if not Y.has("agr") else Y.agr.position.x
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.045, 0.075, 0.06, 0.93); st.corner_radius_bottom_left = int(14 * k); st.border_color = Color(1, 1, 1, 0.12); st.border_width_left = 1; st.border_width_bottom = 1; draw_style_box(st, Rect2(sol, 0, size.x - sol, 40 * k))
+	for a in ["yen", "kam"]:
+		var r: Rect2 = Y[a]; if a == "kam" and Y.has("agr") or a == "yen": draw_line(r.position, r.position + Vector2(0, r.size.y), Color(1, 1, 1, 0.12), 1.0)
+		var ch := String.chr(0xe90e if a == "yen" else 0xe977); var f := int(16 * k); draw_string(T.IKON, r.position + Vector2(0, r.size.y * 0.5 + f * 0.4), ch, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, f, Color.WHITE)
+	if Y.has("agr"):
+		var sv := agirlik_seviye(); var rk := Color(AGIRLIK_RENK[sv]); var x: float = Y.agr.position.x + 14 * k
+		for i in 5: draw_rect(Rect2(x + i * 6 * k, 28 * k - (4 + i * 3) * k, 4 * k, (4 + i * 3) * k), rk if i <= sv else Color(1, 1, 1, 0.2))
+		draw_string(T.Y8, Vector2(x + 36 * k, 23 * k), AGIRLIK_SV[sv][1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(9.5 * k), Color(1, 1, 1, 0.85))
+		if agirlik_acik > 0.0:
+			var p := _agr_panel(); _yuv_kutu(p, Color(0.045, 0.075, 0.06, 0.96), 12 * k, Color(1, 1, 1, 0.16)); draw_string(T.Y8, p.position + Vector2(11 * k, 17 * k), "TAKIM AĞIRLIĞI", HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), Color(1, 1, 1, 0.6))
+			var w := (p.size.x - 14 * k) / 5.0
+			for i in 5:
+				var c := Rect2(p.position.x + 7 * k + i * w, p.position.y + 22 * k, w - 3 * k, 50 * k); if i == sv: _yuv_kutu(c, Color(1, 1, 1, 0.08), 8 * k, Color(1, 1, 1, 0.35))
+				var bh := (6 + i * 5) * k; draw_rect(Rect2(c.get_center().x - 6 * k, c.position.y + 33 * k - bh, 12 * k, bh), rk if i <= sv else Color(1, 1, 1, 0.22)); draw_string(T.Y7, Vector2(c.position.x, c.end.y - 5 * k), AGIRLIK_SV[i][0], HORIZONTAL_ALIGNMENT_CENTER, c.size.x, int(9 * k), Color(1, 1, 1, 0.85))
+			draw_string(T.Y6, p.position + Vector2(10 * k, 88 * k), AGIRLIK_SV[sv][4], HORIZONTAL_ALIGNMENT_LEFT, p.size.x - 16 * k, int(9.5 * k), Color(1, 1, 1, 0.65))
+
+# Oyuncu adı etiketleri: başın üstünde koyu hap + takım renginde küçük üçgen; uzaklaştıkça küçülür
+func _isimler():
+	if ana == null or ana.kamera == null or not ana.oyun_acik: return
+	var cam: Camera3D = ana.kamera; var f := 1.0 / tan(deg_to_rad(cam.fov) * 0.5) * size.y * 0.5
+	for o in ana.oyuncular:
+		if o.dis or not o.visible or o.ad == "": continue
+		var p: Vector3 = o.global_position + Vector3(0, 2.12, 0)
+		if cam.is_position_behind(p): continue
+		var d := cam.global_position.distance_to(p); var b := int(clampf(f / d * 0.36, 6.0, 15.0 * _olc())); var e := cam.unproject_position(p)
+		if e.x < -40 or e.x > size.x + 40 or e.y < 0 or e.y > size.y: continue
+		var ps := String(o.ad).strip_edges().split(" ", false); var ad: String = ps[ps.size() - 1]; if o.mevki == "K" and ps.size() > 1: ad = ps[0].substr(0, 1) + ". " + ad
+		var w := _gen(T.Y7, ad, b); _yuv_kutu(Rect2(e.x - w / 2 - b * 0.45, e.y - b * 1.2, w + b * 0.9, b * 1.35), Color(0.04, 0.06, 0.05, 0.62), b * 0.4)
+		draw_string(T.Y7, Vector2(e.x - w / 2, e.y - b * 0.18), ad, HORIZONTAL_ALIGNMENT_LEFT, -1, b, Color(1, 1, 1, 0.95))
+		var u := b * 0.32; draw_colored_polygon(PackedVector2Array([Vector2(e.x - u, e.y + b * 0.35), Vector2(e.x + u, e.y + b * 0.35), Vector2(e.x, e.y + b * 0.8)]), renk[0 if o.takim == 1 else 1])
+
+# RADAR (saha.html #radar 186×120, altta ortada)
+func _radar_ciz():
+	if ana == null or not ana.oyun_acik or not ana.ayarlar.al("radar", true) or not duraklat_simge or ana.ant_tur != "": return
+	var k := _olc(); var W := 186.0 * k; var H := 120.0 * k; var r := Rect2((size.x - W) / 2, size.y - H - 10 * k, W, H); var pd := 5.0 * k
+	_yuv_kutu(r, Color(0.03, 0.078, 0.047, 0.5), 14 * k, Color(1, 1, 1, 0.18))
+	var ic := r.grow(-pd); draw_rect(ic, Color(1, 1, 1, 0.35), false, 1.4); draw_line(Vector2(r.get_center().x, ic.position.y), Vector2(r.get_center().x, ic.end.y), Color(1, 1, 1, 0.35), 1.4); draw_arc(r.get_center(), 12 * k, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.4, true)
+	var yer := func(v: Vector3) -> Vector2: return ic.position + Vector2(clampf((v.x + 52.5) / 105.0, 0, 1) * ic.size.x, clampf((v.z + 34.0) / 68.0, 0, 1) * ic.size.y)
+	for o in ana.oyuncular:
+		if not o.dis: draw_circle(yer.call(o.position), (2.2 if o.mevki == "K" else 2.6) * k, Color("#e8564c") if o.takim == 1 else Color("#5a97e8"), true, -1, true)
+	if ana.kontrol != null: draw_arc(yer.call(ana.kontrol.position), 4.6 * k, 0, TAU, 24, Color("#6fd3ff"), 1.4 * k, true)
+	draw_circle(yer.call(ana.top.position), 2.1 * k, Color.WHITE, true, -1, true)
 
 func _draw():
 	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
-	# skor tabelası
-	var fs := int(20 * o)
-	var gen := _font.get_string_size(skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var r := Rect2(Vector2(18, 14) * o, Vector2(gen + 24 * o + 60 * o, 36 * o))
-	if not skor_gizli:
-		draw_rect(r, Color(0.04, 0.06, 0.09, 0.82))
-		draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
-		draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
-		draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
+	if not duzen_modu and not tekrar_gizle and not var_ekran: _isimler(); _radar_ciz()
+	var r := _tabela() if not skor_gizli else Rect2(Vector2(18, 14) * o, Vector2(10, 36 * o))
+	if not tekrar_gizle and not var_ekran and not duzen_modu: _ust_ciz()
 	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
 	if var_ekran:
 		var c := Color("#d8443a")
@@ -233,36 +394,9 @@ func _draw():
 				if i < l.size(): draw_circle(c, 7 * o, Color("#2fae7a") if l[i] else Color("#d8443a"))
 				else: draw_arc(c, 7 * o, 0, TAU, 20, Color(1, 1, 1, 0.35), 1.5 * o, true)
 			draw_string(_font, Vector2(pr.position.x + pw - 30 * o, y), str(l.count(true)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * o), Color.WHITE)
-	# veri durumu (tabelanın altında, küçük)
-	if veri_metni != "":
-		draw_string(_font, r.position + Vector2(4 * o, r.size.y + 18 * o), veri_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * o), Color(1, 1, 1, 0.6))
-	# kontrol edilen oyuncu (sol altta, çubuğun üstünde)
-	if oyuncu_metni != "" and var_bant == "" and not tekrar_gizle:
-		var os := int(17 * o)
-		var ow := _font.get_string_size(oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os).x
-		var orr := Rect2(Vector2(18 * o, size.y - 250 * o), Vector2(ow + 22 * o, 28 * o))
-		draw_rect(orr, Color(0.04, 0.06, 0.09, 0.7))
-		draw_rect(Rect2(orr.position, Vector2(4 * o, orr.size.y)), Color(1.0, 0.85, 0.15))
-		draw_string(_font, orr.position + Vector2(12 * o, 20 * o), oyuncu_metni, HORIZONTAL_ALIGNMENT_LEFT, -1, os, Color(1, 1, 1))
-	# kondisyon kutusu (oyuncu adının üstünde)
-	if kond >= 0.0 and var_bant == "" and not tekrar_gizle:
-		var kr := Rect2(Vector2(18 * o, size.y - 318 * o), Vector2(150 * o, 62 * o))
-		draw_rect(kr, Color(0.04, 0.06, 0.09, 0.66))
-		var ks := int(11 * o)
-		draw_string(_font, kr.position + Vector2(9 * o, 15 * o), "KONDİSYON", HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.75))
-		draw_string(_font, kr.position + Vector2(9 * o, 15 * o), str(int(round(kond))), HORIZONTAL_ALIGNMENT_RIGHT, kr.size.x - 18 * o, ks, Color(1, 1, 1, 0.9))
-		var bar := Rect2(kr.position + Vector2(9 * o, 21 * o), Vector2(kr.size.x - 18 * o, 4 * o))
-		draw_rect(bar, Color(1, 1, 1, 0.14))
-		var kc := Color("#2fae7a") if kond > 75.0 else (Color("#e4b23c") if kond > 62.0 else Color("#d8443a"))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clamp(kond / 100.0, 0.0, 1.0), bar.size.y)), kc)
-		draw_string(_font, kr.position + Vector2(9 * o, 40 * o), "DEĞİŞİKLİK %d" % deg_hak, HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.6))
-		var mr := Color("#7ee08a") if moral.begins_with("Y") else (Color("#f0a8a2") if moral.begins_with("D") else Color(0.9, 0.93, 0.96))
-		draw_string(_font, kr.position + Vector2(9 * o, 55 * o), "MORAL", HORIZONTAL_ALIGNMENT_LEFT, -1, ks, Color(1, 1, 1, 0.75))
-		draw_string(_font, kr.position + Vector2(58 * o, 55 * o), moral, HORIZONTAL_ALIGNMENT_LEFT, -1, ks, mr)
-	# FPS
-	if fps_goster: draw_string(_font, Vector2(size.x - 240 * o, 44 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(15 * o), Color(1, 1, 1, 0.8))
+	if fps_goster and not tekrar_gizle: draw_string(_font, Vector2(size.x - 420 * _olc() / 1.4 - 60, 24 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(13 * o), Color(1, 1, 1, 0.7))
 	# mesaj
-	if mesaj != "":
+	if mesaj != "" and (kod[0] == "" or mesaj_zorla):
 		var ms := int(54 * o)
 		var w := _font.get_string_size(mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms).x
 		var p := Vector2((size.x - w) / 2.0, size.y * 0.36)
@@ -285,28 +419,23 @@ func _draw():
 	var sy: float = clamp(saydam, 0.15, 1.0)
 	var stick_gor: bool = not (egt_gorunur is Array) or egt_gorunur.has("stick") or duzen_modu
 	if not stick_gor: pass
-	elif _joy_id != -1:
-		var jr := 70.0 * o * boyut
-		draw_circle(_joy_merkez, jr, Color(1, 1, 1, 0.10 * sy))
-		draw_arc(_joy_merkez, jr, 0, TAU, 48, Color(1, 1, 1, 0.35 * sy), 2.0 * o, true)
-		draw_circle(_joy_merkez + joy * jr, 30 * o * boyut, Color(1, 1, 1, 0.45 * sy))
 	else:
-		var c := _stick_yer()
-		draw_arc(c, 70 * o * boyut, 0, TAU, 48, Color(1, 1, 1, (0.5 if duzen_modu else 0.16) * sy), 2.0 * o, true)
-		if duzen_modu: draw_string(_font, c + Vector2(-40 * o, 5 * o), "JOYSTICK", HORIZONTAL_ALIGNMENT_CENTER, 80 * o, int(13 * o), Color(1, 1, 1, 0.8))
+		var c: Vector2 = _joy_merkez if _joy_id != -1 else _stick_yer(); var jr: float = 61.0 * _olc() * boyut; var bos: float = 1.0 if _joy_id != -1 or duzen_modu else 0.8
+		draw_circle(c, jr, Color(0.04, 0.08, 0.06, 0.34 * sy * bos), true, -1, true); draw_arc(c, jr, 0, TAU, 56, Color(1, 1, 1, 0.24 * sy), 1.5, true)
+		draw_circle(c + (joy * jr * 0.8 if _joy_id != -1 else Vector2.ZERO), 25.0 * _olc() * boyut, Color(1, 1, 1, 0.42 * sy * bos), true, -1, true)
+		if duzen_modu: draw_string(_font, c + Vector2(-60 * o, jr + 20 * o), "JOYSTICK", HORIZONTAL_ALIGNMENT_CENTER, 120 * o, int(13 * o), Color(1, 1, 1, 0.8))
 	# düğmeler
 	var D := _dugmeler()
 	for k in D:
 		var d = D[k]
 		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
-		var a2: float = 1.0 if k == "yen" or k == "kam" else sy
-		var dolgu: Color = d[3]; var kenar: Color = d[4]
-		if basili: dolgu = dolgu.lightened(0.25)
-		draw_circle(d[0], d[1], Color(dolgu.r, dolgu.g, dolgu.b, dolgu.a * a2))
-		if kenar.a > 0.0: draw_arc(d[0], d[1], 0, TAU, 48, Color(kenar.r, kenar.g, kenar.b, kenar.a * a2), 1.5 * o, true)
-		var ls := int(d[1] * 0.9) if k == "yen" else (int(d[1] * 0.5) if k == "kam" else int(clamp(d[1] * 0.36, 10.0, 22.0) * (0.82 if String(d[2]).length() > 6 else 1.0)))
-		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
-		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95 * a2))
+		var a2: float = sy
+		_yuvarlak(d[0], d[1], k == "sut", basili, a2, d[4])
+		if k == "kos" and kond >= 0.0 and kond < 99.0:   # koşu gücü halkası (saha.html --kos)
+			draw_arc(d[0], d[1] - 3, -PI / 2, -PI / 2 + TAU * clampf((kond - 25.0) / 75.0, 0.02, 1.0), 48, Color("#9be15d") if kond > 70.0 else (Color("#e4b23c") if kond > 45.0 else Color("#d8443a")), 4.0, true)
+		var ls := int(14.0 * _olc() * boyut); var lw := T.Y9.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
+		if lw > d[1] * 1.7: ls = int(ls * d[1] * 1.7 / lw); lw = d[1] * 1.7
+		draw_string(T.Y9, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(T.ACTX if k == "sut" else Color.WHITE, 0.96 * a2))
 		if egt_vurgu.has(k):   # eğitimde yeni tuş: nabız halkası
 			var nb: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 			draw_arc(d[0], d[1] + (6.0 + 6.0 * nb) * o, 0, TAU, 48, Color(0.49, 0.88, 0.54, 0.9 - 0.5 * nb), 4 * o, true)

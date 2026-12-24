@@ -560,6 +560,31 @@ func _sira_ekle(x: Dictionary):
 
 func _spk_sira_bosalt(): _spk.sira = []
 
+# KADRO TANITIMI ANONSU (saha.html anonsIlk11): "İlk on birler" + takım + oyuncular; kaydı olmayan atlanır. true: anons var
+var _ka := {}
+func kadro_anonsu(takim: String, adlar: Array, id: int) -> bool:
+	_ka = {"id": id, "son": -1}
+	if not macta or _anons_url("_ilk11") == "" or calinir(_anons_url("_ilk11")) == "": return false
+	stat_anons(["_ilk11", "t_" + slug(takim)], true)
+	var say := 0
+	for i in adlar.size():
+		var u := _anons_url("o_" + slug(adlar[i]))
+		if u == "" or calinir(u) == "": continue
+		say += 1
+		_spk.sira.append({"rol": "anons", "anons": true, "kadro": i + 1, "parca": [{"u": u}], "onemli": true, "ts": Time.get_ticks_msec(), "oncelik": 3})
+	return say > 0
+
+# okunan oyuncunun sırası (0: henüz takım adı, 1..11), anons bittiyse -1
+func anons_sirasi(id: int) -> int:
+	if _ka.get("id", 0) != id: return -1
+	if _konusuyor and _ka.get("suan", 0) > 0: return _ka.suan
+	return maxi(0, int(_ka.get("suan", 0))) if _spk.sira.any(func(x): return x.has("kadro")) else -1
+
+func anons_sustur():
+	_spk.sira = _spk.sira.filter(func(x): return not x.get("anons", false))
+	if _konusuyor and int(_ka.get("suan", 0)) > 0: set_meta("parcalar", []); _konusan.stop(); _konusuyor = false
+	_ka = {}
+
 var _konusuyor := false
 func _spk_adim(_t: float):
 	if _konusuyor or _spk.sira.is_empty(): return
@@ -571,6 +596,8 @@ func _spk_adim(_t: float):
 
 func _soyle(x: Dictionary):
 	_konusuyor = true
+	if x.has("kadro"): _ka["suan"] = x.kadro
+	elif not _ka.is_empty() and not _spk.sira.any(func(y): return y.has("kadro")): _ka["suan"] = 0
 	var parca: Array = x.get("parca", [])
 	if parca.is_empty():
 		var k: Dictionary = x.get("klip", {})

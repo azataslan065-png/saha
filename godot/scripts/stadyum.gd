@@ -28,6 +28,36 @@ func _ready():
 	atlas_vp = SubViewport.new(); atlas_vp.size = Vector2i(2048, 288); atlas_vp.disable_3d = true; atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(atlas_vp)
 	ekran_vp = SubViewport.new(); ekran_vp.size = Vector2i(512, 320); ekran_vp.disable_3d = true; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(ekran_vp)
 	_ekran_kur(); _bayraklar(); kur("notr")
+	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, 2.42, -34.42); add_child(ty)
+	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, 2.42, -34.45); add_child(tz)
+
+# YEDEK KULÜBESİ: iki kulübede oturan yedekler + teknik ekip (saha.html KULUBE). Duruş bir kez verilir, hareket etmez; düşük kalitede çizilmez.
+var _oturan := []
+func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
+	for o in _oturan: o.queue_free()
+	_oturan = []
+	for t in [1, -1]:
+		var n: int = mini(int(sayilar.get(t, 5)), 7)
+		for i in n + 2:
+			var ekip := i == 0 or i == n + 1; var m := sahne.instantiate(); add_child(m); _oturan.append(m)
+			m.position = Vector3(-t * 12.0 + (i - (n + 1) / 2.0) * 1.05, -0.42, -38.6); 
+			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
+			for mi in m.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if ekip and String(mi.name) in ["Forma", "Sort", "Tozluk"]: var em := StandardMaterial3D.new(); em.albedo_color = Color(0.05, 0.06, 0.08); mi.set_surface_override_material(0, em)
+				elif renkler[t].has(String(mi.name)): mi.set_surface_override_material(0, renkler[t][String(mi.name)])
+			var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); ap.play("Atak_Bekleme"); ap.seek(0.0, true); ap.stop(true)
+			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
+			for k in ["Left", "Right"]:
+				_kemik_don(sk, k + "UpLeg", Vector3.RIGHT, -1.45); _kemik_don(sk, k + "Leg", Vector3.RIGHT, 1.45)
+				_kemik_don(sk, k + "Arm", Vector3.RIGHT, -0.45); _kemik_don(sk, k + "ForeArm", Vector3.RIGHT, -0.5)
+
+# Kemiği iskelet uzayında verilen eksende döndürür
+static func _kemik_don(sk: Skeleton3D, ad: String, eksen: Vector3, aci: float):
+	var i := sk.find_bone(ad)
+	if i < 0: return
+	var g := sk.get_bone_global_pose(i); var ust := sk.get_bone_parent(i); var u := sk.get_bone_global_pose(ust).basis.orthonormalized() if ust >= 0 else Basis()
+	sk.set_bone_pose_rotation(i, (u.inverse() * Basis(eksen, aci) * g.basis.orthonormalized()).get_rotation_quaternion())
 
 func _renk_mat(isik: bool) -> ShaderMaterial:
 	var sh := Shader.new()
