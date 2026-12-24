@@ -223,10 +223,14 @@ func dal(yon: Vector3):
 	dalis_yon = yon
 	tek("Kaleci_Plonjon_1" if yon.dot(Vector3(0, 0, 1).rotated(Vector3.UP, rotation.y + PI / 2)) > 0 else "Kaleci_Plonjon_2", 1.1, 1.3)
 
+var zip := 0.0            # kalan zıplama süresi (sn)
 func _sinirla():
 	position.x = clamp(position.x, -56.0, 56.0)
 	position.z = clamp(position.z, -37.0, 37.0)
-	position.y = 0.0
+	if zip > 0.0:   # zıplama (baraj / kafa vuruşu)
+		zip = maxf(0.0, zip - get_physics_process_delta_time())
+		position.y = sin(PI * (1.0 - minf(zip, 0.62) / 0.62)) * 0.5
+	else: position.y = 0.0
 
 # Kaptan bandı (saha.html sahaNoKaptanUygula): kaptanın sol pazısında sarı bant
 var _bant: Node3D
