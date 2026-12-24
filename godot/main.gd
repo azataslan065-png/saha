@@ -189,7 +189,7 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
-			if a == "--tekrar-test": get_tree().create_timer(9.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
+			if a == "--tekrar-test": get_tree().create_timer(4.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
 				match a.get_slice("=", 1):
@@ -1762,7 +1762,10 @@ func sure_ayarla(dk: float):
 func _mac_sifirla():
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
+	if _gecis != null: _gecis.iptal()
+	_tekrar_dugme(false)
+	hud.var_bant = ""
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0; _son_d = null; _onceki_d = null; _son_sut_takim = 0
 	deg_hak = {1: 5, -1: 5}; deg_kuyruk = []; cikanlar = {1: [], -1: []}; _kay_cd = {}
 	for o in oyuncular:
@@ -3615,7 +3618,7 @@ func _var_adim(dt: float):
 	VAR.t += dt
 	var mon: Vector3 = VAR.monitor
 	for q in oyuncular:   # oyuncular yavaşça durur
-		if not q.dis and VAR.faz != "izle": q.surus(dt, Vector3.ZERO, q == top.sahip)
+		if not q.dis and not VAR.faz in ["izle", "gecis"]: q.surus(dt, Vector3.ZERO, q == top.sahip)
 	match VAR.faz:
 		"bekle":   # VAR odası inceliyor; hakem kulaklığını dinler
 			_resmi_hareket(hakem, hakem.position, 0.0, dt, top.position, false)
@@ -3627,30 +3630,39 @@ func _var_adim(dt: float):
 			hakem.hiz_kat = 1.0
 			_resmi_hareket(hakem, mon, 6.5, dt, mon + Vector3(0, 0, 1), false)
 			if hakem.position.distance_to(mon) < 0.8 or VAR.t > 9.0:
-				VAR.faz = "izle"; VAR.t = 0.0
-				hud.var_bant = "HAKEM POZİSYONU İZLİYOR"; hud.var_alt = "TEKRAR · YAVAŞ ÇEKİM"; hud.var_ekran = true
-				_var_tekrar_hazirla()
+				VAR.faz = "gecis"; VAR.t = 0.0
+				gecis().oynat(Color("#6d3df0"), Color.WHITE, "VAR İNCELEMESİ", func():
+					if VAR.get("faz", "") != "gecis": return
+					VAR.faz = "izle"; VAR.t = 0.0
+					hud.var_bant = "HAKEM POZİSYONU İZLİYOR"; hud.var_alt = "TEKRAR · YAVAŞ ÇEKİM"; hud.var_ekran = true
+					_var_tekrar_hazirla(); VAR["kes"] = true)
+		"gecis": _resmi_hareket(hakem, mon, 0.0, dt, mon + Vector3(0, 0, 1), false)
 		"izle":
 			_resmi_hareket(hakem, mon, 0.0, dt, mon + Vector3(0, 0, 1), false)
 			_var_tekrar_adim(dt)
 			if VAR.t > 7.2:
-				_var_tekrar_bitir()
-				VAR.faz = "karar"; VAR.t = 0.0
-				var ip: bool = VAR.karar.karar == "iptal"
-				var b: Array = VAR_BASLIK[VAR.tur]
-				match VAR.tur:
-					"gol": hud.var_bant = "GOL İPTAL" if ip else "GOL GEÇERLİ"
-					"penalti": hud.var_bant = "PENALTI YOK" if ip else "PENALTI"
-					"kirmizi": hud.var_bant = "KART SARIYA ÇEVRİLDİ" if ip else "KIRMIZI KART"
-					_: hud.var_bant = "KARAR DEĞİŞTİ" if ip else "İHLAL VAR"
-				hud.var_alt = String(VAR.karar.get("neden", "")) if ip else String(VAR.kim.get("onay_alt", "Karar: " + b[0]))
-				hud.var_renk = Color("#d8443a") if ip else Color("#2fae7a")
-				hakem.isaret(Vector3(0.6, 0.9, 0), Vector3(-0.6, 0.9, 0), 1.2)
-				ses.duduk(false)
-				if has_meta("test_ant") or has_meta("dyaz") or has_meta("var_test"): print("VAR karar %s" % hud.var_bant)
+				VAR.faz = "gecis"
+				gecis().oynat(Color("#6d3df0"), Color.WHITE, "", func(): if VAR.get("faz", "") == "gecis": _var_karar_goster())
 		"karar":
 			_resmi_hareket(hakem, mon + Vector3(-3, 0, -8), 4.6, dt, top.position, false)
 			if VAR.t > 2.8: _var_bitir()
+
+func _var_karar_goster():
+	_var_tekrar_bitir()
+	VAR.faz = "karar"; VAR.t = 0.0
+	var ip: bool = VAR.karar.karar == "iptal"
+	var b: Array = VAR_BASLIK[VAR.tur]
+	match VAR.tur:
+		"gol": hud.var_bant = "GOL İPTAL" if ip else "GOL GEÇERLİ"
+		"penalti": hud.var_bant = "PENALTI YOK" if ip else "PENALTI"
+		"kirmizi": hud.var_bant = "KART SARIYA ÇEVRİLDİ" if ip else "KIRMIZI KART"
+		_: hud.var_bant = "KARAR DEĞİŞTİ" if ip else "İHLAL VAR"
+	hud.var_alt = String(VAR.karar.get("neden", "")) if ip else String(VAR.kim.get("onay_alt", "Karar: " + b[0]))
+	hud.var_renk = Color("#d8443a") if ip else Color("#2fae7a")
+	hakem.isaret(Vector3(0.6, 0.9, 0), Vector3(-0.6, 0.9, 0), 1.2)
+	ses.duduk(false)
+	if has_meta("test_ant") or has_meta("dyaz") or has_meta("var_test"): print("VAR karar %s" % hud.var_bant)
+	hud.var_ekran = false; VAR["kes"] = true
 
 func _var_bitir():
 	var V := VAR
@@ -3685,22 +3697,11 @@ func _cizgi(x: float, renk: Color) -> MeshInstance3D:
 	return m
 
 func _var_tekrar_adim(dt: float):
-	if VAR.has("kam"): return
-	if _kayit.is_empty(): return
-	var onceki := int(VAR.kf)
+	if VAR.has("kam") or _kayit.is_empty() or not VAR.has("kf"): return
+	var onceki := int(VAR.kf) if VAR.t >= 0.05 else -1
 	VAR.kf = min(float(_kayit.size() - 1), VAR.kf + dt * KAYIT_HZ * 0.5)
-	var i := int(VAR.kf)
-	var k: Dictionary = _kayit[i]
-	var pk: Dictionary = _kayit[max(0, i - 1)]
-	var p: PackedFloat32Array = k.p; var pp: PackedFloat32Array = pk.p
-	for j in oyuncular.size():
-		var q = oyuncular[j]
-		if j * 3 + 2 >= p.size(): continue
-		q.visible = not k.dis[j]
-		var h := Vector2(p[j * 3] - pp[j * 3], p[j * 3 + 1] - pp[j * 3 + 1]).length() * KAYIT_HZ
-		if i != onceki or VAR.t < 0.05: q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, 0.5)
-	top.position = k.t
-	var c: Vector3 = k.t
+	_kayit_kare(VAR.kf, onceki, 0.5)
+	var c: Vector3 = top.position
 	VAR["kam_tek"] = [Vector3(c.x - 9.0, 4.2, c.z + 11.0), c]
 
 func _var_tekrar_bitir():
@@ -3717,7 +3718,7 @@ func _var_tekrar_bitir():
 # VAR kamerası: ofsayt incelemesinde yüksek yan açı, tekrarda topu izleyen alçak açı, diğer fazlarda hakemi izler
 func _var_kamera(dt: float) -> bool:
 	if not TEK.is_empty():
-		kamera.position = kamera.position.lerp(TEK.kam[0], clamp(dt * 4.0, 0.0, 1.0)); kamera.look_at(TEK.kam[1])
+		if TEK.kam.size() > 2: kamera.position = TEK.kam[0]; kamera.fov = TEK.kam[2]; kamera.look_at(TEK.kam[1])
 		return true
 	if VAR.is_empty(): return false
 	var yer: Vector3; var bak: Vector3
@@ -3725,7 +3726,7 @@ func _var_kamera(dt: float) -> bool:
 	elif VAR.has("kam_tek"): yer = VAR.kam_tek[0]; bak = VAR.kam_tek[1]
 	else:
 		bak = hakem.position + Vector3(0, 1.2, 0); yer = bak + Vector3(-4.0, 3.0, 9.0)
-	kamera.position = kamera.position.lerp(yer, clamp(dt * 3.0, 0.0, 1.0))
+	kamera.position = yer if VAR.get("kes", false) else kamera.position.lerp(yer, clamp(dt * 3.0, 0.0, 1.0)); VAR["kes"] = false
 	kamera.look_at(bak)
 	return true
 
@@ -3790,41 +3791,95 @@ func _var_faul_test(tur: String):
 
 # ═════════ GOL TEKRARI (saha.html tekrarBasla): son ~3,3 sn 0,4 hızla; Pas ya da Şut ile geçilir; Ayarlar > Gol tekrarı ═════════
 var TEK := {}
+var _gecis
+func gecis():
+	if _gecis == null: _gecis = preload("res://scripts/gecis.gd").new(); add_child(_gecis)
+	return _gecis
+
+# "Tekrarı Geç" düğmesi ve kartı (saha.html torenGec / tekrarKart): online maçta tekrarı golü atan taraf geçer, diğeri kart görür
+var _tek_kat: CanvasLayer
+var _tek_gec: Button
+var _tek_kart: Label
+func _tekrar_dugme(goster: bool):
+	if not goster:
+		if _tek_kat: _tek_kat.visible = false
+		return
+	if _tek_kat == null:
+		var T := preload("res://scripts/tema.gd")
+		_tek_kat = CanvasLayer.new(); _tek_kat.layer = 3; add_child(_tek_kat)
+		_tek_gec = Button.new(); _tek_gec.text = "Tekrarı Geç  ▶"; T.dugme_zemin(_tek_gec, T.kutu(Color(0.04, 0.055, 0.07, 0.72), 26, Color(1, 1, 1, 0.35), 24, 8), Color.WHITE, 20, T.Y8)
+		_tek_gec.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); _tek_gec.offset_left = -206; _tek_gec.offset_right = -18; _tek_gec.offset_top = 14; _tek_gec.offset_bottom = 66; _tek_kat.add_child(_tek_gec)
+		_tek_gec.pressed.connect(func():
+			get_tree().call_group("ses", "tus"); _tek_gec.visible = false
+			if ag_rol == "konuk": _ag_n["tgec"] = int(_ag_n.get("tgec", 0)) + 1; _ag_girdi_t = 1.0
+			else: TEK["gec"] = true)
+		var kp := PanelContainer.new(); kp.add_theme_stylebox_override("panel", T.kutu(Color(0.62, 0.09, 0.13, 0.92), 14, Color(1, 1, 1, 0.25), 18, 8)); kp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); kp.offset_top = 14; kp.grow_horizontal = Control.GROW_DIRECTION_BOTH; _tek_kat.add_child(kp)
+		_tek_kart = T.yazi("", 15, Color.WHITE, T.Y7); _tek_kart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; kp.add_child(_tek_kart)
+	var atan: int = _konuk_golcu if ag_rol == "konuk" else -int(get_meta("gol_yiyen", -1))
+	var gecer: bool = ag_rol == "" or (atan == 1) == (ag_rol == "host")
+	_tek_gec.visible = gecer; _tek_kart.get_parent().visible = ag_rol != ""
+	_tek_kart.text = "POZİSYON TEKRARI\n" + ("Tekrarı geçebilirsin" if gecer else "Rakip izliyor · tekrarı golü atan taraf geçebilir")
+	_tek_kat.visible = true
+
 func _gol_tekrar_basla() -> bool:
 	if not bool(ayarlar.al("tekrar", true)) or _kayit.size() < 20 or ant_tur != "": return false
-	TEK = {"kf": float(max(0, _kayit.size() - 100)), "kam": [kamera.position, top.position]}
+	var bas: int = max(0, _kayit.size() - 100); var son: Dictionary = _kayit[_kayit.size() - 1]
+	TEK = {"kf": float(bas), "bas": float(bas), "bekle": true, "kam": [kamera.position, top.position], "xs": sign(son.t.x) if absf(son.t.x) > 0.01 else 1.0, "zs": sign(son.t.z) if absf(son.t.z) > 0.01 else 1.0}
 	durum = "tekrar"
-	hud.ekran_etiket = "TEKRAR"; hud.var_ekran = true; hud.tekrar_gizle = true
+	hud.tekrar_gizle = true
 	if has_meta("dyaz") or has_meta("var_test"): print("TEKRAR basla kare=%d sure=%.1f" % [_kayit.size(), sure])
 	hud.pas_bas = false; hud.sut_birakti = -1.0
+	var at: int = -int(get_meta("gol_yiyen", -1)); var r: Array = _boya_renk[at]
+	gecis().oynat(r[0], r[1], "POZİSYON TEKRARI", func():
+		if durum == "tekrar" and not TEK.is_empty(): TEK.bekle = false; hud.ekran_etiket = "TEKRAR"; hud.var_ekran = true; halka.visible = false; _tekrar_dugme(true))
 	return true
 
+func _gol_tekrar_bitir():
+	halka.visible = true
+	TEK = {}; hud.var_ekran = false; hud.tekrar_gizle = false; hud.ekran_etiket = "VAR · TEKRAR"
+	hud.pas_bas = false; hud.sut_birakti = -1.0
+	for q in oyuncular: q.visible = not q.dis
+	durum = "gol"
+	_degisim_uygula()
+	_baslama_vurusu(get_meta("gol_yiyen", -1))
+	kamera.position = Vector3(0, 14.5, 39.0); _kam_hedef = Vector3(0, 0, -2); kamera.fov = 29.0
+
+# Tekrar kamerası (saha.html _tekrarKameraUygula): kale arkası → kenardan yüksek takip → topu izleyen yakın çekim
+func _tekrar_aci(u: float, xs: float, zs: float, b: Vector3) -> Array:
+	if u < 0.34: return [Vector3(xs * (SAHA_X + 7.0), 2.4, b.z * 0.35 - zs * 3.0), Vector3(b.x, 1.0, b.z), 46.0]
+	if u < 0.67: return [Vector3(b.x - xs * 4.0, 10.0, zs * (SAHA_Z + 6.0)), Vector3(b.x, 0.8, b.z), 40.0]
+	return [Vector3(b.x - xs * 6.5, 2.3, b.z - zs * 4.5), Vector3(b.x, 0.9, b.z), 50.0]
+
 func _gol_tekrar_adim(dt: float):
-	var onceki := int(TEK.kf)
-	TEK.kf += dt * KAYIT_HZ * 0.4
-	var gec: bool = hud.pas_bas or hud.sut_birakti >= 0.0
+	if TEK.get("bekle", false) or TEK.get("bitiyor", false): return
+	var onceki := int(TEK.kf) if TEK.has("bir") else -1
+	TEK["bir"] = true
+	TEK.kf = minf(TEK.kf + dt * KAYIT_HZ * 0.4, _kayit.size() - 1.0)
+	var gec: bool = TEK.get("gec", false)
+	if ag_rol == "host" and int(get_meta("gol_yiyen", -1)) == 1 and _uzak.get("c") is Dictionary and _uzak_yeni(_uzak.c, "tgec") > 0: gec = true
 	if TEK.kf >= _kayit.size() - 1 or gec:
-		TEK = {}; hud.var_ekran = false; hud.tekrar_gizle = false; hud.ekran_etiket = "VAR · TEKRAR"
-		hud.pas_bas = false; hud.sut_birakti = -1.0
-		for q in oyuncular: q.visible = not q.dis
-		durum = "gol"
-		_degisim_uygula()
-		_baslama_vurusu(get_meta("gol_yiyen", -1))
+		TEK["bitiyor"] = true; _tekrar_dugme(false)
+		var r: Array = _boya_renk[-int(get_meta("gol_yiyen", -1))]
+		gecis().oynat(r[0], r[1], "", func(): if durum == "tekrar": _gol_tekrar_bitir())
 		return
-	var i := int(TEK.kf)
-	var k: Dictionary = _kayit[i]; var pk: Dictionary = _kayit[max(0, i - 1)]
-	var p: PackedFloat32Array = k.p; var pp: PackedFloat32Array = pk.p
-	if i != onceki:
-		for j in oyuncular.size():
-			if j * 3 + 2 >= p.size(): continue
-			var q = oyuncular[j]
+	_kayit_kare(TEK.kf, onceki, 0.4)
+	TEK.kam = _tekrar_aci((TEK.kf - TEK.bas) / maxf(1.0, _kayit.size() - TEK.bas), TEK.xs, TEK.zs, top.position)
+
+# Kayıttaki kareyi sahneye uygular; iki kayıt karesi arasında konum ve yön yumuşakça ilerler
+func _kayit_kare(kf: float, onceki: int, hiz: float):
+	var i := int(kf); var u := kf - i
+	var k: Dictionary = _kayit[i]; var pk: Dictionary = _kayit[max(0, i - 1)]; var gk: Dictionary = _kayit[mini(_kayit.size() - 1, i + 1)]
+	var p: PackedFloat32Array = k.p; var pp: PackedFloat32Array = pk.p; var gp: PackedFloat32Array = gk.p
+	for j in oyuncular.size():
+		if j * 3 + 2 >= p.size(): continue
+		var q = oyuncular[j]
+		if i != onceki:
 			q.visible = not k.dis[j]
 			var h := Vector2(p[j * 3] - pp[j * 3], p[j * 3 + 1] - pp[j * 3 + 1]).length() * KAYIT_HZ
-			q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, 0.4)
-	top.position = k.t
-	var c: Vector3 = k.t
-	var xs: float = sign(c.x) if abs(c.x) > 1.0 else 1.0
-	TEK.kam = [Vector3(c.x - xs * 7.0, 3.4, c.z + (8.5 if c.z < 10.0 else -8.5)), c + Vector3(0, 0.4, 0)]
+			q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, hiz)
+		q.position = Vector3(lerpf(p[j * 3], gp[j * 3], u), q.position.y, lerpf(p[j * 3 + 1], gp[j * 3 + 1], u)); q.rotation.y = lerp_angle(p[j * 3 + 2], gp[j * 3 + 2], u)
+	top.position = k.t.lerp(gk.t, u)
 
 # ═════════ BERABERLİKTE PENALTI ATIŞLARI (saha.html PEN / penAtis*) ═════════
 # Lig dışı maç berabere biterse (Ayarlar > Penaltı atışları seçimine göre) takımlar sırayla 5'er atış kullanır; yetişemeyecek
@@ -4386,7 +4441,7 @@ func _ag_host_adim(dt: float):
 		"sA": skor[0], "sB": skor[1], "dv": devre, "sa": _y2(sure), "dirA": yon_k,
 		"H": HALF, "uz": _y2(uzatma), "uv": 1 if uzatma_verildi else 0, "nm": {"a": ev_ad, "b": dep_ad},
 		"pen": {"a": PEN.a.map(func(x): return 1 if x else 0), "b": PEN.b.map(func(x): return 1 if x else 0), "s": PEN.get("sonuc")} if not PEN.is_empty() else null,
-		"bitti": durum == "bitti", "gol": durum == "gol", "tk": 1 if durum == "tekrar" else 0,
+		"bitti": durum == "bitti", "gol": durum == "gol", "tk": 1 if durum == "tekrar" and not TEK.get("bitiyor", false) else 0, "tu": snappedf((float(TEK.get("kf", 0.0)) - float(TEK.get("bas", 0.0))) / maxf(1.0, _kayit.size() - float(TEK.get("bas", 0.0))), 0.001) if durum == "tekrar" else 0.0,
 		"top": {"x": _y2(top.position.x), "y": _y2(top.position.y), "z": _y2(top.position.z)},
 		"a": _ag_diz(ev), "b": _ag_diz(dep),
 		"k1": ev.find(kontrol), "k2": dep.find(kontrol2),
@@ -4473,6 +4528,7 @@ func _konuk_adim(dt: float):
 	top.hiz = Vector3.ZERO
 	var S: Dictionary = B
 	var es: int = skor[0] + skor[1]; var yA := int(S.get("sA", 0)); var yB := int(S.get("sB", 0))
+	if yA + yB == es + 1: _konuk_golcu = 1 if yA > skor[0] else -1
 	if yA + yB == es + 1:   # konukta gol bandı ve tribün
 		var gi := 0 if yA > skor[0] else 1; hud.gol_bant = {"kod": hud.kod[gi], "renk": hud.renk[gi], "yazi": hud.yazi[gi], "ad": "", "dk": mac_dakika(), "kk": false}; hud._gb_t = 0.0
 		if stadyum: stadyum.coskula(1.0, 6.0); stadyum.gol(true, hud.renk[gi])
@@ -4485,7 +4541,15 @@ func _konuk_adim(dt: float):
 		hud.etiket = {"sut": "Baskı" if int(lb[0]) == 1 and int(lb[1]) == 0 else "Şut", "pas": "Pas", "mud": "Çalım" if int(lb[1]) == 1 else "Müdahale", "kay": "Ara pas" if int(lb[3]) == 1 else "Kay"}
 		hud.kond = float(lb[4])
 	var tk: bool = int(S.get("tk", 0)) == 1
-	hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
+	if tk != _konuk_tk:   # tekrara giriş/çıkış: odayı kuranla aynı geçiş; görüntü bantların altında değişir
+		_konuk_tk = tk
+		var gt: Array = _boya_renk[_konuk_golcu]
+		if tk: hud.tekrar_gizle = true
+		gecis().oynat(gt[0], gt[1], "POZİSYON TEKRARI" if tk else "", func():
+			halka.visible = not tk; _tekrar_dugme(tk); hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
+			TEK = {"kam": [kamera.position, top.position], "xs": sign(top.position.x) if absf(top.position.x) > 0.01 else 1.0, "zs": sign(top.position.z) if absf(top.position.z) > 0.01 else 1.0} if tk else {}
+			if not tk: kamera.position = Vector3(0, 14.5, 39.0); _kam_hedef = Vector3(0, 0, -2); kamera.fov = 29.0)
+	if tk and TEK.has("xs"): TEK.kam = _tekrar_aci(float(S.get("tu", 0.0)), TEK.xs, TEK.zs, top.position)
 	_konuk_hava(String(S.get("hv", "")))
 	var vb = S.get("vb")
 	hud.var_bant = String(vb.get("b", "")) if vb is Dictionary else ""; hud.var_alt = String(vb.get("a", "")) if vb is Dictionary else ""
@@ -4500,6 +4564,9 @@ func _konuk_adim(dt: float):
 		_mac_sonu_kayit()
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
 	_kamera(dt)
+
+var _konuk_tk := false
+var _konuk_golcu := 1
 
 # BAĞLANTI KOPMASI KORUMASI (saha.html odaBaglantiKontrol): iki taraf 2 sn'de bir net/canli/{rol} yazar; 6 sn ses gelmezse maç durur,
 # 120 sn geri sayım; rakip dönerse sürer, dönmezse bağlı kalan taraf hükmen 3-0 kazanır.

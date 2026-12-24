@@ -358,18 +358,15 @@ func _radar_ciz():
 func _draw():
 	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
 	if not duzen_modu and not tekrar_gizle and not var_ekran: _isimler(); _radar_ciz()
-	var r := _tabela() if not skor_gizli else Rect2(Vector2(18, 14) * o, Vector2(10, 36 * o))
+	var r := _tabela() if not skor_gizli and not tekrar_gizle else Rect2(Vector2(18, 14) * o, Vector2(10, 36 * o))
 	if not tekrar_gizle and not var_ekran and not duzen_modu: _ust_ciz()
 	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
 	if var_ekran:
-		var c := Color("#d8443a")
-		var k := 4.0 * o
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, k)), c); draw_rect(Rect2(Vector2(0, size.y - k), Vector2(size.x, k)), c)
-		draw_rect(Rect2(Vector2.ZERO, Vector2(k, size.y)), c); draw_rect(Rect2(Vector2(size.x - k, 0), Vector2(k, size.y)), c)
-		var et := ekran_etiket
-		var ew := _font.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * o)).x
-		draw_rect(Rect2(Vector2(size.x - ew - 40 * o, 70 * o), Vector2(ew + 22 * o, 26 * o)), c)
-		draw_string(_font, Vector2(size.x - ew - 29 * o, 88 * o), et, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * o), Color.WHITE)
+		var va := ekran_etiket.begins_with("VAR"); var fs := int(16 * o); var et := ekran_etiket   # .tekrarEt: sol altta kayıt noktası ve etiket
+		var ew := _font.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var kr := Rect2(Vector2(18 * o, size.y - 52 * o), Vector2(ew + 44 * o, 34 * o))
+		draw_rect(kr, Color("#6d3df0") if va else Color(0.784, 0.157, 0.118, 0.9))
+		draw_circle(kr.position + Vector2(17 * o, 17 * o), 5 * o, Color(1, 1, 1, 0.45 + 0.55 * absf(sin(Time.get_ticks_msec() * 0.004))), true, -1, true)
+		draw_string(_font, kr.position + Vector2(31 * o, 23 * o), et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	if var_bant != "":
 		var bs := int(18 * o); var as_ := int(13 * o)
 		var bw: float = max(_font.get_string_size(var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x, _font.get_string_size(var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_).x) + 86 * o

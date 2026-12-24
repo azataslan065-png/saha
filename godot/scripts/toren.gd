@@ -18,6 +18,7 @@ var kart_sira := []
 var kart_t := -1.0
 var _kp := Vector3.ZERO
 var _kb := Vector3.ZERO
+var _kes := false
 var _katman: CanvasLayer
 var _gec: Button
 
@@ -31,7 +32,7 @@ func kur(a):
 
 func basla(tur_: String, bitis_: Callable, kaz := 0):
 	if ana.hakem: ana.hakem.visible = true
-	aktif = true; tur = tur_; bitis = bitis_; t = 0.0; fazT = 0.0; kazanan = kaz; K = []; kart_sira = []; kart_t = -1.0
+	_kes = false; aktif = true; tur = tur_; bitis = bitis_; t = 0.0; fazT = 0.0; kazanan = kaz; K = []; kart_sira = []; kart_t = -1.0
 	faz = {"giris": "cikis", "ikinci": "cikis", "devre": "donus", "son": "son"}[tur]
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN basla ", tur)
 	_katman.visible = true; ana.hud.visible = false; ana.halka.visible = false
@@ -62,7 +63,7 @@ func basla(tur_: String, bitis_: Callable, kaz := 0):
 func _kamera_hedef() -> Array:
 	if (faz == "cikis" and t < 7.0) or faz == "donus" or (faz == "son" and kazanan == 0): return [Vector3(9, 6.5, 17), Vector3(0, 1.3, 32)]
 	if faz == "son": return [Vector3(kutlamaX * 0.55, 7, -6), Vector3(kutlamaX, 1.4, 0)]
-	return [Vector3(0, 24, -44), Vector3(0, 0, 4)]
+	return [Vector3(0, 24, 44), Vector3(0, 0, -4)]   # maçın kendi yönü: santraya geçerken takımlar yer değiştirmez
 
 func _yuru(o, h: Vector3, hiz: float, dt: float) -> float:
 	var d := Vector3(h.x - o.position.x, 0, h.z - o.position.z); var u := d.length()
@@ -116,6 +117,12 @@ func adim(dt: float):
 		"donus": if hepsi or fazT > 16.0: bitir(); return
 		"son": if fazT > 13.0: bitir(); return
 	var kn := _kamera_hedef()
+	var y0 := _kb - _kp; var y1: Vector3 = kn[1] - kn[0]
+	if y0.x * y1.x + y0.z * y1.z < 0.0:   # kamera arkasını dönecekse savrulmaz: yayın geçişiyle kesilir
+		if not _kes:
+			_kes = true; var r: Array = ana._boya_renk[1]
+			ana.gecis().oynat(r[0], r[1], "", func(): if aktif: var h := _kamera_hedef(); _kp = h[0]; _kb = h[1]; ana.kamera.position = _kp; ana.kamera.fov = 44.0; _kes = false)
+		kn = [_kp, _kb]
 	_kp = _kp.lerp(kn[0], minf(1.0, dt * 1.2)); _kb = _kb.lerp(kn[1], minf(1.0, dt * 1.6))
 	ana.kamera.position = ana.kamera.position.lerp(_kp, minf(1.0, dt * 1.6)); ana.kamera.fov = lerpf(ana.kamera.fov, 44.0, minf(1.0, dt * 2.0)); ana.kamera.look_at(_kb)
 

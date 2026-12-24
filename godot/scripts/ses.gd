@@ -225,6 +225,16 @@ func _cal(akis: AudioStream, kazanc := 1.0, gecikme := 0.0, zorla := false):
 	p.stream = akis; p.volume_db = linear_to_db(max(0.00001, kazanc * _ana * _efekt)); p.play()
 
 # ── saha.html karşılıkları ──
+func gecis():   # yayın geçişi: kısa hava sesi
+	if not _b.has("gecis"):
+		var a := _bos(0.8); var f := Suzgec.new("bp"); var n := a.size()
+		for i in n:
+			var u := float(i) / n
+			if i % 32 == 0: f.ayarla(300.0 + 2600.0 * sin(PI * minf(u * 1.25, 1.0)), 0.9, HZ)
+			a[i] = f.isle(randf() * 2.0 - 1.0) * pow(sin(PI * u), 2.0) * 0.5
+		_ton(a, 0.3, 90.0, 45.0, 0.35, "sine", 0.45)
+		_b["gecis"] = _wav(a)
+	_cal(_b.gecis, 0.5)
 func duduk(uzun := false): _cal(_b.duduk_u if uzun else _b.duduk_k, 1.0, 0.0, true)
 func duduk_seri(n: int):
 	for i in n: _cal(_b.duduk_s if i == n - 1 else _b.duduk_k, 1.0, i * 0.42, true)
