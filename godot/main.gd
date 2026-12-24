@@ -101,6 +101,7 @@ func _ready():
 	_stadyum()
 	_kaleler()
 	top = Top.new(); top.name = "Top"; add_child(top)
+	toplayici = preload("res://scripts/toplayici.gd").new(); add_child(toplayici); toplayici.kur(self, top.mesh.mesh, top.mesh.material_override)
 	top.gol.connect(_gol_oldu)
 	top.direk.connect(_direk)
 	top.out_oldu.connect(_out_oldu)
@@ -502,7 +503,9 @@ func _gol_say(atan: int, son):
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null
 	if son != null and son.takim == atan: son.tek("Sevinc_Kollar_Havada", 3.0)
 
+var toplayici   # scripts/toplayici.gd
 func _out_oldu(p: Vector3, son):
+	var cikis_hiz: Vector3 = top.hiz
 	if durum != "oyun": return
 	if ant_tur in HRK_TURLER and not _ant_kuruluyor:
 		if HRK.faz != "sonuc": _hrk_kale_cikis(false)
@@ -543,6 +546,7 @@ func _out_oldu(p: Vector3, son):
 	duran_oyuncu = en
 	_atici_yer(en, Vector3(nokta.x, 0, nokta.z) - Vector3(sign(nokta.x) * 0.6 if duran_tur != "tac" else 0.0, 0, sign(nokta.z) * 0.6 if duran_tur == "tac" else 0.0))
 	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
+	if ant_tur == "": toplayici.basla(nokta, duran_tur, p, cikis_hiz)
 	if alan == 1 and not demo: kontrol = en
 	if duran_tur == "korner": istat[alan].korner += 1; _olay("corner", en)
 	if duran_tur == "tac": _yan_hakem_tac(nokta.x, alan); olaylar.append({"type": "throwin", "min": mac_dakika(), "player": "", "player2": "", "team": "home" if alan == 1 else "away"})
@@ -657,6 +661,8 @@ func _physics_process(dt: float):
 	if has_meta("dyaz"):
 		set_meta("dyaz", get_meta("dyaz") + 1)
 		if get_meta("dyaz") % 1800 == 0: print("DURUM %s sure %.0f devre %d skor %s paused %s" % [durum, sure, devre, skor, get_tree().paused])
+	if not toplayici.aktif.is_empty() and durum != "duran": toplayici.bitir()
+	toplayici.adim(dt, duran_oyuncu)
 	match durum:
 		"gol":
 			durum_sure -= dt
@@ -667,6 +673,7 @@ func _physics_process(dt: float):
 			_gol_tekrar_adim(dt); _kamera(dt); return
 		"baslama", "duran":
 			durum_sure -= dt
+			if not toplayici.aktif.is_empty(): durum_sure = maxf(durum_sure, 0.05)   # top gelmeden duran top kullanılmaz
 		"devre":
 			durum_sure -= dt
 			if (demo or has_meta("ikinci_oto")) and durum_sure <= 0.0: _ikinci_yari()
@@ -1764,6 +1771,7 @@ func _mac_sifirla():
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
 	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
 	if _gecis != null: _gecis.iptal()
+	toplayici.sifirla()
 	_tekrar_dugme(false)
 	hud.var_bant = ""
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0; _son_d = null; _onceki_d = null; _son_sut_takim = 0
@@ -4441,6 +4449,7 @@ func _ag_host_adim(dt: float):
 		"sA": skor[0], "sB": skor[1], "dv": devre, "sa": _y2(sure), "dirA": yon_k,
 		"H": HALF, "uz": _y2(uzatma), "uv": 1 if uzatma_verildi else 0, "nm": {"a": ev_ad, "b": dep_ad},
 		"pen": {"a": PEN.a.map(func(x): return 1 if x else 0), "b": PEN.b.map(func(x): return 1 if x else 0), "s": PEN.get("sonuc")} if not PEN.is_empty() else null,
+		"tt": [] if toplayici.aktif.is_empty() else [toplayici.aktif.b, toplayici.aktif.faz, _y2(toplayici.aktif.son.x), _y2(toplayici.aktif.son.z), _y2(toplayici.aktif.son.y), _y2(toplayici.aktif.u), _y2(toplayici._tv.x), _y2(toplayici._tv.y), _y2(toplayici._tv.z), _y2(toplayici._terk.position.x), _y2(toplayici._terk.position.z)],
 		"bitti": durum == "bitti", "gol": durum == "gol", "tk": 1 if durum == "tekrar" and not TEK.get("bitiyor", false) else 0, "tu": snappedf((float(TEK.get("kf", 0.0)) - float(TEK.get("bas", 0.0))) / maxf(1.0, _kayit.size() - float(TEK.get("bas", 0.0))), 0.001) if durum == "tekrar" else 0.0,
 		"top": {"x": _y2(top.position.x), "y": _y2(top.position.y), "z": _y2(top.position.z)},
 		"a": _ag_diz(ev), "b": _ag_diz(dep),
@@ -4527,6 +4536,14 @@ func _konuk_adim(dt: float):
 	top.position = Vector3(lerp(float(ta.get("x", 0)), float(tb.get("x", 0)), k), lerp(float(ta.get("y", 0.11)), float(tb.get("y", 0.11)), k), lerp(float(ta.get("z", 0)), float(tb.get("z", 0)), k))
 	top.hiz = Vector3.ZERO
 	var S: Dictionary = B
+	var tt = S.get("tt", [])
+	if tt is Array and tt.size() >= 11:
+		if toplayici.aktif.is_empty() and _konuk_tt != 1: toplayici.basla(Vector3(float(tt[2]), 0, float(tt[3])), "", Vector3(float(tt[9]), 0, float(tt[10])), Vector3(float(tt[6]), float(tt[7]), float(tt[8])) / 0.6, int(tt[0]))
+		if int(tt[1]) == 1: toplayici.at(float(tt[5]), float(tt[4])); _konuk_tt = 1
+	else:
+		_konuk_tt = 0
+		if not toplayici.aktif.is_empty() and toplayici.aktif.faz == 0: toplayici.bitir()
+	toplayici.adim(dt, null, false)
 	var es: int = skor[0] + skor[1]; var yA := int(S.get("sA", 0)); var yB := int(S.get("sB", 0))
 	if yA + yB == es + 1: _konuk_golcu = 1 if yA > skor[0] else -1
 	if yA + yB == es + 1:   # konukta gol bandı ve tribün
@@ -4566,6 +4583,7 @@ func _konuk_adim(dt: float):
 	_kamera(dt)
 
 var _konuk_tk := false
+var _konuk_tt := 0
 var _konuk_golcu := 1
 
 # BAĞLANTI KOPMASI KORUMASI (saha.html odaBaglantiKontrol): iki taraf 2 sn'de bir net/canli/{rol} yazar; 6 sn ses gelmezse maç durur,
