@@ -1002,7 +1002,12 @@ func _yapay_zeka(dt: float):
 			continue
 		var hedef: Vector3
 		var kos := false
-		if sahip == null and _baskici[o.takim] == o:
+		if sahip != null and sahip.takim != o.takim and sahip.has_meta("elde_t"):   # kaleci topu elindeyken baskı yok: yerleşime çekil, en az 16 m uzakta dur (saha.html _gkTutan)
+			hedef = Vector3(o.taban.x - hy(o.takim) * 4.0, 0, o.taban.z + (top.position.z - o.taban.z) * 0.2)
+			var ku: Vector3 = hedef - sahip.position; ku.y = 0
+			if ku.length() < 16.0: hedef = sahip.position + (ku.normalized() if ku.length() > 0.1 else Vector3(hy(sahip.takim), 0, 0)) * 16.0
+			hedef = Vector3(clampf(hedef.x, -49.0, 49.0), 0, clampf(hedef.z, -31.0, 31.0)); kos = o.position.distance_to(sahip.position) < 12.0
+		elif sahip == null and _baskici[o.takim] == o:
 			hedef = top.tahmin(min(_varis(o), 1.5)); kos = true
 		elif sahip != null and sahip.takim != o.takim and _baskici[o.takim] == o:
 			# pres: sürücünün gideceği yeri tahmin ederek kovala; geride kaldıysa kale tarafını kes
@@ -1107,6 +1112,7 @@ func _kaleci(o, dt: float):
 	if top.sahip == o:
 		_karar[o] = _karar.get(o, 1.2) - dt
 		o.surus(dt, Vector3.ZERO, true)
+		if _karar[o] <= 0.0 and _karar[o] > -3.5 and o.has_meta("elde_t") and _en_yakin_rakip(o) < 11.0: return   # yakındaki rakip çekilene kadar bekler
 		if _karar[o] <= 0.0:
 			_karar[o] = 1.2
 			o.remove_meta("elde_t")

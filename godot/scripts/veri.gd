@@ -1055,3 +1055,47 @@ func kalan_maclarim() -> Array:
 		r.append(String(k))
 	r.sort_custom(func(x, y): return int(fikstur[x].get("week", 0)) < int(fikstur[y].get("week", 0)))
 	return r
+
+# ───────── DURAN TOP ATICILARI VE KADRO ŞABLONLARI (saha.html _duranAdaylar / duranTopSec / sablonKaydet) ─────────
+const DURAN_TIP := [["penalti", "Penaltı"], ["serbest", "Serbest vuruş"], ["korner", "Korner"], ["tac", "Taç"]]
+static func duran_mevki_kat(m, tip: String) -> float:
+	var k: String = KadroEsitle.rakamsiz(String(m) if m != null else ""); var g: int = KadroEsitle.mevki_grup(k)
+	if g == 0: return 0.0
+	var kanat: bool = k in ["SĞK", "SLK", "SĞA", "SLA", "SĞO", "SLO"]; var bek: bool = k in ["SĞB", "SLB"]
+	match tip:
+		"penalti": return 1.0 if g == 3 else (0.94 if g == 2 else 0.82)
+		"serbest": return 1.0 if g == 2 else (0.96 if g == 3 else 0.84)
+		"korner": return 1.0 if kanat else (0.94 if g == 2 else (0.92 if bek else 0.84))
+		"tac": return 1.0 if bek else (0.95 if kanat else 0.86)
+	return 0.9
+
+func duran_top() -> Dictionary:
+	var d = kayit.get("duranTop", {}); return d if d is Dictionary else {}
+
+func duran_adaylar(tip: String) -> Array:
+	var ham := kadro_ham(); var l := []
+	for id in ham.ilk11 + ham.yedek:
+		if id == null or String(id) == "" or not (havuz.get(id) is Dictionary) or KadroEsitle.mevki_grup(havuz[id].get("mevki")) == 0: continue
+		l.append({"id": id, "o": havuz[id], "ilk": ham.ilk11.has(id), "u": int(round(float(havuz[id].get("guc", 0)) * duran_mevki_kat(havuz[id].get("mevki"), tip)))})
+	l.sort_custom(func(a, b): return a.u > b.u if a.ilk == b.ilk else a.ilk)
+	return l
+
+func duran_top_yaz(tip: String, id: String) -> bool:
+	if profil == "": return false
+	var d := duran_top().duplicate()
+	if id != "": d[tip] = id
+	else: d.erase(tip)
+	var ok: bool = await _guncelle({"kullanicilar/%s/duranTop/%s" % [profil, tip]: id if id != "" else null})
+	if ok: kayit["duranTop"] = d
+	return ok
+
+func sablon_yaz(n: int, ad_: String) -> bool:
+	if profil == "": return false
+	var ham := kadro_ham(); var v := {"ad": ad_, "ilk11": ham.ilk11, "yedek": ham.yedek, "dizilis": dizilis(), "ts": int(simdi_ms())}
+	var ok: bool = await _guncelle({"kullanicilar/%s/kadroSablon/%d" % [profil, n]: v})
+	if ok:
+		var S = kayit.get("kadroSablon", {}); var y := {}
+		if S is Array: for i in S.size(): if S[i] != null: y[str(i)] = S[i]
+		elif S is Dictionary: y = S.duplicate()
+		y[str(n)] = v; kayit["kadroSablon"] = y
+	return ok
