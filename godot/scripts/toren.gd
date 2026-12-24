@@ -181,7 +181,8 @@ func _kart_ac(tk: int):
 	var se := ColorRect.new(); se.color = renk; se.size = Vector2(8, h); p.add_child(se)
 	# başlık
 	var bh := HBoxContainer.new(); bh.position = Vector2(26, 8); bh.size = Vector2(w - 46, 58); bh.add_theme_constant_override("separation", 16); p.add_child(bh)
-	bh.add_child(T.Avatar.new(ad.substr(0, 2).to_upper(), renk, 52))
+	var av := T.Avatar.new(ad.substr(0, 2).to_upper(), renk, 52); bh.add_child(av)
+	(func(): var lg: Texture2D = await ana.hizmet.logo_al(String(ana.get_meta("ev_tid" if tk == 1 else "dep_tid", ""))); if lg != null and is_instance_valid(av): av.foto = lg; av.queue_redraw()).call()
 	var bv := VBoxContainer.new(); bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bv.alignment = BoxContainer.ALIGNMENT_CENTER; bv.add_theme_constant_override("separation", -4); bh.add_child(bv)
 	bv.add_child(T.yazi(("EV SAHİBİ" if tk == 1 else "KONUK") + " · MAÇ KADROSU", 14, Color(1, 1, 1, 0.7), T.Y9)); bv.add_child(T.yazi(ad.replace("i", "İ").to_upper(), 24, Color.WHITE, T.Y9))
 	var dz := PanelContainer.new(); dz.size_flags_vertical = Control.SIZE_SHRINK_CENTER; dz.add_theme_stylebox_override("panel", T.kutu(Color(1, 1, 1, 0.1), 12, Color(1, 1, 1, 0.18), 15, 6)); dz.add_child(T.yazi(ana.dizilis_adi(tk), 18, Color.WHITE, T.Y9)); bh.add_child(dz)

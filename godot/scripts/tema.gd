@@ -135,6 +135,7 @@ class Avatar extends Control:
 		harf = h; renk = r; boy = b; halka = hl; custom_minimum_size = Vector2(b, b); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; size_flags_horizontal = SIZE_SHRINK_CENTER
 	func _draw():
 		var m := size / 2.0; var R := boy / 2.0
+		if foto != null: var fk := boy / maxf(foto.get_width(), foto.get_height()); var fb := foto.get_size() * fk; draw_texture_rect(foto, Rect2(m - fb / 2.0, fb), false); return
 		if halka.a > 0.0: draw_circle(m, R + 2.5, halka, true, -1.0, true)
 		draw_circle(m, R, Color("#141c1a"), true, -1.0, true); draw_circle(m, R, Color(renk, 0.2), true, -1.0, true)
 		draw_arc(m, R - 1.5, 0, TAU, 40, renk, 3.0, true)

@@ -29,8 +29,16 @@ def temizle(d):
         return r if r else None
     return d
 
+def sv(d, eski):   # sunucu değerleri: {".sv": "timestamp"} ve {".sv": {"increment": n}}
+    if isinstance(d, dict):
+        if '.sv' in d:
+            return int(time.time() * 1000) if d['.sv'] == 'timestamp' else (eski if isinstance(eski, (int, float)) else 0) + d['.sv']['increment']
+        return {k: sv(v, eski.get(k) if isinstance(eski, dict) else None) for k, v in d.items()}
+    return d
+
 def koy(parcalar, deger):
     global AGAC
+    deger = sv(deger, al(parcalar))
     deger = temizle(deger)
     if not parcalar:
         AGAC = deger if isinstance(deger, dict) else {}

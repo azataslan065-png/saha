@@ -156,12 +156,22 @@ func renk(a1: Color, a2: Color, b1: Color, b2: Color, kod_a := "", kod_b := ""):
 		bm.set_shader_parameter("c1", a1 if sol else b1); bm.set_shader_parameter("c2", a2 if sol else b2)
 	for i in 2: if _e_kod.size() == 2: _e_kod[i].text = _kod[i]
 
+# Yönetici reklamları (reklamPanolari): pano = saha kenarı, tribun = tribün LED bandı. Öğe: {yazi, zemin, renk} ya da {_doku}
+var _rek := {"pano": [], "tribun": []}
+func reklam(pano: Array, trb: Array): _rek = {"pano": pano, "tribun": trb}; _atlas_ciz()
+
 func _atlas_ciz():
 	for c in atlas_vp.get_children(): c.queue_free()
 	var L := [["SÜPER LİG", Color("#101a2c"), Color.WHITE], [_kod[0], _r[0], T_yazi(_r[0])], ["SAHA", Color("#12304a"), Color.WHITE], [_kod[1], _r[2], T_yazi(_r[2])],
 		["CANLI YAYIN", Color("#2a2f6b"), Color.WHITE], ["FUTBOL", Color("#0f4a33"), Color.WHITE], ["SAHA", Color("#0d1420"), Color("#9be15d")], ["SÜPER LİG", Color("#8f1d1d"), Color.WHITE]]
 	for s in 2:
+		var R: Array = _rek.tribun if s == 0 else _rek.pano
 		for i in 8:
+			if R.size() > 0:
+				var o: Dictionary = R[i % R.size()]; var rz := ColorRect.new(); rz.color = Color.from_string(String(o.get("zemin", "")), Color("#06131f")); rz.position = Vector2(i * 256, s * 96); rz.size = Vector2(256, 96); atlas_vp.add_child(rz)
+				if o.get("_doku") is Texture2D:
+					var tr := TextureRect.new(); tr.texture = o._doku; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = rz.position; tr.size = rz.size; atlas_vp.add_child(tr); continue
+				var ym := String(o.get("yazi", "SAHA")); var fb := clampi(int(420.0 / maxf(1.0, ym.length()) * 1.0), 16, 44); var ry := T.yazi(ym, fb, Color.from_string(String(o.get("renk", "")), Color("#eaf2f6")), T.Y9); ry.position = rz.position; ry.size = rz.size; ry.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ry.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ry.clip_text = true; atlas_vp.add_child(ry); continue
 			var z := ColorRect.new(); z.color = L[i][1]; z.position = Vector2(i * 256, s * 96); z.size = Vector2(256, 96); atlas_vp.add_child(z)
 			var y := T.yazi(L[i][0], 44 if s == 0 else 38, L[i][2], T.Y9); y.position = z.position; y.size = z.size; y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; y.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; y.clip_text = true; atlas_vp.add_child(y)
 	var gz := ColorRect.new(); gz.color = Color.BLACK; gz.position = Vector2(0, 192); gz.size = Vector2(2048, 96); atlas_vp.add_child(gz)

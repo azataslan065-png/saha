@@ -30,7 +30,7 @@ func ac(b: Dictionary, gir: Callable, geri: Callable, ayar: Callable):   # b: st
 	# iki yan
 	for i in 2:
 		var tk: Dictionary = b.ev if i == 0 else b.dep; var cx := W * (0.14 if i == 0 else 0.86)
-		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(cx, 98); add_child(ar)
+		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(cx, 98); add_child(ar); _logo_koy(ar, String(b.get("ev_id" if i == 0 else "dep_id", "")))
 		var ad: Label = _golge(T.yazi(tk.ad, 30, Color.WHITE, T.Y9), 7); ad.position = Vector2(cx - 210, H - 158); ad.size = Vector2(420, 38); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ad.clip_text = true; add_child(ad)
 		var et: Label = _golge(T.yazi("E V   S A H İ B İ" if i == 0 else "D E P L A S M A N", 14, Color(1, 1, 1, 0.8), T.Y8)); et.position = Vector2(cx - 150, H - 116); et.size = Vector2(300, 20); et.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(et)
 	# orta
@@ -57,6 +57,10 @@ func _figur_kur():
 		var f = ana.figur_yap(1 if i == 0 else -1); if f == null: return
 		_fig.append(f)
 	adim(0.0)
+
+func _logo_koy(ar, tid: String):
+	var d: Texture2D = await ana.hizmet.logo_al(tid) if tid != "" else null
+	if d != null and is_instance_valid(ar): ar.logo = d; ar.queue_redraw()
 
 func _girildi():
 	if not acik: return
@@ -85,8 +89,9 @@ func adim(dt: float):
 
 class _Arma extends Control:
 	const Tm := preload("res://scripts/tema.gd")
-	var kod := ""; var renk := Color.WHITE
+	var kod := ""; var renk := Color.WHITE; var logo: Texture2D
 	func _init(): mouse_filter = MOUSE_FILTER_IGNORE
 	func _draw():
+		if logo != null: var k := 96.0 / maxf(logo.get_width(), logo.get_height()); var b := logo.get_size() * k; draw_texture_rect(logo, Rect2(-b / 2, b), false); return
 		draw_circle(Vector2(0, 4), 46, Color(0, 0, 0, 0.3), true, -1, true); draw_circle(Vector2.ZERO, 43, Color(1, 1, 1, 0.8), true, -1, true); draw_circle(Vector2.ZERO, 39, renk, true, -1, true)
 		var w := Tm.Y9.get_string_size(kod, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x; draw_string(Tm.Y9, Vector2(-w / 2, 9), kod, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("#10161d") if renk.get_luminance() > 0.62 else Color.WHITE)

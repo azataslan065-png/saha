@@ -989,7 +989,7 @@ func _onay(baslik: String, satirlar: Array, soru: String, evet: String, tehlikel
 	if ek != null: v.add_child(ek)
 	var q := T.yazi(soru, 17, Color(METIN, 0.85), T.Y5); q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; q.custom_minimum_size = Vector2(460, 0); v.add_child(q)
 	var dh := HBoxContainer.new(); dh.add_theme_constant_override("separation", 12); v.add_child(dh)
-	var hy := _dug("Vazgeç", func(): emit_signal("_onay_sonuc", false), true); hy.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dh.add_child(hy)
+	var hy := _dug("Vazgeç", func(): emit_signal("_onay_sonuc", false), true); hy.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hy.visible = evet != "Tamam"; dh.add_child(hy)
 	var ev := _dug(evet, func(): emit_signal("_onay_sonuc", true), false, tehlikeli); ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dh.add_child(ev)
 	set_meta("onay_acik", kok)
 	var r: bool = await _onay_sonuc
@@ -1132,7 +1132,7 @@ func _ayarlar() -> Control:
 	gor_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))
 	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
 	gor_k.add_child(_dongu("Yazı boyutu", "Menülerdeki yazıların büyüklüğü (maç ekranı etkilenmez)", "yaziOlcek", YAZI_OLCEK, 1.0))
-	gor_k.add_child(_ac_kapa("Radar", "Alt ortadaki mini saha", "radar", false))
+	gor_k.add_child(_ac_kapa("Radar", "Alt ortadaki mini saha", "radar", true))
 	gor_k.add_child(_ac_kapa("FPS göstergesi", "Saniyedeki kare sayısı", "fps", true))
 	var hes_k := _ayar_kart("Hesap", sag)
 	var hes := HBoxContainer.new(); hes_k.add_child(hes)
@@ -1140,7 +1140,53 @@ func _ayarlar() -> Control:
 	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
 	var gbb := Button.new(); gbb.text = "Geri bildirim gönder"; gbb.custom_minimum_size = Vector2(0, 42)
 	_dugme(gbb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); gbb.pressed.connect(func(): _ac("geribildirim")); hes_k.add_child(gbb)
+	var yeb := Button.new(); yeb.text = "Yenilikler"; yeb.custom_minimum_size = Vector2(0, 42)
+	_dugme(yeb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yeb.pressed.connect(yenilikler); hes_k.add_child(yeb)
 	return kay
+
+# YENİLİKLER (ortak.js SahaDestek.yenilikler): sahaSurumNotlari {v, date, notes}
+func yenilikler():
+	var P := _pencere("Yenilikler", 760, "kitap"); var v: VBoxContainer = P[1]; var L: Array = _main.hizmet.surumler if _main else []
+	v.add_child(T.yazi("Yüklü sürüm: Godot " + String(ProjectSettings.get_setting("application/config/version", "")), 16, SOLUK, T.Y6))
+	if L.is_empty(): v.add_child(T.yazi("Sürüm notları yüklenemedi ya da henüz yok.", 18, SOLUK, T.Y5))
+	for x in L.slice(0, 12):
+		var h := HBoxContainer.new(); v.add_child(h); var a := T.yazi(str(x.get("v", "")), 20, VURGU, T.Y9); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); h.add_child(T.yazi(str(x.get("date", "")), 15, SOLUK, T.Y6))
+		var n = x.get("notes", []); var nl: Array = n if n is Array else (n.values() if n is Dictionary else str(n).split("\n"))
+		for y in nl:
+			var yz := str(y.get("text", y.get("t", ""))) if y is Dictionary else str(y)
+			if yz.strip_edges() == "": continue
+			var l := T.yazi("•  " + yz, 17, METIN, T.Y5); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+
+# GÖREVLER (saha.html _ligBasarimHtml): günlük / haftalık görevler, başarımlar, günlük giriş ödülü
+var _lig_alt := "basarim" if OS.get_cmdline_user_args().has("--lig-basarim") else "maclar"
+func _gorevler(v: VBoxContainer):
+	var H = _main.hizmet; var G: Array = H.gorev_durumlari()
+	for blok in [["gun", "Günlük görevler"], ["hafta", "Haftalık görevler"], ["kalici", "Başarımlar"]]:
+		var l := G.filter(func(x): return x.g.d == blok[0])
+		if l.is_empty(): continue
+		var ek := "  %d/%d" % [l.filter(func(x): return x.alindi).size(), l.size()] if blok[0] == "kalici" else ""
+		if blok[0] != "kalici":
+			var ms: float = l[0].D.son - H.srv_ms(); var sa := int(ms / 3600000.0); ek = "  · %d gün %d sa kaldı" % [sa / 24, sa % 24] if sa >= 24 else "  · %d sa %d dk kaldı" % [sa, int(fmod(ms, 3600000.0) / 60000.0)]
+		v.add_child(T.yazi(blok[1] + ek, 17, Color(METIN, 0.75), T.Y8))
+		for x in l:
+			var O: Array = H.OLCUT[x.g.olcut]; var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", T.kutu(Color(VURGU, 0.1) if x.tamam and not x.alindi else T.S2, 18, Color(VURGU, 0.35) if x.tamam and not x.alindi else T.BR, 18, 12)); p.modulate.a = 0.62 if x.alindi else 1.0; v.add_child(p)
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); p.add_child(h)
+			var m := VBoxContainer.new(); m.size_flags_horizontal = Control.SIZE_EXPAND_FILL; m.add_theme_constant_override("separation", 4); h.add_child(m); m.add_child(T.yazi(x.g.ad, 19, METIN, T.Y8))
+			if x.g.ad != O[0]: m.add_child(T.yazi("%s · hedef %d %s" % [O[0], x.g.hedef, O[1]], 15, SOLUK, T.Y5))
+			var pb := ProgressBar.new(); pb.max_value = x.g.hedef; pb.value = x.n; pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 7); pb.add_theme_stylebox_override("background", T.kutu(Color(1, 1, 1, 0.1), 4, Color(0, 0, 0, 0), 0, 0)); pb.add_theme_stylebox_override("fill", T.kutu(VURGU, 4, Color(0, 0, 0, 0), 0, 0)); m.add_child(pb)
+			m.add_child(T.yazi("%d / %d %s" % [x.n, x.g.hedef, O[1]], 15, SOLUK, T.Y6))
+			if x.tamam and not x.alindi:
+				var b := _dug("+%d SL al" % x.g.odul, func(): await H.gorev_al(x.g.id); tazele(); _ac("lig"), false); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
+			else: var od := T.yazi(("✓ %d SL" if x.alindi else "+%d SL") % x.g.odul, 18, T.PARA, T.Y8); od.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(od)
+	v.add_child(T.yazi("İlerleme, kayıtlı maç geçmişinden hesaplanır (lig, arkadaş ve yapay zekâ maçları).", 15, SOLUK, T.Y5))
+	# günlük giriş
+	var gk := _ayar_kart("Günlük giriş ödülü", v); var A: Dictionary = H.gunluk_deger(); var g = veri.kayit.get("gunluk", {}); if not (g is Dictionary): g = {}
+	var al: bool = String(g.get("son", "")) == H.bugun(); var seri := int(g.get("seri", 1)) if al else (int(g.get("seri", 0)) if String(g.get("son", "")) == H.bugun(-1) else 0)
+	var gh := HFlowContainer.new(); gh.add_theme_constant_override("h_separation", 9); gh.add_theme_constant_override("v_separation", 9); gk.add_child(gh)
+	for i in range(1, A.gun + 1):
+		var on: bool = i <= seri; var gp := PanelContainer.new(); gp.custom_minimum_size = Vector2(86, 0); gp.add_theme_stylebox_override("panel", T.kutu(Color(VURGU, 0.22) if on else T.S3, 14, VURGU if (not al and i == seri + 1) else T.BR, 10, 7)); gh.add_child(gp)
+		var gv := VBoxContainer.new(); gp.add_child(gv); for y in [["%d. gün" % i, 14, SOLUK, T.Y6], [str(A.taban + A.artis * (i - 1)), 19, METIN, T.Y9]]: var yl := T.yazi(y[0], y[1], y[2], y[3]); yl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gv.add_child(yl)
+	var nt := T.yazi("Bugünün ödülünü aldın (%d SL). Yarın gir, seri devam etsin." % int(g.get("tutar", 0)) if al else "Her gün SAHA'ya gir; seri bozulmazsa ödül her gün artar (en çok %d. gün tutarı)." % A.gun, 16, SOLUK, T.Y5); nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(nt)
 
 var _main = null   # main.gd (dinamik zorluk önizlemesi için)
 
@@ -1452,6 +1498,9 @@ func _lig_sayfa() -> Control:
 		var cb := Button.new(); cb.text = "Bekleme odasından çık"; cb.custom_minimum_size = Vector2(0, 44); _dugme(cb, YUZEY2, Color(1, 1, 1, 0.25), METIN, 15)
 		cb.pressed.connect(func(): M.oda_cik(); _ac("lig")); k.add_child(cb)
 		return h
+	var sek := HBoxContainer.new(); sek.add_theme_constant_override("separation", 9); v.add_child(sek)
+	for x in [["maclar", "Maçlar"], ["basarim", "Görevler"]]: sek.add_child(_cip(x[1], _lig_alt == x[0], func(): _lig_alt = x[0]; _ac("lig")))
+	if _lig_alt == "basarim": _gorevler(v); return h
 	var kalan: Array = veri.kalan_maclarim()
 	if kalan.is_empty():
 		v.add_child(_e("Fikstür yükleniyor…" if _lig_yukleniyor else "Şu an sırada bekleyen maçın yok.", 16, SOLUK))

@@ -113,6 +113,7 @@ func _ready():
 	ses = Ses.new(); ses.name = "Ses"; add_child(ses); ses.kur(veri, ayarlar)
 	ayarlar.degisti.connect(func(_k, _v): ses.ayar_uygula(); ses.muzik_denetle())
 	if demo: ses.mac_ortami(true)
+	hizmet = preload("res://scripts/hizmet.gd").new(); add_child(hizmet); hizmet.kur(self)
 	veri.hazir.connect(_veri_hazir)
 	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
 	hud.veri_metni = "Veri: test veritabanına bağlanıyor…"
@@ -172,6 +173,7 @@ func _ready():
 				for b in OS.get_cmdline_user_args():
 					if b.begins_with("--egitim-adim="): EGT.i = int(b.substr(14)); _egt_adim_kur()
 			if a.begins_with("--ant="): set_meta("test_ant", true); _mac_baslat("ant:" + a.substr(6))
+			if a == "--hizmet-test": veri.kullanici_oturumu = true; await veri.kayit_oku(); if menu: menu.tazele(); hizmet.basla()
 			if a == "--vk-test": set_meta("vk_test", 0.0)
 			if a == "--ikinci-yari-otomatik": set_meta("ikinci_oto", true)
 			if a == "--durum-yaz": set_meta("dyaz", 0)
@@ -262,7 +264,7 @@ func _stadyum():
 # Maçın stadı (saha.html stadyumTemaBelirle): lig maçında ev sahibinin stadı, rastgele maçta seçilen, arkadaş maçında tarafsız
 func _stat_uygula(tema: String, konuk_ev := false):
 	if stadyum == null: return
-	stadyum.kur(tema)
+	stadyum.kur(tema); hizmet.reklam_uygula()
 	var a: Array = _boya_renk[1]; var b: Array = _boya_renk[-1]
 	if tema != "notr" and konuk_ev: stadyum.renk(b[0], b[1], a[0], a[1], kisa_kod(dep_tam) if hud else "", kisa_kod(ev_tam) if hud else "")
 	if String(ayarlar.al("kalite", "orta")) != "dusuk": stadyum.kulube(load("res://assets/oyuncu.glb"), _mat, {1: yedekler[1].size(), -1: yedekler[-1].size() if yedekler[-1].size() > 0 else 5})
@@ -562,6 +564,7 @@ func _physics_process(dt: float):
 		_kamera_degistir()
 	if Input.is_physical_key_pressed(KEY_V): set_meta("v_basili", true)
 	elif has_meta("v_basili"): remove_meta("v_basili")
+	if ag_rol != "" and _bag_adim(dt): return
 	if ag_rol == "konuk":
 		hud.yeniden_bas = false
 		_konuk_adim(dt); return
@@ -1473,6 +1476,10 @@ func _giristen_sonra():
 	await veri.kayit_oku()
 	_menu_goster()
 	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
+	hizmet.basla()
+	if not ayarlar.al("rehberGor", false) and menu:   # ilk girişte rehber bir kez (saha.html rehberIlkGiris)
+		await get_tree().create_timer(2.5).timeout
+		if menu and menu_katman.visible and not oyun_acik: menu.rehber_ac(); await menu.rehber_kapandi
 	# kontrol eğitimi ilk girişte bir kez önerilir (saha.html egitimOner)
 	if not ayarlar.al("egitimGoruldu", false) and menu:
 		ayarlar.yaz("egitimGoruldu", true)
@@ -1563,6 +1570,7 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	else: get_tree().create_timer(2.6).timeout.connect(func(): _s("basla"))
 
 func _cikis():
+	hizmet.durdur()
 	veri.cikis()
 	if menu_katman: menu_katman.queue_free(); menu_katman = null; menu = null
 	giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
@@ -1790,6 +1798,7 @@ func _mac_bitti():
 
 # TÖRENLER ve MAÇ ÖNCESİ (adım 13b-2): çevrimdışı maçlarda; test akışında (--oto, --hemen-mac) kapalı, --toren ile açılır
 var toren = null
+var hizmet
 var lig_son = null          # maç sonu ekranı ve paylaşım: biten lig maçı (lig_fk yazımdan sonra silinir)
 var oncesi = null
 func _toren_uygun() -> bool:
@@ -1893,7 +1902,7 @@ func _oncesi_ac(b: Dictionary, gir: Callable, geri: Callable):
 func _oncesi_bilgi(tur: String, dk: int) -> Dictionary:
 	var zr := ""
 	for z in [[0.9, "Kolay"], [1.0, "Normal"], [1.12, "Zor"]]: if absf(float(ayarlar.al("zor", 1.0)) - z[0]) < 0.01: zr = z[1]
-	return {"stat": stadyum.TEMALAR[stadyum.tema], "hava": _hava_aktif(), "tur": tur, "dk": dk, "zor": zr, "ev": {"ad": ev_tam, "kod": kisa_kod(ev_tam), "renk": _boya_renk[1][0]}, "dep": {"ad": dep_tam, "kod": kisa_kod(dep_tam), "renk": _boya_renk[-1][0]}}
+	return {"stat": stadyum.TEMALAR[stadyum.tema], "hava": _hava_aktif(), "tur": tur, "dk": dk, "zor": zr, "hakem": hizmet.hakem_adi(), "ev_id": String(get_meta("ev_tid", "")), "dep_id": String(get_meta("dep_tid", "")), "ev": {"ad": ev_tam, "kod": kisa_kod(ev_tam), "renk": _boya_renk[1][0]}, "dep": {"ad": dep_tam, "kod": kisa_kod(dep_tam), "renk": _boya_renk[-1][0]}}
 
 # Puan Tablosu'na gidecek paket (saha.html macSonucu); yazımı adım 12
 func mac_sonucu() -> Dictionary:
@@ -4175,6 +4184,7 @@ func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 		_ag_dinle.degisti.connect(_ag_paket_al)
 		durum = "baslama"; durum_sure = 99.0
 	oyun_acik = true
+	remove_meta("hukmen"); _bag_basla()
 	var ev_b: bool = lig_fk != null and not lig_fk.benTarafHome   # lig maçı: ev sahibinin stadı; arkadaş maçı: tarafsız
 	_stat_uygula(stadyum.takim_temasi(String((B if ev_b else A).get("ad", ""))) if lig_fk != null else "notr", ev_b)
 	hud.goster("ARKADAŞ MAÇI · %s - %s" % [String(oda.get("sahipAd", "")), String(oda.get("konukAd", ""))], 2.2)
@@ -4240,6 +4250,8 @@ func _uzak_oyuncu(dt: float):
 			if d2 < ed2: ed2 = d2; en2 = q
 		if en2: kontrol2 = en2; k = en2
 	if durum != "oyun":
+		if durum == "duran" and duran_oyuncu != null and duran_oyuncu.takim == -1 and duran_oyuncu != k and duran_oyuncu.mevki != "K": kontrol2 = duran_oyuncu; k = duran_oyuncu   # konuğun duran topunu kullanan oyuncu konukta
+		if durum == "duran" and duran_oyuncu == k and _atici_geliyor(k, dt): return
 		if (durum == "duran" or durum == "baslama") and duran_oyuncu == k and durum_sure <= 0.0 and (pas > 0 or sut_g >= 0.0):   # başlama vuruşu / duran top: konuk kullanır
 			if duran_tur == "penalti": _penalti_vur(k, true, yon.z, sut_g if sut_g >= 0.0 else 0.5)
 			elif sut_g >= 0.0: _sut(k, sut_g, yon)
@@ -4375,6 +4387,10 @@ func _konuk_adim(dt: float):
 	top.position = Vector3(lerp(float(ta.get("x", 0)), float(tb.get("x", 0)), k), lerp(float(ta.get("y", 0.11)), float(tb.get("y", 0.11)), k), lerp(float(ta.get("z", 0)), float(tb.get("z", 0)), k))
 	top.hiz = Vector3.ZERO
 	var S: Dictionary = B
+	var es: int = skor[0] + skor[1]; var yA := int(S.get("sA", 0)); var yB := int(S.get("sB", 0))
+	if yA + yB == es + 1:   # konukta gol bandı ve tribün
+		var gi := 0 if yA > skor[0] else 1; hud.gol_bant = {"kod": hud.kod[gi], "renk": hud.renk[gi], "yazi": hud.yazi[gi], "ad": "", "dk": mac_dakika(), "kk": false}; hud._gb_t = 0.0
+		if stadyum: stadyum.coskula(1.0, 6.0); stadyum.gol(true, hud.renk[gi])
 	skor = [int(S.get("sA", 0)), int(S.get("sB", 0))]
 	sure = float(S.get("sa", 0.0)); devre = int(S.get("dv", 1)); uzatma = float(S.get("uz", 0.0)); uzatma_verildi = int(S.get("uv", 0)) == 1
 	var k2: int = int(S.get("k2", -1))
@@ -4400,7 +4416,58 @@ func _konuk_adim(dt: float):
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
 	_kamera(dt)
 
+# BAĞLANTI KOPMASI KORUMASI (saha.html odaBaglantiKontrol): iki taraf 2 sn'de bir net/canli/{rol} yazar; 6 sn ses gelmezse maç durur,
+# 120 sn geri sayım; rakip dönerse sürer, dönmezse bağlı kalan taraf hükmen 3-0 kazanır.
+var _bag := {}
+func _bag_basla():
+	_bag_durdur()
+	var ben := "host" if ag_rol == "host" else "konuk"; var o := "konuk" if ben == "host" else "host"
+	_bag = {"yol": "sahaOdalar/%s/net/canli/%s" % [ag_kod, ben], "yaz": 0.0, "son": _zaman() + 8.0, "koptu": 0.0, "kutu": null, "d": canli.dinle("sahaOdalar/%s/net/canli/%s" % [ag_kod, o])}
+	_bag.d.degisti.connect(func(v): if v != null and not _bag.is_empty(): _bag.son = maxf(_bag.son, _zaman()))
+
+func _bag_durdur():
+	if _bag.get("d") != null: _bag.d.durdur()
+	if _bag.get("kutu") != null: _bag.kutu.queue_free()
+	_bag = {}
+
+# true: rakip bekleniyor, oyun durur
+func _bag_adim(dt: float) -> bool:
+	if _bag.is_empty() or durum == "bitti": return false
+	_bag.yaz -= dt
+	if _bag.yaz <= 0.0: _bag.yaz = 2.0; canli.yaz(_bag.yol, {".sv": "timestamp"}, false)
+	var sessiz: float = _zaman() - _bag.son
+	if _bag.koptu == 0.0:
+		if sessiz > 6.0:
+			_bag.koptu = _zaman()
+			if has_meta("ag_test"): print("AG rakip koptu")
+			var T := preload("res://scripts/tema.gd"); var kt := CanvasLayer.new(); kt.layer = 7; add_child(kt); _bag.kutu = kt
+			var pr := ColorRect.new(); pr.color = Color(0, 0, 0, 0.6); pr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kt.add_child(pr)
+			var cc := CenterContainer.new(); cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kt.add_child(cc)
+			var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", T.kutu(Color("#111a23"), 28, Color(1, 1, 1, 0.16), 34, 24, 0.4)); cc.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+			for x in [["Rakibin bağlantısı koptu", 26, T.Y9], ["Geri bağlanması bekleniyor", 18, T.Y5], ["120", 58, T.Y9], ["Süre dolarsa maç hükmen senin lehine biter (3-0).", 16, T.Y5]]:
+				var l := T.yazi(x[0], x[1], Color.WHITE, x[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+				if x[0] == "120": _bag["sayi"] = l; l.add_theme_color_override("font_color", Color("#f0c14b"))
+		return false
+	if sessiz < 2.5:
+		_bag.koptu = 0.0; _bag.kutu.queue_free(); _bag.kutu = null; hud.goster("Rakip geri bağlandı", 1.6, true); return false
+	var sinir := 8 if OS.get_cmdline_user_args().has("--hukmen-test") else 120
+	var kalan := maxi(0, sinir - int(_zaman() - _bag.koptu)); _bag.sayi.text = str(kalan)
+	if kalan <= 0: _hukmen_bitir(); return false
+	return true
+
+func _hukmen_bitir():
+	var b: bool = ag_rol == "konuk"; var ben: int = skor[1] if b else skor[0]; var rak: int = skor[0] if b else skor[1]
+	if ben - rak < 3: skor = [0, 3] if b else [3, 0]
+	set_meta("hukmen", true); olaylar.append({"type": "forfeit", "min": mac_dakika(), "player": "", "player2": "", "team": "away" if b else "home"})
+	if has_meta("ag_test"): print("AG hükmen %s" % [skor])
+	_bag_durdur()
+	if b:
+		_ag_bitti_goster = true; durum = "bitti"; durum_sure = 4.0; ses.mac_sonu(1); _mac_sonu_paneli(); _mac_sonu_kayit()
+		canli.yaz("sahaOdalar/%s/son" % ag_kod, {"ts": Time.get_unix_time_from_system() * 1000.0, "sA": skor[0], "sB": skor[1], "hk": 1}, false)
+	else: uzatma_verildi = true; _mac_bitti()
+
 func ag_birak():
+	_bag_durdur()
 	if _ag_dinle: _ag_dinle.durdur(); _ag_dinle = null
 	if ag_rol == "konuk" and ag_kod != "": canli.sil("sahaOdalar/%s/net/girdi" % ag_kod)
 	ag_rol = ""; ag_kod = ""; kontrol2 = null
