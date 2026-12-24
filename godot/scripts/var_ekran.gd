@@ -71,7 +71,7 @@ func _ciz():
 		for i in 7: _c.draw_colored_polygon(PackedVector2Array([Vector2(i * 240 - 90, 0) * u, Vector2(i * 240 + 20, 0) * u, Vector2(i * 240 - 220, 600) * u, Vector2(i * 240 - 330, 600) * u]), Color(1, 1, 1, 0.035))
 	# başlık: ev [VAR İNCELEMESİ] – deplasman
 	var fs := int(24 * u); var x := F.end.x - F.size.x * 0.03; var y := F.position.y + F.size.y * 0.095
-	var dn := "– " + String(ana.dep_tam).to_upper(); var en := String(ana.ev_tam).replace("i", "İ").to_upper(); dn = dn.replace("i", "İ")
+	var dn := "– " + String(ana.dep_tam).replace("i", "İ").to_upper(); var en := String(ana.ev_tam).replace("i", "İ").to_upper();
 	x -= T.Y9.get_string_size(dn, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; _c.draw_string(T.Y9, Vector2(x, y), dn, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	var vs := int(18 * u); var vw := T.Y9.get_string_size("VAR İNCELEMESİ", HORIZONTAL_ALIGNMENT_LEFT, -1, vs).x + 20 * u; x -= vw + 12 * u
 	_c.draw_rect(Rect2(x, y - 24 * u, vw, 32 * u), Color.WHITE); _c.draw_string(T.Y9, Vector2(x + 10 * u, y - 2 * u), "VAR İNCELEMESİ", HORIZONTAL_ALIGNMENT_LEFT, -1, vs, Color("#8c0b14"))
