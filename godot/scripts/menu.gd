@@ -1328,7 +1328,7 @@ func _gb_gonder(b: Button):
 # ── KOL TUŞ ATAMASI (saha.html kolAtamaEkran): eyleme dokun → koldaki bir tuşa bas ──
 const KOL_EYLEMLER := [["pas", "Pas (rakip kalemize yakınken: kaleciyi öne çıkar)"], ["sut", "Şut (basılı tut = güç; rakipteyken baskı)"], ["kos", "Koş (basılı tut)"],
 	["mud", "Müdahale (top bizdeyken çalım)"], ["kay", "Kayarak müdahale (top bizdeyken ara pas)"],
-	["deg", "Oyuncu değiştir"], ["yen", "Duraklat / devam et"], ["kam", "Kamera açısı"]]
+	["uzun", "Uzun pas / orta (havadan)"], ["deg", "Oyuncu değiştir"], ["yen", "Duraklat / devam et"], ["kam", "Kamera açısı"]]
 var _kol_dinlenen := ""
 func _kol_sayfa() -> Control:
 	var hud = _main.hud if _main else null
@@ -1531,8 +1531,8 @@ const REHBER := [
 	["egitim", "Dokunmatik kontroller", "", [["Sol çubuk", "oyuncuyu hareket ettir"], ["Koş", "basılı tut; bar enerjiyi gösterir, bitince koşu biraz yavaşlar"], ["Pas", "yakındaki arkadaşa pas"], ["Şut", "basılı tut, güç dolsun, bırak; savunmadayken düğme Baskı olur"],
 		["Şut türü", "Şut düğmesinden parmağını yukarı kaydırıp bırak: aşırtma; yana: plase; aşağı: kontrollü (alçak, isabetli) şut"], ["Kafa", "orta gelirken Şut'a bas; top baş hizasına gelince kafa vurulur"], ["Ver-kaç", "pası verdikten hemen sonra Pas'a bir daha bas: pasör depar atar, alıcı topu koşusunun önüne geri verir"], ["Yerden orta", "rakip yarıda kanattayken Ara pas: ceza sahasındaki arkadaşa sert, yerden orta"],
 		["Süper iptal", "Koş'a hızlıca iki kez bas: otomatik koşu ve baskı 1 saniyeliğine durur"], ["Müdahale", "topu almaya çalış; top sendeyken düğme Çalım olur"], ["Kay", "kayarak müdahale (riskli: faul ve kart); top sendeyken Ara pas"], ["Kaleci", "rakip topla kalene yaklaşınca Pas düğmesi Kaleci olur: kaleciyi öne çıkarır"]]],
-	["serbestMac", "Klavye", "", [["W A S D / Oklar", "hareket"], ["Shift", "koş"], ["J", "şut (basılı tut = güç)"], ["K", "pas"], ["L", "müdahale / çalım"], ["Q", "aşırtma şut"], ["V", "kamera açısı"], ["Esc", "duraklat"]]],
-	["rastgeleMac", "Konsol kolu", "Kolu bağlayıp herhangi bir tuşa bas; oyun tanır. Atamaları Ayarlar > Kol tuşlarını ata bölümünden değiştirebilirsin.", [["Sol çubuk", "hareket"], ["A / ✕", "pas"], ["B", "şut"], ["X", "müdahale (top sendeyse çalım)"], ["Y", "kayarak müdahale (top sendeyse ara pas)"], ["LB / L1", "oyuncu değiştir"], ["RT / R2", "koş"], ["Start", "duraklat"]]],
+	["serbestMac", "Klavye", "", [["W A S D / Oklar", "hareket"], ["Shift", "koş"], ["Boşluk", "şut (basılı tut = güç)"], ["J", "pas"], ["K", "müdahale / çalım"], ["L", "kayarak müdahale / ara pas"], ["T", "uzun pas / orta"], ["Q", "oyuncu değiştir"], ["V", "kamera açısı"], ["Esc", "duraklat"]]],
+	["rastgeleMac", "Konsol kolu", "Kolu bağlayıp herhangi bir tuşa bas; oyun tanır. Atamaları Ayarlar > Kol tuşlarını ata bölümünden değiştirebilirsin.", [["Sol çubuk", "hareket"], ["A / ✕", "pas"], ["B", "şut"], ["X", "müdahale (top sendeyse çalım)"], ["Y", "kayarak müdahale (top sendeyse ara pas)"], ["LB / L1", "oyuncu değiştir"], ["RT / R2", "koş"], ["LT / L2", "uzun pas / orta"], ["Start", "duraklat"]]],
 	["kurtaris", "Maç kuralları", "", [["Kartlar", "kırmızı kart gören oyuncu sonraki lig maçında cezalı; sarı kartlar birikir"], ["Sakatlık", "sakatlanan oyuncunun yerine kadrondan uygun yedek girer"], ["Oyuncu değişikliği", "duraklatma ekranından; seçilen değişiklik ilk ölü topta uygulanır"], ["Ofsayt, faul, avantaj", "hakem gerçek kurallarla yönetir; uzatmayı oyunun durduğu süreye göre verir"], ["Güç", "oyuncunun gücü arttıkça hızı, şutu, pası ve top hakimiyeti de artar"]]],
 	["para", "Saha Lirası", "İyi oyunlar! Bu rehbere Ayarlar > Nasıl oynanır? ile her zaman dönebilirsin.", [["Maç kazancı", "lig, arkadaş ve yapay zekâ maçlarında galibiyet/beraberlik/mağlubiyete göre"], ["Başarımlar", "ilk galibiyet, hat-trick, seri gibi hedefler"], ["Günlük giriş", "her gün gir, seri bozulmazsa ödül artar"], ["Transfer", "Takım > Transferler: oyuncu al, değeri performansına göre belirlenen oyuncunu sat"]]],
 ]

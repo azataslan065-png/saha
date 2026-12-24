@@ -49,6 +49,7 @@ var kamera_bas := false      # maç içi kamera düğmesi (saha.html kamBtn / V 
 var etiket := {"sut": "Şut", "pas": "Pas", "mud": "Müdahale", "kay": "Kay"}   # duruma göre: Baskı / Kaleci / Çalım / Ara pas
 var mud_bas := false
 var kay_bas := false
+var uzun_bas := false         # uzun pas / orta (klavye T, kolda LT)
 var sut_tur := "normal"      # şut düğmesinden bırakırken kaydırma: yukarı aşırtma, yana plase, aşağı kontrollü
 var _sut_bas_yer := Vector2.ZERO
 var _klv_once := {}
@@ -201,6 +202,7 @@ func _bas(ad: String, basili: bool):
 		"kam": if basili: kamera_bas = true
 		"mud": if basili: mud_bas = true
 		"kay": if basili: kay_bas = true
+		"uzun": if basili: uzun_bas = true
 
 # Masaüstünde denemek için klavye (WASD/oklar, Boşluk şut, J pas, Shift koş, Q değiş)
 func klavye(dt: float):
@@ -215,7 +217,7 @@ func klavye(dt: float):
 	elif not sp and sut_basili and has_meta("klv"): remove_meta("klv"); sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
 	if sut_basili: sut_sure += dt
 	# diğer tuşlar (saha.html klavye: J pas, Shift koş, Q değiştir, K müdahale/çalım, L kay/ara pas)
-	for t in [[KEY_J, "pas"], [KEY_Q, "deg"], [KEY_K, "mud"], [KEY_L, "kay"], [KEY_SHIFT, "kos"]]:
+	for t in [[KEY_J, "pas"], [KEY_Q, "deg"], [KEY_K, "mud"], [KEY_L, "kay"], [KEY_T, "uzun"], [KEY_SHIFT, "kos"]]:
 		var b: bool = Input.is_physical_key_pressed(t[0])
 		if b != _klv_once.get(t[1], false):
 			_klv_once[t[1]] = b
@@ -465,7 +467,7 @@ func _kol(_dt: float):
 			_bas(ey, b)
 
 # Kol tuş ataması (saha.html KOL_EYLEMLER / KOL_VARSAYILAN; Godot tuş numaraları; 100 = LT, 101 = RT tetikleri)
-const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "mud": JOY_BUTTON_X, "kay": JOY_BUTTON_Y, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
+const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "mud": JOY_BUTTON_X, "kay": JOY_BUTTON_Y, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "uzun": 100, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
 const KOL_TUSLAR := [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 100, 101]
 const KOL_TUS_ADI := {0: "A / ✕", 1: "B / ○", 2: "X / □", 3: "Y / △", 4: "Back / Select", 6: "Start", 7: "Sol çubuk (L3)", 8: "Sağ çubuk (R3)",
 	9: "LB / L1", 10: "RB / R1", 11: "Yukarı", 12: "Aşağı", 13: "Sol", 14: "Sağ", 100: "LT / L2", 101: "RT / R2"}
