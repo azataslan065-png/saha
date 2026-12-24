@@ -138,7 +138,7 @@ func _binlik(n: int) -> String:
 func _ac(ad: String):
 	if GIZLI.get(ad, false) and not OS.get_cmdline_user_args().has("--gizli-ac"): ad = "takim"   # (--gizli-ac yalnız test)
 	sekme = ad
-	for k in sekme_dugme: _sekme_ciz(sekme_dugme[k], k, k == ad)
+	for k in sekme_dugme: _sekme_ciz(sekme_dugme[k], k, k == ad or (k == "ayarlar" and ad in ["talimat", "geribildirim", "kol"]))
 	if is_instance_valid(_ayar_kay): _ayar_y = _ayar_kay.scroll_vertical
 	for c in icerik.get_children(): c.queue_free()
 	match ad:

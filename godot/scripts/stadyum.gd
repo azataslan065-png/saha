@@ -1,0 +1,185 @@
+# STADYUM (saha.html _stadInsa'dan dışa aktarılan geometri: assets/stad/*.res): 5 stat — tarafsız Saha Stadyum ve dört kulüp stadı.
+# Seyirci, LED bantları, kenar panoları ve dev ekranlar gölgelendiriciyle; renkler maçın takımlarından gelir. Bir stat ~8 çizim çağrısı.
+extends Node3D
+const T := preload("res://scripts/tema.gd")
+const TEMALAR := {"notr": "Saha Stadyum", "azatspor": "Azatspor Arena", "fehimspor": "Fehimspor Stadı", "mazlumsp": "Mazlumsp Stadı", "naimspor": "Naimspor Stadı"}
+var tema := ""
+var ag: MeshInstance3D
+var tribun_mat := []
+var led_mat := []
+var duz_mat: ShaderMaterial
+var isik_mat: ShaderMaterial
+var atlas_vp: SubViewport
+var ekran_vp: SubViewport
+var _kod := ["AZA", "FEH"]
+var _bayrak := []
+var _cosku := 0.15
+var _cosku_t := 0.0
+var _e_skor: Label; var _e_sure: Label; var _e_kod: Array = []
+
+static func takim_temasi(ad: String) -> String:   # saha.html _stadTakimTema
+	var a := ad.to_lower().replace(" ", "").replace("ı", "i")
+	for x in [["azatspor", "azatspor"], ["fehimspor", "fehimspor"], ["mazlumsp", "mazlumsp"], ["naimspor", "naimspor"]]: if a.contains(x[0]): return x[1]
+	return "notr"
+
+func _ready():
+	ag = MeshInstance3D.new(); ag.rotation.y = PI; ag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ag)
+	duz_mat = _renk_mat(false); isik_mat = _renk_mat(true)
+	atlas_vp = SubViewport.new(); atlas_vp.size = Vector2i(2048, 288); atlas_vp.disable_3d = true; atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(atlas_vp)
+	ekran_vp = SubViewport.new(); ekran_vp.size = Vector2i(512, 320); ekran_vp.disable_3d = true; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(ekran_vp)
+	_ekran_kur(); _bayraklar(); kur("notr")
+
+func _renk_mat(isik: bool) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode cull_disabled%s;\nuniform vec3 kulup : source_color = vec3(0.78, 0.06, 0.18);\nvoid fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup; ALBEDO = c; %s }" % [", unshaded" if isik else ", specular_disabled", "" if isik else "ROUGHNESS = 1.0;"]
+	var m := ShaderMaterial.new(); m.shader = sh; return m
+
+func kur(ad: String):
+	if not TEMALAR.has(ad): ad = "notr"
+	if ad == tema: return
+	tema = ad; tribun_mat = []; led_mat = []
+	var am: ArrayMesh = load("res://assets/stad/%s.res" % ad); ag.mesh = am
+	for i in am.get_surface_count():
+		var k := am.surface_get_name(i); var m: Material
+		if k.begins_with("tribun"):
+			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/seyirci.gdshader"); sm.set_shader_parameter("sira", float(k.split("_")[2])); sm.set_shader_parameter("kulup", 0.0 if ad == "notr" else 1.0); tribun_mat.append(sm); m = sm
+		elif k in ["led", "pano"]:
+			var lm := ShaderMaterial.new(); lm.shader = preload("res://scripts/led.gdshader"); lm.set_shader_parameter("atlas", atlas_vp.get_texture()); lm.set_shader_parameter("satir", 0.0 if k == "led" else 1.0); lm.set_shader_parameter("bolme", 4.0 if k == "led" else 3.0); led_mat.append(lm); m = lm
+		elif k in ["ekran", "ekranust"]:
+			var em := StandardMaterial3D.new(); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; em.cull_mode = BaseMaterial3D.CULL_DISABLED; em.albedo_texture = ekran_vp.get_texture()
+			em.uv1_scale = Vector3(1, -0.8 if k == "ekran" else -0.2, 1); em.uv1_offset = Vector3(0, 1.0 if k == "ekran" else 0.2, 0); m = em
+		elif k == "cam":
+			var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.vertex_color_is_srgb = true; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.cull_mode = BaseMaterial3D.CULL_DISABLED; cm.roughness = 0.2; m = cm
+		else: m = isik_mat if k == "isik" else duz_mat
+		ag.set_surface_override_material(i, m)
+	_figurler(am)
+	renk(_r[0], _r[1], _r[2], _r[3])
+
+# Taraftar figürleri: her sırada ~0,8 m arayla ayakta/oturan kişi; statı 8 dilime böler (görünmeyen dilim çizilmez). Düşük kalitede yalnız doku.
+var figur_acik := true
+var _fig := []
+var _fig_mat: ShaderMaterial
+func _figurler(am: ArrayMesh):
+	for f in _fig: f.queue_free()
+	_fig = []
+	if _fig_mat == null: _fig_mat = ShaderMaterial.new(); _fig_mat.shader = preload("res://scripts/taraftar.gdshader")
+	_fig_mat.set_shader_parameter("kulup", 0.0 if tema == "notr" else 1.0)
+	if not figur_acik: return
+	var rs := RandomNumberGenerator.new(); rs.seed = 7
+	var D := []; for i in 8: D.append([])
+	for si in am.get_surface_count():
+		var ad := am.surface_get_name(si)
+		if not ad.begins_with("tribun"): continue
+		var n := int(ad.split("_")[2]); var A := am.surface_get_arrays(si); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var U: PackedVector2Array = A[Mesh.ARRAY_TEX_UV]
+		var on := {}; var ar := {}   # sıra → {u: nokta}: basamağın ön ve arka kenarı
+		for i in V.size():
+			var k := (1.0 - U[i].y) * n; var yk := roundi(k * 2.0); var h: Dictionary = on if yk % 2 == 0 else ar; var r := yk / 2
+			if not h.has(r): h[r] = {}
+			var uk := roundi(U[i].x * 10000.0)
+			if not h[r].has(uk) or V[i].y < h[r][uk].y: h[r][uk] = V[i]
+		for r in n:
+			if not on.has(r) or not ar.has(r): continue
+			var us: Array = on[r].keys(); us.sort(); var artik := rs.randf() * 0.66
+			for j in us.size() - 1:
+				if not ar[r].has(us[j]) or not ar[r].has(us[j + 1]): continue
+				var p0: Vector3 = on[r][us[j]].lerp(ar[r][us[j]], 0.55); var p1: Vector3 = on[r][us[j + 1]].lerp(ar[r][us[j + 1]], 0.55); var L := p0.distance_to(p1)
+				if L > 12.0: continue
+				p0.y = ar[r][us[j]].y; p1.y = p0.y
+				var x := artik
+				while x < L:
+					var p := p0.lerp(p1, x / L); p += Vector3(rs.randf_range(-0.07, 0.07), 0, rs.randf_range(-0.07, 0.07))
+					var ic := Vector3(-p.x * 0.55, 0, -p.z).normalized()   # sahaya bakar
+					var o := rs.randf_range(0.92, 1.08) * (1.0 if rs.randf() < 0.45 else 0.86)
+					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis(Vector3.UP, atan2(ic.x, ic.z)).scaled(Vector3(1, o, 1)), p), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())])
+					x += 0.66
+				artik = x - L
+	var kisi := _kisi_mesh()
+	for l in D:
+		if l.is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kisi; mm.instance_count = l.size()
+		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_custom_data(i, l[i][1])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _fig_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _fig.append(mi)
+
+static func _kisi_mesh() -> ArrayMesh:   # 14 üçgen: gövde, baş, saç, iki kol, atkı (öne bakan düz parçalar)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dort := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, r: Color, ru := Color(-1, 0, 0)):
+		var u: Color = r if ru.r < 0.0 else ru
+		for v in [[a, r], [b, r], [c, u], [a, r], [c, u], [d, u]]: st.set_color(v[1]); st.add_vertex(v[0])
+	dort.call(Vector3(-0.19, 0, 0), Vector3(0.19, 0, 0), Vector3(0.24, 1.02, 0), Vector3(-0.24, 1.02, 0), Color(0, 0, 0))
+	dort.call(Vector3(-0.1, 1.02, 0.02), Vector3(0.1, 1.02, 0.02), Vector3(0.115, 1.26, 0.02), Vector3(-0.115, 1.26, 0.02), Color(0.25, 0, 0))
+	dort.call(Vector3(-0.12, 1.22, 0.03), Vector3(0.12, 1.22, 0.03), Vector3(0.1, 1.34, 0.0), Vector3(-0.1, 1.34, 0.0), Color(0.5, 0, 0))
+	dort.call(Vector3(-0.17, 0.94, 0.04), Vector3(0.17, 0.94, 0.04), Vector3(0.14, 1.05, 0.04), Vector3(-0.14, 1.05, 0.04), Color(0.75, 0, 0))
+	for y in [-1.0, 1.0]:
+		dort.call(Vector3(y * 0.2, 0.98, 0.01), Vector3(y * 0.27, 0.9, 0.01), Vector3(y * 0.35, 0.72, 0.08), Vector3(y * 0.28, 0.74, 0.08), Color(0, 1, 0), Color(0.25, 1, 1))
+	return st.commit()
+
+var _r := [Color("#c8102e"), Color.WHITE, Color("#f2c230"), Color("#1a7a34")]
+# x<0 tarafındaki takım (a) ve x>0 tarafındaki (b): ana renk, ikinci renk
+func renk(a1: Color, a2: Color, b1: Color, b2: Color, kod_a := "", kod_b := ""):
+	_r = [a1, a2, b1, b2]
+	if kod_a != "": _kod = [kod_a, kod_b]
+	for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("a1", a1); m.set_shader_parameter("a2", a2); m.set_shader_parameter("b1", b1); m.set_shader_parameter("b2", b2)
+	for m in [duz_mat, isik_mat]: m.set_shader_parameter("kulup", a1)
+	_atlas_ciz()
+	for i in _bayrak.size():
+		var bm: ShaderMaterial = _bayrak[i].material_override; var sol: bool = tema != "notr" or _bayrak[i].global_position.x < 0.0
+		bm.set_shader_parameter("c1", a1 if sol else b1); bm.set_shader_parameter("c2", a2 if sol else b2)
+	for i in 2: if _e_kod.size() == 2: _e_kod[i].text = _kod[i]
+
+func _atlas_ciz():
+	for c in atlas_vp.get_children(): c.queue_free()
+	var L := [["SÜPER LİG", Color("#101a2c"), Color.WHITE], [_kod[0], _r[0], T_yazi(_r[0])], ["SAHA", Color("#12304a"), Color.WHITE], [_kod[1], _r[2], T_yazi(_r[2])],
+		["CANLI YAYIN", Color("#2a2f6b"), Color.WHITE], ["FUTBOL", Color("#0f4a33"), Color.WHITE], ["SAHA", Color("#0d1420"), Color("#9be15d")], ["SÜPER LİG", Color("#8f1d1d"), Color.WHITE]]
+	for s in 2:
+		for i in 8:
+			var z := ColorRect.new(); z.color = L[i][1]; z.position = Vector2(i * 256, s * 96); z.size = Vector2(256, 96); atlas_vp.add_child(z)
+			var y := T.yazi(L[i][0], 44 if s == 0 else 38, L[i][2], T.Y9); y.position = z.position; y.size = z.size; y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; y.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; y.clip_text = true; atlas_vp.add_child(y)
+	var gz := ColorRect.new(); gz.color = Color.BLACK; gz.position = Vector2(0, 192); gz.size = Vector2(2048, 96); atlas_vp.add_child(gz)
+	for i in 4:
+		var gy := T.yazi("GOOOL!", 76, Color.WHITE, T.Y9); gy.position = Vector2(i * 512, 192); gy.size = Vector2(512, 96); gy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; atlas_vp.add_child(gy)
+	atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+static func T_yazi(z: Color) -> Color: return Color("#10161d") if z.get_luminance() > 0.45 else Color.WHITE
+
+func _ekran_kur():
+	var z := ColorRect.new(); z.color = Color("#0a1220"); z.size = Vector2(512, 320); ekran_vp.add_child(z)
+	var u := ColorRect.new(); u.color = Color("#12304a"); u.size = Vector2(512, 64); ekran_vp.add_child(u)
+	var b := T.yazi("CANLI · SAHA", 34, Color.WHITE, T.Y9); b.size = Vector2(512, 64); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(b)
+	for i in 2:
+		var k := T.yazi(_kod[i], 52, Color.WHITE, T.Y9); k.position = Vector2(20 + i * 312, 86); k.size = Vector2(160, 70); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(k); _e_kod.append(k)
+	_e_skor = T.yazi("0 - 0", 96, Color("#ffd76a"), T.Y9); _e_skor.position = Vector2(0, 140); _e_skor.size = Vector2(512, 110); _e_skor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_skor)
+	_e_sure = T.yazi("00:00", 40, Color("#9be15d"), T.Y8); _e_sure.position = Vector2(0, 254); _e_sure.size = Vector2(512, 54); _e_sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_sure)
+
+func ekran_yaz(skor: String, sure: String):
+	if _e_skor == null or (_e_skor.text == skor and _e_sure.text == sure): return
+	_e_skor.text = skor; _e_sure.text = sure; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# Köşe bayrakları ve ön sıradaki sallanan dev bayraklar
+func _bayraklar():
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode cull_disabled, specular_disabled;\nuniform vec3 c1 : source_color = vec3(1.0,0.1,0.1);\nuniform vec3 c2 : source_color = vec3(1.0);\nuniform float faz = 0.0;\nvoid vertex(){ float u = UV.x; VERTEX.z += sin(u * 5.0 - TIME * 5.0 + faz) * 0.22 * u; VERTEX.y += sin(u * 3.0 - TIME * 4.0 + faz) * 0.12 * u; }\nvoid fragment(){ ALBEDO = UV.y < 0.5 ? c1 : c2; ROUGHNESS = 1.0; }"
+	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.85, 0.85, 0.85)
+	var Y := []
+	for x in [-20.0, -9.0, 9.0, 20.0]: Y.append(Vector3(-63.8, 3, x)); Y.append(Vector3(63.8, 3, x))
+	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))
+	for i in Y.size() + 4:
+		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
+		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
+		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 10; b.mesh = pm
+		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("faz", i * 1.7); b.material_override = m; add_child(b)
+		if kose: m.set_shader_parameter("c1", Color("#d8443a")); m.set_shader_parameter("c2", Color.WHITE)
+		else: _bayrak.append(b)
+
+# Coşku: gol/şut sonrası tribün zıplar, yavaşça durulur (taraf: -1 x<0, 1 x>0, 0 hepsi)
+func coskula(miktar: float, sure := 5.0, taraf := 0.0):
+	_cosku = clampf(miktar, 0.15, 1.0); _cosku_t = sure
+	for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", taraf)
+
+func gol(ac: bool, renk_ := Color.WHITE):
+	for m in led_mat: m.set_shader_parameter("gol", 1.0 if ac else 0.0); m.set_shader_parameter("gol_renk", renk_)
+
+func _process(dt):
+	if _cosku_t > 0.0:
+		_cosku_t -= dt
+		if _cosku_t <= 0.0: _cosku = 0.15; gol(false); for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)

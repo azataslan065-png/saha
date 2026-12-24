@@ -1,7 +1,7 @@
 shader_type spatial;
 // Çim: biçilmiş şeritler + gürültü + saha çizgileri (dünya koordinatından, kenar yumuşatmalı).
-uniform vec3 acik = vec3(0.16, 0.36, 0.13);
-uniform vec3 koyu = vec3(0.125, 0.30, 0.105);
+uniform vec3 acik = vec3(0.056, 0.335, 0.075);
+uniform vec3 koyu = vec3(0.038, 0.235, 0.052);
 uniform float islak = 0.0;   // yağmurda koyu ve parlak çim
 uniform float kar = 0.0;     // karla kaplı zemin: lekeli kar örtüsü, yer yer çim; çizgiler soluk yeşil
 varying vec3 dunya;
@@ -12,7 +12,7 @@ float gur(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
 float cizgi(float d, float w){ float a = fwidth(d) * 1.2; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
 void fragment(){
 	vec2 p = dunya.xz;
-	float serit = mod(floor((p.x + 52.5) / 5.25), 2.0);
+	float serit = mod(floor((p.x + 52.5) / 7.5), 2.0);
 	vec3 c = mix(acik, koyu, serit);
 	c *= 0.90 + 0.14 * gur(p * 0.35) + 0.06 * gur(p * 3.1);
 	float w = 0.06;

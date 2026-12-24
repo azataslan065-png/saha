@@ -208,9 +208,9 @@ func _dunya():
 	sky.sky_material = sm; env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.75
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.05; env.tonemap_white = 6.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0   # eski görünüm: renkler ton eşlemesiz (Three.js)
 	env.glow_enabled = true; env.glow_intensity = 0.25; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.2
-	env.adjustment_enabled = true; env.adjustment_saturation = 0.98; env.adjustment_contrast = 1.04
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.0; env.adjustment_contrast = 1.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	cevre = env; gok_mat = sm
 	gunes = DirectionalLight3D.new()
@@ -251,66 +251,20 @@ func _kutu(boyut: Vector3, yer: Vector3, mat: Material, golge := true, aci := Ve
 	if not golge: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m); return m
 
+var stadyum   # scripts/stadyum.gd: saha.html'in 5 stadı
 func _stadyum():
-	var beton := _malzeme(Color(0.36, 0.38, 0.42), 0.95)
-	var koltuk := _malzeme(Color(0.55, 0.1, 0.12), 0.8)
-	# tribünler: 4 yan, eğimli
-	var yanlar := [
-		[Vector3(0, 0, -SAHA_Z - 7), 130.0, 0.0],
-		[Vector3(-SAHA_X - 8, 0, 0), 82.0, 90.0],
-		[Vector3(SAHA_X + 8, 0, 0), 82.0, -90.0],
-	]
-	var kalabalik := MultiMesh.new()
-	kalabalik.transform_format = MultiMesh.TRANSFORM_3D
-	kalabalik.use_colors = true
-	var kisi := BoxMesh.new(); kisi.size = Vector3(0.48, 0.62, 0.36)
-	kalabalik.mesh = kisi
-	var yerler := []
-	for y in yanlar:
-		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(y[2])), y[0])
-		var eg := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(y[1], 1.0, 26.0); eg.mesh = b
-		eg.material_override = koltuk
-		eg.transform = t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-28)), Vector3(0, 6.0, -11.5))
-		eg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(eg)
-		var arka := MeshInstance3D.new(); var b2 := BoxMesh.new(); b2.size = Vector3(y[1], 16.0, 2.0); arka.mesh = b2
-		arka.material_override = beton; arka.transform = t * Transform3D(Basis(), Vector3(0, 8.0, -24.0)); add_child(arka)
-		var cati := MeshInstance3D.new(); var b3 := BoxMesh.new(); b3.size = Vector3(y[1], 0.6, 16.0); cati.mesh = b3
-		cati.material_override = _malzeme(Color(0.85, 0.87, 0.9), 0.6)
-		cati.transform = t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(8)), Vector3(0, 17.0, -17.0)); add_child(cati)
-		# LED reklam panosu
-		var led := MeshInstance3D.new(); var b4 := BoxMesh.new(); b4.size = Vector3(y[1] - 14.0, 0.9, 0.25); led.mesh = b4
-		led.material_override = _malzeme(Color(0.1, 0.35, 0.75), 0.4, 0.55)
-		led.transform = t * Transform3D(Basis(), Vector3(0, 0.45, 2.5)); add_child(led)
-		var sira := 20; var sutun := int(y[1] / 0.62)
-		for r in sira:
-			for c in sutun:
-				if randf() < 0.12: continue
-				var lx: float = -y[1] / 2.0 + 0.31 + c * 0.62 + randf_range(-0.08, 0.08)
-				var ld := 1.0 + r * 1.12
-				var yuk := 1.6 + ld * tan(deg_to_rad(28)) * 1.0
-				yerler.append([t * Transform3D(Basis(Vector3.UP, randf_range(-0.2, 0.2)), Vector3(lx, yuk + 0.3, -ld)), r])
-	kalabalik.instance_count = yerler.size()
-	var renkler := [Color(0.85, 0.12, 0.12), Color(0.95, 0.95, 0.95), Color(0.12, 0.25, 0.75), Color(0.2, 0.2, 0.22), Color(0.95, 0.8, 0.2)]
-	for i in yerler.size():
-		kalabalik.set_instance_transform(i, yerler[i][0])
-		var c: Color = renkler[0 if randf() < 0.45 else (2 if randf() < 0.5 else randi() % renkler.size())]
-		kalabalik.set_instance_color(i, c.darkened(randf_range(0.0, 0.35)))
-	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = kalabalik
-	var km := StandardMaterial3D.new(); km.vertex_color_use_as_albedo = true; km.roughness = 0.9
-	mmi.material_override = km; mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-	# ışık kuleleri
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			var kule := _kutu(Vector3(0.8, 34, 0.8), Vector3(sx * (SAHA_X + 14), 17, sz * (SAHA_Z + 16)), beton)
-			kule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_kutu(Vector3(5, 3, 0.6), Vector3(sx * (SAHA_X + 14), 34.5, sz * (SAHA_Z + 16)), _malzeme(Color(1, 0.98, 0.9), 0.3, 2.5), false)
-	# kamera tarafı: tribün yok (yayın kamerası burada); LED pano ve alçak duvar
-	var led_y := MeshInstance3D.new(); var bl := BoxMesh.new(); bl.size = Vector3(116.0, 0.9, 0.25); led_y.mesh = bl
-	led_y.material_override = _malzeme(Color(0.1, 0.35, 0.75), 0.4, 0.55); led_y.position = Vector3(0, 0.45, SAHA_Z + 4.5); led_y.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(led_y)
-	# saha kenarı koyu zemin
-	_kutu(Vector3(170, 0.1, 6), Vector3(0, -0.04, SAHA_Z + 6.5), _malzeme(Color(0.13, 0.3, 0.12), 1.0), false)
+	stadyum = preload("res://scripts/stadyum.gd").new(); add_child(stadyum)
+	var ta := ""
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--stat="): ta = a.substr(7)
+	if ta != "": stadyum.kur(ta)
+
+# Maçın stadı (saha.html stadyumTemaBelirle): lig maçında ev sahibinin stadı, rastgele maçta seçilen, arkadaş maçında tarafsız
+func _stat_uygula(tema: String, konuk_ev := false):
+	if stadyum == null: return
+	stadyum.kur(tema)
+	var a: Array = _boya_renk[1]; var b: Array = _boya_renk[-1]
+	if tema != "notr" and konuk_ev: stadyum.renk(b[0], b[1], a[0], a[1], hud.kod[1] if hud else "", hud.kod[0] if hud else "")
+	else: stadyum.renk(a[0], a[1], b[0], b[1], hud.kod[0] if hud else "", hud.kod[1] if hud else "")
 
 func _kaleler():
 	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
@@ -502,6 +456,7 @@ func _gol_say(atan: int, son):
 	set_meta("gol_yiyen", -atan)
 	hud.goster("GOL!", 3.0)
 	ses.duduk(false); ses.tribun(0.28, 4.5); ses.olay("gol", atan == 1)
+	if stadyum: stadyum.coskula(1.0, 6.0, float(-atan) if stadyum.tema == "notr" else 0.0); stadyum.gol(true, _boya_renk[atan][0])
 	if atan == 1: ses.tezahurat(true)
 	if son != null and son.takim == atan:
 		istat[atan].isabet += 1
