@@ -23,13 +23,13 @@ static func takim_temasi(ad: String) -> String:   # saha.html _stadTakimTema
 	return "notr"
 
 func _ready():
-	ag = MeshInstance3D.new(); ag.rotation.y = PI; ag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ag)
+	ag = MeshInstance3D.new(); ag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ag)
 	duz_mat = _renk_mat(false); isik_mat = _renk_mat(true)
 	atlas_vp = SubViewport.new(); atlas_vp.size = Vector2i(2048, 288); atlas_vp.disable_3d = true; atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(atlas_vp)
 	ekran_vp = SubViewport.new(); ekran_vp.size = Vector2i(512, 320); ekran_vp.disable_3d = true; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(ekran_vp)
 	_ekran_kur(); _bayraklar(); kur("notr")
-	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, 2.42, -34.42); add_child(ty)
-	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, 2.42, -34.45); add_child(tz)
+	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, 2.42, 34.42); ty.rotation.y = PI; add_child(ty)
+	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, 2.42, 34.45); tz.rotation.y = PI; add_child(tz)
 
 # YEDEK KULÜBESİ: iki kulübede oturan yedekler + teknik ekip (saha.html KULUBE). Duruş bir kez verilir, hareket etmez; düşük kalitede çizilmez.
 var _oturan := []
@@ -40,7 +40,7 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 		var n: int = mini(int(sayilar.get(t, 5)), 7)
 		for i in n + 2:
 			var ekip := i == 0 or i == n + 1; var m := sahne.instantiate(); add_child(m); _oturan.append(m)
-			m.position = Vector3(-t * 12.0 + (i - (n + 1) / 2.0) * 1.05, -0.42, -38.6); 
+			m.position = Vector3(-t * 12.0 + (i - (n + 1) / 2.0) * 1.05, -0.42, 38.6); m.rotation.y = PI
 			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -209,7 +209,7 @@ func _bayraklar():
 	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.85, 0.85, 0.85)
 	var Y := []
 	for x in [-20.0, -9.0, 9.0, 20.0]: Y.append(Vector3(-63.8, 3, x)); Y.append(Vector3(63.8, 3, x))
-	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))
+	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))   # yalnız karşı tribün: bu yanda kameranın önünü kapatır
 	for i in Y.size() + 4:
 		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
 		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)

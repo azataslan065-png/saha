@@ -2,8 +2,8 @@
 # maç sonu sevinci / üzüntüsü. "Geç" ile atlanır. Tören sürerken oyun döngüsü çalışmaz; yalnız oyuncular ve kamera yürür.
 extends Node
 const T := preload("res://scripts/tema.gd")
-const AGIZ := -34.9      # tünelin sahaya açılan ağzı (uzak taç çizgisi)
-const IC := -38.9        # oyuncuların çıktığı iç nokta
+const AGIZ := 34.9       # tünelin sahaya açılan ağzı: ana tribün / yayın kamerası tarafı (saha.html SAHA_YAN = 1)
+const IC := 38.9        # oyuncuların çıktığı iç nokta
 var ana
 var aktif := false
 var tur := ""
@@ -46,7 +46,7 @@ func basla(tur_: String, bitis_: Callable, kaz := 0):
 		o.serbest = true; o.kilit = 0.0; o.kayiyor = 0.0; o.dalis = 0.0; o.kos = false
 		if tur in ["giris", "ikinci"]:
 			k.gec = 0.6 + (sira >> 1) * (0.3 if tur == "ikinci" else 0.45); sira += 1
-			o.position = Vector3(k.kol, 0, IC); o.rotation.y = 0.0; o.hiz = Vector3.ZERO; o.visible = false
+			o.position = Vector3(k.kol, 0, IC); o.rotation.y = PI; o.hiz = Vector3.ZERO; o.visible = false
 			k["isinma"] = Vector3(k.hedef.x * 0.55 + randf_range(-2, 2), 0, k.hedef.z * 0.7 + randf_range(-2, 2)); k["yon"] = 1.0 if randf() < 0.5 else -1.0
 		else:
 			k.gec = randf() * 1.2
@@ -60,9 +60,9 @@ func basla(tur_: String, bitis_: Callable, kaz := 0):
 	if ana.stadyum: ana.stadyum.coskula(0.7 if tur in ["giris", "son"] else 0.3, 9.0)
 
 func _kamera_hedef() -> Array:
-	if (faz == "cikis" and t < 7.0) or faz == "donus" or (faz == "son" and kazanan == 0): return [Vector3(9, 6.5, -17), Vector3(0, 1.3, -32)]
-	if faz == "son": return [Vector3(kutlamaX * 0.55, 7, 6), Vector3(kutlamaX, 1.4, 0)]
-	return [Vector3(0, 24, 44), Vector3(0, 0, -4)]
+	if (faz == "cikis" and t < 7.0) or faz == "donus" or (faz == "son" and kazanan == 0): return [Vector3(9, 6.5, 17), Vector3(0, 1.3, 32)]
+	if faz == "son": return [Vector3(kutlamaX * 0.55, 7, -6), Vector3(kutlamaX, 1.4, 0)]
+	return [Vector3(0, 24, -44), Vector3(0, 0, 4)]
 
 func _yuru(o, h: Vector3, hiz: float, dt: float) -> float:
 	var d := Vector3(h.x - o.position.x, 0, h.z - o.position.z); var u := d.length()
@@ -83,7 +83,7 @@ func adim(dt: float):
 				o.visible = true
 				if not k.agiz:
 					hepsi = false
-					if _yuru(o, Vector3(k.kol, 0, AGIZ + 1.5), 2.8, dt) < 0.5: k.agiz = true
+					if _yuru(o, Vector3(k.kol, 0, AGIZ - 1.5), 2.8, dt) < 0.5: k.agiz = true
 				elif _yuru(o, k.isinma if tur == "giris" else k.hedef, 5.8 if tur == "giris" else 6.6, dt) > 0.6: hepsi = false
 			"isinma":
 				var f := fmod(fazT + k.sn, 2.6) / 2.6
@@ -102,7 +102,7 @@ func adim(dt: float):
 					hepsi = false
 					var hz: float = 1.9 if tur == "son" else 3.4
 					if not k.agiz:
-						if _yuru(o, Vector3(k.kol, 0, AGIZ + 1.2), hz, dt) < 0.6: k.agiz = true
+						if _yuru(o, Vector3(k.kol, 0, AGIZ - 1.2), hz, dt) < 0.6: k.agiz = true
 					elif _yuru(o, Vector3(k.kol, 0, IC), hz, dt) < 0.5: k.bitti = true; o.visible = false
 	match faz:
 		"cikis":
