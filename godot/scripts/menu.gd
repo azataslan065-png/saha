@@ -646,7 +646,7 @@ func _antrenman() -> Control:
 	var maclar := HBoxContainer.new(); maclar.add_theme_constant_override("separation", 12); v.add_child(maclar)
 	maclar.add_child(_kart("Rastgele maç", "Ligden rastgele bir rakiple maç", true, func(): emit_signal("mac_baslat", "rastgele")))
 	maclar.add_child(_kart("Serbest maç", "Kendi 11'inle, antrenman takımına karşı", true, func(): emit_signal("mac_baslat", "serbest")))
-	v.add_child(_kart("Kontrol eğitimi", "Adım adım hareket, koşu, pas, çalım, şut, aşırtma, duran top", false, Callable()))
+	v.add_child(_kart("Kontrol eğitimi", "Adım adım hareket, koşu, pas, çalım, şut, aşırtma, duran top", true, func(): emit_signal("mac_baslat", "ant:egitim")))
 	# saha.html ANTRENMANLAR / ANT_GRUPLAR (açıklamalar aynen); açık olanlar çalışır, diğerleri sonraki adımlarda
 	var A := {"sut": ["Şut", "Kaleciyle karşı karşıya, ceza sahası çevresinden"], "serbest": ["Serbest vuruş", "Baraj kurulu, farklı mesafelerden"],
 		"korner": ["Korner", "Köşe vuruşu ve ceza sahasında toplanma"], "penalti": ["Penaltı vuruşu", "Noktadan, kaleciye karşı"], "kurtaris": ["Penaltı kurtarma", "Kaleyi sen korursun"],

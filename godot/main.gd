@@ -167,6 +167,10 @@ func _ready():
 			if a == "--teklif-sor": menu._teklif_sor("m4")
 			if a == "--bildir": _bildir("⚖ Açık artırmayı kazandın: Doğan (1.150 SL)")
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
+			if a == "--egitim":   # test: kontrol eğitimini aç (--egitim-adim=N ile N. adıma atla)
+				set_meta("egt_test", true); _mac_baslat("ant:egitim")
+				for b in OS.get_cmdline_user_args():
+					if b.begins_with("--egitim-adim="): EGT.i = int(b.substr(14)); _egt_adim_kur()
 			if a.begins_with("--ant="): set_meta("test_ant", true); _mac_baslat("ant:" + a.substr(6))
 			if a == "--ikinci-yari-otomatik": set_meta("ikinci_oto", true)
 			if a == "--durum-yaz": set_meta("dyaz", 0)
@@ -632,6 +636,7 @@ func _physics_process(dt: float):
 		for q in ev:
 			if not q.dis: _oyist(q, "sn", dt)
 	if ant_tur in HRK_TURLER: _hrk_adim(dt)
+	elif ant_tur == "egitim": _egt_adim(dt)
 	elif ant_tur != "": _ant_adim(dt)
 	elif not PEN.is_empty(): _pen_atis_adim(dt)
 	_kamera(dt)
@@ -739,6 +744,7 @@ func _oyuncu_degistir():
 # ───────────────────────── VURUŞLAR ─────────────────────────
 func _pas(o, yon: Vector3, tur := ""):
 	if ant_tur == "pasAlis": _hrk_pas_ver(o, yon); return
+	if o == kontrol: _egt_olay("pas")
 	var bak: Vector3 = yon.normalized() if yon.length() > 0.2 else o.ileri()
 	var takim = ev if o.takim == 1 else dep
 	var en = null; var ep := -1e9
@@ -797,6 +803,7 @@ func _pas(o, yon: Vector3, tur := ""):
 	top.vur(v, Vector3.ZERO, o)
 
 func _sut(o, guc: float, yon: Vector3, tam_yardim := false, tur := "normal"):
+	if o == kontrol: _egt_olay("sut"); _egt_olay(tur)
 	var hx: float = SAHA_X * hy(o.takim)
 	var sapma: float = (2.0 - (zor_kat if o.takim == -1 else 1.0)) * 1.2   # saha.html: sapma = (2 - zorKat) · 1,2
 	var ai_sap: float = (randf() - 0.5) * Top.KALE_YARI * sapma * (1.35 - o.nIsb * 0.7)   # isabet niteliği
@@ -1163,6 +1170,7 @@ func _kamera(dt: float):
 	# Yayın kamerası (adım 3): tribünde (taç çizgisinin DIŞINDA, z≈46), topu yumuşak izler, hücum yönünde önden boşluk bırakır.
 	# Top yakın taç çizgisine (kameraya doğru) geldikçe kamera yükselir ve geri çekilir; top ve oyuncular kadrajda kalır.
 	var tp: Vector3 = top.position
+	if ant_tur == "egitim" and kontrol != null and not EGT.is_empty() and EGT.get("hedef") != null: tp = (kontrol.position + EGT.hedef) * 0.5   # eğitimde hareket/koşu: oyuncu ve hedef halkası kadrajda
 	var yon := 0.0
 	if top.sahip != null: yon = hy(top.sahip.takim)
 	elif top.son_dokunan != null and top.hiz.length() > 3.0: yon = sign(top.hiz.x)
@@ -1390,6 +1398,12 @@ func _giristen_sonra():
 	await veri.kayit_oku()
 	_menu_goster()
 	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
+	# kontrol eğitimi ilk girişte bir kez önerilir (saha.html egitimOner)
+	if not ayarlar.al("egitimGoruldu", false) and menu:
+		ayarlar.yaz("egitimGoruldu", true)
+		await get_tree().create_timer(1.2).timeout
+		if menu and await menu._onay("Kontrol eğitimi", [], "Kontrolleri birkaç dakikada, oynayarak öğrenmek ister misin? (Sonra Antrenman > Kontrol eğitimi'nden de açabilirsin.)", "Başla"):
+			_mac_baslat("ant:egitim")
 
 # ───────────────────────── MENÜ (adım 6) ─────────────────────────
 func _menu_goster():
@@ -1443,7 +1457,8 @@ func _mac_baslat(tur: String):
 	if ant == "": ses.mac_onu()
 	_baslama_vurusu(-1)
 	oyun_acik = true
-	if ant in HRK_TURLER: _hrk_basla(ant)
+	if ant == "egitim": _egt_basla()
+	elif ant in HRK_TURLER: _hrk_basla(ant)
 	elif ant != "": _ant_basla(ant)
 	else: get_tree().create_timer(2.6).timeout.connect(func(): _s("basla"))
 
@@ -1994,6 +2009,7 @@ func _mac_sonu_paneli():
 	_ekran().mac_sonu()
 
 func _mactan_cik():
+	if ant_tur == "egitim": _egt_temizle()
 	ant_tur = ""
 	_hrk_temizle(); HRK = {}
 	_panel_kapat()
@@ -3700,6 +3716,7 @@ func _kaleci_cik():
 # ÇALIM (saha.html beceri): yön yoksa dönerek geçer (roulette), geri çekersen topuk, yana makas; önündeki rakipleri bir kez geçme şansı
 func _beceri(p, yon: Vector3):
 	if p.mevki == "K" or p.has_meta("beceri") or float(p.get_meta("bcd", 0.0)) > _zaman(): return
+	if p == kontrol: _egt_olay("beceri")
 	var f: Vector3 = p.ileri()
 	var tur := "roulette"; var yan := Vector3.ZERO
 	if yon.length() > 0.3:
@@ -4521,3 +4538,214 @@ func _hava_gecis_adim(dt: float):
 func _konuk_hava(hv: String):
 	if hv == "" or not HAVALAR.has(hv) or hv == _hava_aktif() or not HG.is_empty(): return
 	_hava_gecis_baslat(_hava_aktif(), hv)
+
+# ═════════ KONTROL EĞİTİMİ (saha.html EGT / EGT_ADIM / egtAdimKur / egtAdim / egtKartCiz) ═════════
+# Antrenman > Kontrol eğitimi (ilk girişte bir kez önerilir). Rakipsiz sahada adım adım: hareket, koşu, pas, çalım, şut, aşırtma, duran top.
+# Yazılar kullanılan kontrole göre (dokunmatik / klavye / kol). Yalnız öğretilen tuş ve öncekiler görünür, yeni tuş nabızla vurgulanır;
+# skorbord ve hakemler gizli. Hedef halkayla gösterilir; her adım "Atla" ile geçilir. Şutta atıcı seçilen noktada topun başında bekler.
+const EGT_ADIM := [
+	{"k": "hareket", "bas": "Hareket", "dok": "Sol alttaki yön çubuğunu sürükle; oyuncunu yeşil halkaya götür.", "kla": "W A S D ya da ok tuşlarıyla oyuncunu yeşil halkaya götür.", "kol": "Sol çubukla oyuncunu yeşil halkaya götür."},
+	{"k": "kos", "bas": "Koşu", "dok": "Koş düğmesini basılı tutarak yeni halkaya koş. Halka bar bitse de koşu sürer (biraz yavaşlar).", "kla": "Shift basılıyken yeni halkaya koş.", "kol": "RT basılıyken yeni halkaya koş."},
+	{"k": "pas", "bas": "Pas", "dok": "Top ayağında. Pas düğmesine dokun; yön çubuğuyla pasın yönünü seçebilirsin.", "kla": "Top ayağında. K ile pas ver; yön tuşuyla pasın yönünü seç.", "kol": "Top ayağında. A ile pas ver; sol çubukla yön seç."},
+	{"k": "calim", "bas": "Çalım", "dok": "Top ayağındayken \"Müdahale\" düğmesi \"Çalım\" olur. Dokun: yön yoksa dönerek geçer, geri çekersen topuk, yana makas.", "kla": "Top ayağındayken L ile çalım at: yön yoksa dönerek geçer, geri çekersen topuk, yana makas.", "kol": "Top ayağındayken X ile çalım at."},
+	{"k": "sut", "bas": "Şut", "dok": "Atıcı topun başında bekliyor. Yeri ‹ › ile, atıcıyı ⇄ ile seç ya da topu sürüp istediğin yerden vur. Şut düğmesini basılı tutup bırak (uzun basmak = güç).", "kla": "Atıcı topun başında bekliyor. Yeri ‹ › ile, atıcıyı ⇄ ile seç. J'yi basılı tutup bırak (uzun basmak = güç).", "kol": "Atıcı topun başında bekliyor. B'yi basılı tutup bırak (uzun basmak = güç)."},
+	{"k": "asirtma", "bas": "Aşırtma ve plase", "dok": "Şut düğmesine bas, parmağını YUKARI kaydırıp bırak: top kalecinin üstünden aşar. (Yana kaydırmak plase şuttur.)", "kla": "Q ile aşırtma şut dene. (Shift + J plase şuttur.)", "kol": "LB + B ile aşırtma şut dene."},
+	{"k": "duran", "bas": "Duran top", "dok": "Korner sende. Oyuncu topun arkasında durur; yön çubuğuyla nişan al, Pas ya da Şut ile kullan.", "kla": "Korner sende. Yön tuşuyla nişan al, K ya da J ile kullan.", "kol": "Korner sende. Sol çubukla nişan al, A ya da B ile kullan."},
+	{"k": "son", "bas": "Tebrikler!", "dok": "Temel kontrolleri öğrendin. Savunmada: Müdahale ile top kap, Kay ile kayarak müdahale, rakip kalene yaklaşınca Pas düğmesi \"Kaleci\" olur.", "kla": "Temel kontrolleri öğrendin. Savunmada müdahale ve kayarak müdahale; rakip kalene yaklaşınca pas tuşu kaleciyi çıkarır.", "kol": "Temel kontrolleri öğrendin. Savunmada X müdahale, Y kayarak müdahale."},
+]
+const EGT_TUS := {"hareket": ["stick"], "kos": ["kos"], "pas": ["pas"], "calim": ["mud"], "sut": ["sut"], "asirtma": ["sut"], "duran": ["pas", "sut"]}
+const EGT_SUT_KONUM := [[11.0, 0.0, "Penaltı noktası"], [17.0, -7.0, "Ceza sahası sol"], [17.0, 7.0, "Ceza sahası sağ"], [21.0, 0.0, "Ceza yayı"],
+	[12.0, -15.0, "Sol açı"], [12.0, 15.0, "Sağ açı"], [26.0, -10.0, "Uzaktan sol"], [30.0, 3.0, "30 metre"]]
+var EGT := {}
+var _egt_halka: MeshInstance3D
+var _egt_kart: PanelContainer
+
+func _egt_olay(k: String):
+	if ant_tur == "egitim" and not EGT.is_empty(): EGT.olay[k] = true
+
+func _egt_girdi() -> String:
+	if Input.get_connected_joypads().size() > 0 and hud._joy_id == -1: return "kol"
+	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"): return "dok"
+	return "kla"
+
+func _egt_basla():
+	ant_tur = "egitim"
+	EGT = {"i": 0, "t": 0.0, "ok": false, "okT": 0.0, "olay": {}, "sutK": 3, "sutO": -1, "sutBekle": false, "kostu": false}
+	for q in dep:
+		if q.mevki != "K": _hrk_gizle(q)
+	if hakem: for h in [hakem] + yan_hakemler: h.visible = false
+	hud.skor_gizli = true
+	durum = "oyun"
+	_egt_adim_kur()
+
+func _egt_kilit():   # kontrol dışındaki takım arkadaşları yerinde bekler (topu kovalamaz)
+	for o in ev:
+		if o == kontrol or o.dis: o.remove_meta("hrk_kilit")
+		elif not o.has_meta("hrk_kilit"): o.set_meta("hrk_kilit", o.position)
+
+func _egt_adim_kur():
+	if EGT.i >= EGT_ADIM.size(): _egt_bitir(true); return
+	var A: Dictionary = EGT_ADIM[EGT.i]
+	EGT.t = 0.0; EGT.ok = false; EGT.olay = {}; EGT.sutBekle = false; EGT.kostu = false; EGT.hedef = null
+	for o in ev: o.remove_meta("hrk_kilit")
+	if durum != "oyun": durum = "oyun"
+	var c = kontrol if kontrol != null and kontrol.mevki != "K" else ev[5]
+	kontrol = c
+	match A.k:
+		"hareket":
+			_hrk_goster(c, Vector3(-10, 0, 0), Vector3.RIGHT); _egt_top_uzak(); EGT.hedef = Vector3(2, 0, 9)
+		"kos":
+			_egt_top_uzak(); EGT.hedef = Vector3(clampf(c.position.x + 22.0, -40.0, 40.0), 0, -8)
+		"pas", "calim":
+			_hrk_goster(c, Vector3(-5, 0, 0), Vector3.RIGHT)
+			top.sahip = null; top.position = Vector3(-4.4, Top.R, 0); top.hiz = Vector3.ZERO; top.son_dokunan = c; _son_d = c
+		"sut", "asirtma": _egt_sut_kur()
+		"duran":
+			_duran_baslat("korner", 1, Vector3(SAHA_X - 0.6, 0, SAHA_Z - 0.6)); EGT.duran = true
+	_egt_halka_koy(EGT.hedef)
+	_egt_kilit()
+	_egt_tuslar()
+	_egt_kart_ciz()
+
+func _egt_top_uzak():
+	top.sahip = null; top.position = Vector3(-30, Top.R, 20); top.hiz = Vector3.ZERO
+
+func _egt_sut_kur():
+	var l := ev.filter(func(q): return q.mevki != "K" and not q.dis)
+	if l.is_empty(): return
+	if EGT.sutO < 0 or EGT.sutO >= l.size(): EGT.sutO = maxi(0, l.find(kontrol))
+	var c = l[EGT.sutO % l.size()]
+	var K: Array = EGT_SUT_KONUM[EGT.sutK % EGT_SUT_KONUM.size()]
+	if EGT_ADIM[EGT.i].k == "asirtma" and K[0] < 16.0: K = EGT_SUT_KONUM[3]
+	for o in ev: o.remove_meta("hrk_kilit")
+	kontrol = c
+	var bx: float = SAHA_X - K[0]; var bz: float = K[1]
+	_hrk_top_basina(c, bx, bz, SAHA_X - bx, -bz)
+	for q in dep:
+		if q.mevki == "K": q.position = Vector3(SAHA_X - (9.0 if EGT_ADIM[EGT.i].k == "asirtma" else 1.2), 0, 0); q.hiz = Vector3.ZERO; q.dalis = 0.0
+	EGT.sutBekle = true; EGT.sutAd = K[2]
+	_egt_kilit()
+
+func egt_sut_konum(y: int):
+	EGT.sutK = (int(EGT.sutK) + y + EGT_SUT_KONUM.size()) % EGT_SUT_KONUM.size(); _egt_sut_kur(); _egt_kart_ciz()
+
+func egt_sut_oyuncu():
+	var n: int = ev.filter(func(q): return q.mevki != "K" and not q.dis).size()
+	EGT.sutO = (int(EGT.sutO) + 1) % maxi(1, n); _egt_sut_kur(); _egt_kart_ciz()
+
+func _egt_halka_koy(h):
+	if _egt_halka == null:
+		_egt_halka = MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 1.1; t.outer_radius = 1.55; t.rings = 40
+		_egt_halka.mesh = t; _egt_halka.scale = Vector3(1, 0.04, 1)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#7ee08a"); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.85
+		_egt_halka.material_override = m; _egt_halka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_egt_halka)
+	_egt_halka.visible = h != null
+	if h != null: _egt_halka.position = Vector3(h.x, 0.03, h.z)
+
+# yalnız öğretilen ve önceki tuşlar görünür; yeni tuş vurgulanır (son adımda hepsi)
+func _egt_tuslar():
+	var A: Dictionary = EGT_ADIM[EGT.i]
+	if A.k == "son": hud.egt_gorunur = null; hud.egt_vurgu = []; return
+	var g := []
+	for i in EGT.i + 1:
+		for t in EGT_TUS.get(EGT_ADIM[i].k, []): if not g.has(t): g.append(t)
+	hud.egt_gorunur = g
+	hud.egt_vurgu = [] if EGT.ok else EGT_TUS.get(A.k, [])
+
+func _egt_kart_ciz():
+	if _egt_kart == null:
+		_egt_kart = PanelContainer.new()
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.06, 0.09, 0.9); sb.set_corner_radius_all(14); sb.set_content_margin_all(14)
+		sb.border_color = Color(0.61, 0.88, 0.36, 0.5); sb.set_border_width_all(1)
+		_egt_kart.add_theme_stylebox_override("panel", sb)
+		_egt_kart.anchor_left = 0.5; _egt_kart.anchor_right = 0.5; _egt_kart.offset_left = -290; _egt_kart.offset_right = 290; _egt_kart.offset_top = 12
+		_egt_kart.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		hud.get_parent().add_child(_egt_kart)
+	for c in _egt_kart.get_children(): c.queue_free()
+	_egt_kart.visible = true
+	var A: Dictionary = EGT_ADIM[EGT.i]
+	var n := EGT_ADIM.size() - 1
+	var son: bool = A.k == "son"
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _egt_kart.add_child(v)
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 10); v.add_child(ust)
+	var bl := Label.new(); bl.text = "KONTROL EĞİTİMİ"; bl.add_theme_font_size_override("font_size", 13); bl.add_theme_color_override("font_color", Color(0.61, 0.88, 0.36)); ust.add_child(bl)
+	var pb := ProgressBar.new(); pb.max_value = n; pb.value = mini(EGT.i, n); pb.show_percentage = false; pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pb.custom_minimum_size = Vector2(0, 8); pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var f1 := StyleBoxFlat.new(); f1.bg_color = Color(0.61, 0.88, 0.36); f1.set_corner_radius_all(4); pb.add_theme_stylebox_override("fill", f1)
+	var b1 := StyleBoxFlat.new(); b1.bg_color = Color(1, 1, 1, 0.12); b1.set_corner_radius_all(4); pb.add_theme_stylebox_override("background", b1)
+	ust.add_child(pb)
+	var sl := Label.new(); sl.text = "%d/%d" % [n if son else EGT.i + 1, n]; sl.add_theme_font_size_override("font_size", 13); ust.add_child(sl)
+	var bas := Label.new(); bas.text = ("✓ " if EGT.ok else "") + String(A.bas); bas.add_theme_font_size_override("font_size", 22)
+	bas.add_theme_color_override("font_color", Color("#7ee08a") if EGT.ok else Color.WHITE); v.add_child(bas)
+	var y := Label.new(); y.text = String(A.get(_egt_girdi(), A.dok)); y.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	y.add_theme_font_size_override("font_size", 15); y.add_theme_color_override("font_color", Color(1, 1, 1, 0.82)); y.custom_minimum_size = Vector2(530, 0); v.add_child(y)
+	var dug := func(m: String, f: Callable, ana := false) -> Button:
+		var b := Button.new(); b.text = m; b.custom_minimum_size = Vector2(0, 40); b.focus_mode = Control.FOCUS_NONE
+		var st := StyleBoxFlat.new(); st.bg_color = Color(0.61, 0.88, 0.36, 0.92) if ana else Color(1, 1, 1, 0.1); st.set_corner_radius_all(10); st.set_content_margin_all(8)
+		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, st)
+		b.add_theme_color_override("font_color", Color("#06140b") if ana else Color.WHITE); b.add_theme_color_override("font_hover_color", Color("#06140b") if ana else Color.WHITE)
+		b.pressed.connect(f); return b
+	if (A.k == "sut" or A.k == "asirtma") and not EGT.ok:
+		var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 8); v.add_child(sh)
+		sh.add_child(dug.call("‹", func(): egt_sut_konum(-1)))
+		var ka := Label.new(); ka.text = String(EGT.get("sutAd", "Konum")); ka.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ka.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ka.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sh.add_child(ka)
+		sh.add_child(dug.call("›", func(): egt_sut_konum(1)))
+		sh.add_child(dug.call("⇄ " + (String(kontrol.ad).split(" ")[-1] if kontrol != null and String(kontrol.ad) != "" else "Oyuncu"), func(): egt_sut_oyuncu()))
+	var dh := HBoxContainer.new(); dh.add_theme_constant_override("separation", 8); dh.alignment = BoxContainer.ALIGNMENT_END; v.add_child(dh)
+	if son: dh.add_child(dug.call("✓ Bitir", func(): _egt_bitir(true), true))
+	else:
+		dh.add_child(dug.call("Atla ›", func(): EGT.i += 1; _egt_adim_kur()))
+		dh.add_child(dug.call("Çık", func(): _egt_bitir(false)))
+
+func _egt_adim(dt: float):
+	if EGT.is_empty(): return
+	if hakem: for h in [hakem] + yan_hakemler: h.visible = false
+	var A: Dictionary = EGT_ADIM[EGT.i]
+	if A.k == "son": return
+	EGT.t += dt
+	_egt_kilit()
+	if EGT.sutBekle:
+		if hud.joy.length() > 0.35 or EGT.olay.has("sut") or top.sahip != kontrol and top.hiz.length() > 0.5: EGT.sutBekle = false
+		elif top.sahip == null and kontrol != null and top.position.distance_to(kontrol.position) < 1.0: kontrol.hiz = Vector3.ZERO
+	if _egt_halka and _egt_halka.visible:
+		var s2: float = 1.0 + sin(EGT.t * 4.0) * 0.08; _egt_halka.scale = Vector3(s2, 0.04, s2)
+	if EGT.ok:
+		if EGT.t > EGT.okT + 1.3: EGT.i += 1; _egt_adim_kur()
+		return
+	var c = kontrol
+	var tamam := false
+	match A.k:
+		"hareket", "kos":
+			if c != null and EGT.hedef != null:
+				var d: float = Vector2(c.position.x - EGT.hedef.x, c.position.z - EGT.hedef.z).length()
+				if A.k == "kos":
+					if hud.kos_basili: EGT.kostu = true
+					tamam = d < 2.2 and EGT.kostu
+				else: tamam = d < 2.2
+		"pas": tamam = EGT.olay.has("pas")
+		"calim": tamam = EGT.olay.has("beceri")
+		"sut": tamam = EGT.olay.has("sut")
+		"asirtma": tamam = EGT.olay.has("asirtma") or EGT.olay.has("plase")
+		"duran": tamam = durum != "duran" and EGT.t > 0.5
+	if tamam:
+		EGT.ok = true; EGT.okT = EGT.t; EGT.sutBekle = false; _egt_halka_koy(null)
+		ses.duduk(true)
+		_egt_tuslar(); _egt_kart_ciz()
+		if has_meta("egt_test"): print("EGT adim tamam %s" % A.k)
+
+func _egt_temizle():
+	EGT = {}
+	_egt_halka_koy(null)
+	if _egt_kart: _egt_kart.visible = false
+	hud.egt_gorunur = null; hud.egt_vurgu = []; hud.skor_gizli = false
+	for o in ev: o.remove_meta("hrk_kilit")
+	if hakem: for h in [hakem] + yan_hakemler: h.visible = true
+
+func _egt_bitir(tamam: bool):
+	ayarlar.yaz("egitimGoruldu", true)
+	_egt_temizle()
+	_mactan_cik()
+	if menu: menu._ac("antrenman")
+	if tamam: hud.goster("Kontrol eğitimi tamamlandı", 2.0)

@@ -49,6 +49,9 @@ var var_renk := Color("#8b5cf6")
 var var_ekran := false       # tekrar sırasında yayın çerçevesi
 var ekran_etiket := "VAR · TEKRAR"
 var pen_tablo := {}          # penaltı atışları tablosu: a, b (true/false listeleri), baslik, ev, dep
+var egt_gorunur = null        # kontrol eğitimi: görünen düğmeler ("stick", "kos", "pas", "mud", "sut"); null = hepsi
+var egt_vurgu := []          # nabızla vurgulanan yeni tuş
+var skor_gizli := false      # eğitimde skorbord gizli
 var tekrar_gizle := false    # gol tekrarında dokunmatik düğmeler gizli (Pas/Şut ile geçilir)
 
 var _joy_id := -1
@@ -67,6 +70,9 @@ func _dugmeler() -> Dictionary:
 	var Y: Dictionary = _duzen_tmp if duzen_modu else duzen
 	for k in Y:
 		if D.has(k) and Y[k] is Dictionary: D[k][0] = Vector2(float(Y[k].x) * size.x, float(Y[k].y) * size.y)
+	if egt_gorunur is Array and not duzen_modu:
+		for k in D.keys():
+			if k != "yen" and not egt_gorunur.has(k): D.erase(k)
 	return D
 
 # joystick boşta gösterim yeri (yerleşimde taşınabilir)
@@ -186,10 +192,11 @@ func _draw():
 	var fs := int(20 * o)
 	var gen := _font.get_string_size(skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var r := Rect2(Vector2(18, 14) * o, Vector2(gen + 24 * o + 60 * o, 36 * o))
-	draw_rect(r, Color(0.04, 0.06, 0.09, 0.82))
-	draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
-	draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
-	draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
+	if not skor_gizli:
+		draw_rect(r, Color(0.04, 0.06, 0.09, 0.82))
+		draw_rect(Rect2(r.position, Vector2(5 * o, r.size.y)), Color(0.61, 0.88, 0.36))
+		draw_string(_font, r.position + Vector2(14 * o, 25 * o), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.97, 0.96))
+		draw_string(_font, r.position + Vector2(gen + 24 * o, 25 * o), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.61, 0.88, 0.36))
 	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
 	if var_ekran:
 		var c := Color("#d8443a")
@@ -276,7 +283,9 @@ func _draw():
 	if var_bant != "" or tekrar_gizle: return   # VAR incelemesinde ve gol tekrarında dokunmatik kontroller gizli
 	# çubuk
 	var sy: float = clamp(saydam, 0.15, 1.0)
-	if _joy_id != -1:
+	var stick_gor: bool = not (egt_gorunur is Array) or egt_gorunur.has("stick") or duzen_modu
+	if not stick_gor: pass
+	elif _joy_id != -1:
 		var jr := 70.0 * o * boyut
 		draw_circle(_joy_merkez, jr, Color(1, 1, 1, 0.10 * sy))
 		draw_arc(_joy_merkez, jr, 0, TAU, 48, Color(1, 1, 1, 0.35 * sy), 2.0 * o, true)
@@ -298,6 +307,9 @@ func _draw():
 		var ls := int(d[1] * 0.9) if k == "yen" else (int(d[1] * 0.5) if k == "kam" else int(clamp(d[1] * 0.36, 10.0, 22.0) * (0.82 if String(d[2]).length() > 6 else 1.0)))
 		var lw := _font.get_string_size(d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		draw_string(_font, d[0] + Vector2(-lw / 2.0, ls * 0.36), d[2], HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(1, 1, 1, 0.95 * a2))
+		if egt_vurgu.has(k):   # eğitimde yeni tuş: nabız halkası
+			var nb: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+			draw_arc(d[0], d[1] + (6.0 + 6.0 * nb) * o, 0, TAU, 48, Color(0.49, 0.88, 0.54, 0.9 - 0.5 * nb), 4 * o, true)
 		if k == "sut" and sut_basili:   # güç çubuğu
 			var g: float = clamp(sut_sure / 0.9, 0.0, 1.0)
 			draw_arc(d[0], d[1] + 8 * o, -PI / 2, -PI / 2 + TAU * g, 48, Color(1, 0.85, 0.2), 6 * o, true)
