@@ -10,7 +10,7 @@ const KadroEsitle = preload("res://scripts/kadro_esitle.gd")
 const API_KEY := "AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY"
 const DB_GERCEK := "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app"
 var DB := DB_GERCEK            # testte --db=http://127.0.0.1:PORT ile yerel sahte sunucuya yönlenir (adım 12 ağ testleri)
-const ONEK := "test/"          # Godot sürümü şimdilik yalnız TEST veritabanını okur
+var ONEK := "" if String(ProjectSettings.get_setting("application/config/kanal", "test")) == "kok" else "test/"   # yayına geçişte (kullanıcı onayı) project.godot: config/kanal="kok"
 const OTURUM_DOSYA := "user://oturum.cfg"
 
 signal hazir(takimlar: Array, lig_adi: String)

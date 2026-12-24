@@ -30,8 +30,7 @@ jobs:
           ls -la "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
       - name: İmza ve SDK ayarı
         run: |
-          keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          cp godot/araclar/deneme.keystore "$HOME/debug.keystore"   # sabit deneme anahtarı: yeni deneme APK'sı eskisinin üstüne kurulur
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.6.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -49,6 +48,7 @@ jobs:
         run: |
           cd godot
           mkdir -p build
+          sed -i "s#^version/code=.*#version/code=$((100 + GITHUB_RUN_NUMBER))#" export_presets.cfg
           "$RUNNER_TEMP/godot" --headless --import || true
           echo "--- ayar (içe aktarma sonrası)"; grep -n "android" "$HOME/.config/godot/editor_settings-4.6.tres" || true
           ls "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms" | tr '\n' ' '; echo

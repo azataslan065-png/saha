@@ -1131,6 +1131,7 @@ func _ayarlar() -> Control:
 	gor_k.add_child(_dongu("Hava", "Gökyüzü, ışık ve yağış", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
 	gor_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))
 	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
+	gor_k.add_child(_ac_kapa("Otomatik kalite", "Kare hızı düşerse grafik kalitesi kendiliğinden iner", "otoKalite", true))
 	gor_k.add_child(_dongu("Yazı boyutu", "Menülerdeki yazıların büyüklüğü (maç ekranı etkilenmez)", "yaziOlcek", YAZI_OLCEK, 1.0))
 	gor_k.add_child(_ac_kapa("Radar", "Alt ortadaki mini saha", "radar", true))
 	gor_k.add_child(_ac_kapa("FPS göstergesi", "Saniyedeki kare sayısı", "fps", true))

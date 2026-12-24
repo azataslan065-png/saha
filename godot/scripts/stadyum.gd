@@ -89,6 +89,13 @@ func kur(ad: String):
 var figur_acik := true
 var _fig := []
 var _fig_mat: ShaderMaterial
+# Grafik kalitesi: düşükte taraftar figürleri ve kulübe yok (yalnız tribün dokusu); ortada uzak dilimlerde seyrek
+func kalite(q: String):
+	var ac := q != "dusuk"
+	for o in _oturan: o.visible = ac
+	if ac != figur_acik: figur_acik = ac; if ag and ag.mesh: _figurler(ag.mesh); renk(_r[0], _r[1], _r[2], _r[3])
+	for f in _fig: f.multimesh.visible_instance_count = -1 if q == "yuksek" else int(f.multimesh.instance_count * 0.72)
+
 func _figurler(am: ArrayMesh):
 	for f in _fig: f.queue_free()
 	_fig = []
@@ -126,6 +133,7 @@ func _figurler(am: ArrayMesh):
 	var kisi := _kisi_mesh()
 	for l in D:
 		if l.is_empty(): continue
+		for i in l.size(): var j := rs.randi_range(0, l.size() - 1); var tmp = l[i]; l[i] = l[j]; l[j] = tmp   # karışık sıra: azaltılınca boşluk eşit dağılır
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kisi; mm.instance_count = l.size()
 		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_custom_data(i, l[i][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _fig_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _fig.append(mi)

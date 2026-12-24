@@ -270,6 +270,7 @@ func _stat_uygula(tema: String, konuk_ev := false):
 	if String(ayarlar.al("kalite", "orta")) != "dusuk": stadyum.kulube(load("res://assets/oyuncu.glb"), _mat, {1: yedekler[1].size(), -1: yedekler[-1].size() if yedekler[-1].size() > 0 else 5})
 	if tema != "notr" and konuk_ev: pass
 	else: stadyum.renk(a[0], a[1], b[0], b[1], kisa_kod(ev_tam) if hud else "", kisa_kod(dep_tam) if hud else "")
+	stadyum.kalite(String(ayarlar.al("kalite", "orta")))
 
 func _kaleler():
 	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
@@ -556,6 +557,7 @@ func _physics_process(dt: float):
 	if oncesi != null and oncesi.acik: oncesi.adim(dt)
 	if not oyun_acik: return
 	_fps_t += dt
+	_perf_adim(dt)
 	if _fps_t > 0.5:
 		_fps_t = 0.0
 		hud.fps_metin = "%d FPS" % Engine.get_frames_per_second()
@@ -1594,7 +1596,31 @@ func _ayar_uygula():
 		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if q == "yuksek" else Viewport.MSAA_2X)
 	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
+	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[q]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
+	if stadyum: stadyum.kalite(q)
 	_hava_uygula()
+
+# PERFORMANS (adım 13): maçta gerçek kare hızı ölçülür; 8 sn ortalaması 26'nın altındaysa grafik kalitesi bir basamak iner (saha.html
+# zayıf cihaz kipi). Maç sonunda ölçüm teşhis kaydına gider (diagnostics/logs, saha_perf). "Otomatik kalite" ayarıyla kapatılır.
+var _perf := {"n": 0, "t": 0.0, "son": 0, "uzun": 0, "topn": 0, "topt": 0.0, "en": 999.0, "indi": 0}
+func _perf_adim(_dt: float):
+	var simdi := Time.get_ticks_usec(); var g: float = (simdi - int(_perf.son)) / 1000000.0; _perf.son = simdi
+	if g <= 0.0 or g > 1.0 or not hud.visible: return   # duraklama / arka plan
+	_perf.n = Engine.get_frames_drawn()
+	if _perf.get("f0", 0) == 0: _perf["f0"] = _perf.n
+	_perf.t += g
+	if g > 0.1: _perf.uzun += 1
+	if _perf.t < 8.0: return
+	var fps: float = (_perf.n - _perf.f0) / _perf.t; _perf.topn += _perf.n - _perf.f0; _perf.topt += _perf.t; _perf.en = minf(_perf.en, fps); _perf["f0"] = _perf.n; _perf.t = 0.0
+	if fps < 26.0 and fps > 1.0 and OS.has_feature("mobile") and ayarlar.al("otoKalite", true):
+		var q: String = ayarlar.al("kalite", "orta")
+		if q != "dusuk": ayarlar.yaz("kalite", "orta" if q == "yuksek" else "dusuk"); _perf.indi += 1; hud.goster("Akıcılık için grafik kalitesi düşürüldü", 1.8, true)
+
+func _perf_yaz():
+	if _perf.topt < 20.0 or not OS.has_feature("mobile"): return
+	hizmet.kayit("saha_perf", "kasma" if _perf.topn / _perf.topt < 26.0 else "bilgi", "macPerformans: %d FPS (en düşük %d)" % [int(_perf.topn / _perf.topt), int(_perf.en)], {"fps": snappedf(_perf.topn / _perf.topt, 0.1), "enDusuk": snappedf(_perf.en, 0.1), "uzunKare": _perf.uzun, "sure": int(_perf.topt),
+		"kalite": ayarlar.al("kalite", "orta"), "indi": _perf.indi, "gpu": RenderingServer.get_video_adapter_name(), "ekran": str(DisplayServer.screen_get_size()), "bellekMB": int(OS.get_static_memory_usage() / 1048576)})
+	_perf = {"n": 0, "t": 0.0, "son": 0, "uzun": 0, "topn": 0, "topt": 0.0, "en": 999.0, "indi": 0}
 
 func _dizilis_uygula(takim: Array, ad: String):
 	var y := dizilis_yerleri(ad)
@@ -1787,6 +1813,7 @@ func _mac_bitti():
 	durum = "bitti"; durum_sure = 4.0
 	if not demo and ant_tur == "": _gecmis_yaz(skor[0], skor[1]); _gelisim_mac_sonu(); _yorgunluk_yaz(); _mac_sonu_kayit()
 	if ag_rol == "host": _lig_sonuc_yaz()
+	_perf_yaz()
 	ses.mac_sonu(sign(skor[0] - skor[1])); _s("son")
 	if demo or OS.get_cmdline_user_args().has("--durum-yaz"):
 		print("BITTI skor %s istat %s ek %s" % [skor, istat, _ist])
@@ -1799,6 +1826,7 @@ func _mac_bitti():
 # TÖRENLER ve MAÇ ÖNCESİ (adım 13b-2): çevrimdışı maçlarda; test akışında (--oto, --hemen-mac) kapalı, --toren ile açılır
 var toren = null
 var hizmet
+var _kalite_son := ""
 var lig_son = null          # maç sonu ekranı ve paylaşım: biten lig maçı (lig_fk yazımdan sonra silinir)
 var oncesi = null
 func _toren_uygun() -> bool:
