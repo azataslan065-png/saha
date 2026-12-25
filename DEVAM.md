@@ -37,8 +37,9 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 ## Şu an
 2026-12-24: 1-13c bitti, deneme APK'sı (com.azat.sahagodot, sabit deneme imzası) gönderildi. Kalan: adım 14 — KULLANICI ONAYI gerekir.
 Yayına geçiş (onaydan sonra): project.godot config/kanal="kok" (veritabanı öneki "" olur), export_presets paket adı = android/app'teki asıl SAHA paketi, asıl imza (.github/apk/anahtar.js), sürüm kodu 1000+N, release "apk" + surum.json zorunlu; saha.html APK işi (apk.yml) durdurulur.
-Aktarılmayan: yöneticinin özel oyuncu görünümü (saha_ozel.glb), video reklam / gol videosu (Godot mp4 açmaz; eklenti ya da ogv dönüşümü gerekir), gol klibi kaydı; gizli Arkadaş sekmesinde davet / arkadaşlık isteği, rövanş, turnuva, dereceli.
-Adım 15 (25 Ara): açılış videosu (acilis.tscn), SAHA simgesi, giriş→menü parlaması, kaydırma (--kaydir-test), tünel/kulübe +z (kamera tarafı), tekrar geçişi (scripts/gecis.gd, 6 tasarım, --gecis=N; AZAT numara seçecek, seçilene dek TIP=2; logo ve yazı YOK), Tekrarı Geç, top toplayıcılar, üç bölmeli VAR yayını, çevrimiçi maç öncesi + törenler, maça geri dönüş (--geri-don; iki örnekte XDG_DATA_HOME ayrı olmalı).
+Aktarılmayan özellik kalmadı (16. adım, 25 Ara). Lig ve Arkadaş sekmeleri saha.html gibi GİZLİ; açmak için kullanıcı onayı (test: --gizli-ac).
+Adım 16: özel oyuncu görünümü (ozel.gd, ozel_deform.gd), video okuma/yazma (medya.gd: Android'de MediaMetadataRetriever/MediaCodec, bilgisayarda ffmpeg), gol klibi (klip.gd), bant gol animasyonu (led_gol.gd), Arkadaş (arkadas.gd, arkadas_sayfa.gd), rövanş. Sanal Android sınaması: godot-sinama.yml (araclar/sinama.txt sayısını artırıp gönder), sonuç release godot-sinama/sinama.tgz.
+Adım 15 (25 Ara): açılış videosu (acilis.tscn), SAHA simgesi, giriş→menü parlaması, kaydırma (--kaydir-test), tünel/kulübe +z (kamera tarafı), tekrar geçişi (scripts/gecis.gd, 6 tasarım, --gecis=N; AZAT 5'i seçti: PES 2019 havasında altıgen süpürme, TIP=5; logo ve yazı YOK), Tekrarı Geç, top toplayıcılar, üç bölmeli VAR yayını, çevrimiçi maç öncesi + törenler, maça geri dönüş (--geri-don; iki örnekte XDG_DATA_HOME ayrı olmalı).
 Görüntü testi: mesa-vulkan-drivers (lavapipe) ile `--rendering-method mobile` telefonla aynı renkleri verir; gl_compatibility renkleri yanıltır.
 
 ## Notlar / kararlar
