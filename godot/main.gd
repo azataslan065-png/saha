@@ -190,6 +190,7 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
+			if a.begins_with("--ozel-test"): get_tree().create_timer(1.0).timeout.connect(_ozel_test)
 			if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
 				var fz := Timer.new(); fz.wait_time = float(OS.get_environment("FOTO_SN")) if OS.has_environment("FOTO_SN") else 0.12; fz.autostart = true; add_child(fz); var fn := [0]
 				fz.timeout.connect(func():
@@ -1475,6 +1476,22 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			var h: String = await oda_gir(a.substr(10))
 			print("AG odaya girildi %s %s" % [a.substr(10), h])
 
+var _ozel   # scripts/ozel.gd: yöneticinin özel oyuncu görünümü
+func ozel_uygula():
+	if _ozel == null: _ozel = preload("res://scripts/ozel.gd").new(); add_child(_ozel); _ozel.kur(self)
+	_ozel.uygula(oyuncular)
+
+func _ozel_test():   # görünüm testi: dört oyuncu yan yana, yakın kamera
+	var G := [{}, {"saçStil": "afro", "sac": "#0f0c0b", "ten": "#7f5337", "sakal": "keci", "boy": 192, "chest": 0.7, "shoulder": 0.6, "armU": 0.7}, {"saçStil": "mohawk", "sac": "#d9bf8a", "ten": "#f0cfb4", "sakal": "kirli", "jawW": 0.7, "goz": "#3a6f93", "boy": 176}, {"saçStil": "uzun", "sac": "#8c3a1c", "ten": "#e2b692", "sakal": "top", "beardL": 1.5, "boy": 184, "waist": -0.5}, {"saçStil": "kazima", "ten": "#553524", "sakal": "yok", "belly": 0.8, "waist": 0.7, "boy": 170, "legL": -0.4, "krampon": "#2fae7a"}]
+	for i in 5: veri.havuz["oz%d" % i] = {"ad": "Test", "mevki": "OOS", "guc": 70, "gorunum": G[i]}; ev[i + 4].havuz_id = "oz%d" % i
+	ozel_uygula(); hud.visible = false; durum = "bitti"; set_physics_process(false)
+	for q in oyuncular: q.visible = q in ev.slice(4, 9)
+	for i in 5: var o = ev[i + 4]; o.position = Vector3(i * 0.95 - 1.9, 0, 0); o.rotation.y = 0.15; o.oynat("Atak_Bekleme")
+	top.position = Vector3(0, 0.11, -3)
+	var yk := OS.get_cmdline_user_args().has("--ozel-yakin")
+	var tk := get_tree().create_timer(9999.0)
+	while tk.time_left > 0.0: kamera.position = Vector3(0, 1.72, 2.6) if yk else Vector3(0, 1.3, 5.2); kamera.fov = 26.0 if yk else 30.0; kamera.look_at(Vector3(0, 1.66 if yk else 0.95, 0)); await get_tree().process_frame
+
 func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 	set_meta("diz_a", String(ev_t.get("dizilis_kendi", ev_t.get("dizilis", "4-4-2")))); set_meta("diz_b", String(ayarlar.al("dizB", "")) if String(ayarlar.al("dizB", "")) != "" else String(dep_t.get("dizilis", "4-4-2")))
 	ev_ad = _kisa(ev_t.ad); dep_ad = _kisa(dep_t.ad)
@@ -1501,6 +1518,7 @@ func _takimlari_kur(ev_t: Dictionary, dep_t: Dictionary):
 		var l: Array = (ev_t if t == 1 else dep_t).oyuncular
 		var sahadaki := (ev if t == 1 else dep).map(func(o): return o.ad)
 		yedekler[t] = l.filter(func(p): return not p.get("ilk11", false) and not sahadaki.has(p.ad)).slice(0, 7)
+	ozel_uygula()
 
 func _renk_farki(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
@@ -2356,6 +2374,7 @@ func _degisim_uygula():
 		hud_tabela(); var di := 0 if p.takim == 1 else 1
 		for x in [["cik", cikan], ["gir", String(p.ad)]]: hud.deg_bant.append({"faz": x[0], "ad": x[1], "kod": hud.kod[di], "renk": hud.renk[di], "yazi": hud.yazi[di], "sira": ""})
 		ses.olay("degisiklik", p.takim == 1); _s("degisiklik", p); ses.anons_olay("sub", String(p.ad), {"cikan": cikan})
+	if not deg_kuyruk.is_empty(): ozel_uygula()
 	deg_kuyruk = []
 
 # ── maç ekranları ──
@@ -4767,6 +4786,7 @@ func _geri_don_uygula():
 		for i in 11: if i * 3 + 2 < T[1].size() and float(T[1][i * 3]) > -900.0 and not T[0][i].dis: T[0][i].position = Vector3(T[1][i * 3], 0, T[1][i * 3 + 1]); T[0][i].rotation.y = float(T[1][i * 3 + 2]); T[0][i].hiz = Vector3.ZERO
 	var tp: Dictionary = d.get("top", {}); top.sahip = null; top.hiz = Vector3.ZERO; top.disarida = false; top.golde = false; top.position = Vector3(clampf(float(tp.get("x", 0)), -51.5, 51.5), Top.R, clampf(float(tp.get("z", 0)), -33.0, 33.0))
 	durum = "oyun"; durum_sure = 0.0; duran_oyuncu = null; _atici = null; kontrol = _en_yakin(ev); kontrol2 = _en_yakin(dep)
+	ozel_uygula()
 	hud.goster("MAÇA DÖNDÜN · %d - %d · %d. dakika" % [skor[0], skor[1], mac_dakika()], 2.6)
 	if has_meta("ag_test"): print("AG geri dondu skor=%s sure=%.1f devre=%d" % [skor, sure, devre])
 
