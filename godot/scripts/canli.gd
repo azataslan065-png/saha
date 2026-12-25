@@ -56,18 +56,24 @@ class Dinleyici extends Node:
 					if kod != 200:
 						emit_signal("koptu", "HTTP %d" % kod); _deneme = 3.0; _c.close(); return
 					_durum = 2
-				var parca := _c.read_response_body_chunk()
-				if parca.size() > 0:
-					_tampon.append_array(parca)
-					_isle()
+				var geldi := false
+				for n in 200:   # bekleyen bütün parçalar aynı karede okunur (kare başına tek parça okunurken yavaş cihazda gecikme birikiyordu)
+					var parca := _c.read_response_body_chunk()
+					if parca.is_empty(): break
+					_tampon.append_array(parca); geldi = true
+					_c.poll()
+					if _c.get_status() != HTTPClient.STATUS_BODY: break
+				if geldi: _isle()
 			HTTPClient.STATUS_DISCONNECTED, HTTPClient.STATUS_CONNECTION_ERROR, HTTPClient.STATUS_CANT_CONNECT, HTTPClient.STATUS_CANT_RESOLVE, HTTPClient.STATUS_TLS_HANDSHAKE_ERROR:
 				_deneme = 1.5
 
 	func _isle():
 		while true:
 			var i := -1
-			for j in range(maxi(0, _tampon.size() - 1)):
-				if _tampon[j] == 10 and _tampon[j + 1] == 10: i = j; break
+			var a := _tampon.find(10)
+			while a >= 0 and a + 1 < _tampon.size():
+				if _tampon[a + 1] == 10: i = a; break
+				a = _tampon.find(10, a + 1)
 			if i < 0: return
 			var blok := _tampon.slice(0, i).get_string_from_utf8(); _tampon = _tampon.slice(i + 2)
 			var olay := ""; var data := ""

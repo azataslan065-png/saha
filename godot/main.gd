@@ -190,6 +190,12 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
+			if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
+				var fz := Timer.new(); fz.wait_time = float(OS.get_environment("FOTO_SN")) if OS.has_environment("FOTO_SN") else 0.12; fz.autostart = true; add_child(fz); var fn := [0]
+				fz.timeout.connect(func():
+					if fn[0] < 90 and ((_gecis != null and _gecis.suruyor()) or not TEK.is_empty() or (_var_yayin != null and _var_yayin.acik)): fn[0] += 1; get_viewport().get_texture().get_image().save_jpg(a.substr(7) + "_%02d.jpg" % fn[0], 0.8))
+			if a.begins_with("--tekrar-gec="): get_tree().create_timer(float(a.substr(13))).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; skor[0] += 1; set_meta("gol_yiyen", -1))
+			if a.begins_with("--var-gec="): get_tree().create_timer(float(a.substr(10))).timeout.connect(_var_gol_test.bind(false))
 			if a == "--tekrar-test": get_tree().create_timer(4.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-test="):
 				set_meta("var_test", a.get_slice("=", 1))
@@ -3844,7 +3850,7 @@ func _tekrar_dugme(goster: bool):
 	var atan: int = _konuk_golcu if ag_rol == "konuk" else -int(get_meta("gol_yiyen", -1))
 	var gecer: bool = ag_rol == "" or (atan == 1) == (ag_rol == "host")
 	_tek_gec.visible = gecer; _tek_kart.get_parent().visible = ag_rol != ""
-	_tek_kart.text = "POZİSYON TEKRARI\n" + ("Tekrarı geçebilirsin" if gecer else "Rakip izliyor · tekrarı golü atan taraf geçebilir")
+	_tek_kart.text = ("Tekrarı geçebilirsin" if gecer else "Rakip izliyor · tekrarı golü atan taraf geçebilir")
 	_tek_kat.visible = true
 
 func _gol_tekrar_basla() -> bool:
@@ -4488,6 +4494,7 @@ func _ag_host_adim(dt: float):
 		"h": _ag_diz([hakem] + yan_hakemler) if hakem else [],
 		"gk": gk,
 		"lb": [1 if (top.sahip != null and top.sahip.takim == 1) else 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, int(round(kontrol2.kond)) if kontrol2 else 100, 0],
+		"vg": 1 if VAR.get("faz", "") == "gecis" else 0,
 		"vb": {"b": hud.var_bant, "a": hud.var_alt} if hud.var_bant != "" else 0,
 		"hv": _hava_aktif(),
 		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
@@ -4617,7 +4624,13 @@ func _konuk_adim(dt: float):
 		_mac_sonu_kayit()
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
 	var vy = S.get("vy")
-	if vy is Dictionary and vy.get("k") is Array and hakem != null:
+	var vg := int(S.get("vg", 0))
+	if vg != _konuk_vg:   # VAR yayınına giriş / çıkış: geçiş konukta da oynar, bölmeler bantlar kapanınca değişir
+		_konuk_vg = vg
+		if vg == 1: gecis().oynat(Color("#6d3df0"), Color.WHITE, Callable())
+	if (vy is Dictionary) != (_var_yayin != null and _var_yayin.acik) and _gecis != null and _gecis.ortulecek():
+		if not (vy is Dictionary): return
+	elif vy is Dictionary and vy.get("k") is Array and hakem != null:
 		if _var_yayin == null or not _var_yayin.acik:
 			_var_monitor_kur(); var_yayin().ac(String(vy.get("e", ""))); var cz: Array = vy.get("c", [])
 			if cz.size() == 2: _var_cizgi = [_cizgi(float(cz[0]), Color("#3b82f6")), _cizgi(float(cz[1]), Color("#ef4444"))]
@@ -4634,6 +4647,7 @@ func _konuk_adim(dt: float):
 
 var _konuk_tk := false
 var _konuk_tt := 0
+var _konuk_vg := 0
 var _konuk_golcu := 1
 
 # BAĞLANTI KOPMASI KORUMASI (saha.html odaBaglantiKontrol): iki taraf 2 sn'de bir net/canli/{rol} yazar; 6 sn ses gelmezse maç durur,
@@ -4653,6 +4667,8 @@ func _bag_durdur():
 # true: rakip bekleniyor, oyun durur
 func _bag_adim(dt: float) -> bool:
 	if _bag.is_empty() or durum == "bitti": return false
+	var bs: float = _zaman() - float(_bag.get("tik", _zaman())); _bag["tik"] = _zaman()
+	if bs > 1.5: _bag.son += bs   # bu cihazın kendi takılması rakibin sessizliği sayılmaz
 	_bag.yaz -= dt
 	if _bag.yaz <= 0.0: _bag.yaz = 2.0; canli.yaz(_bag.yol, {".sv": "timestamp"}, false)
 	var sessiz: float = _zaman() - _bag.son

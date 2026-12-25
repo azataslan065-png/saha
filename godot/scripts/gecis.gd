@@ -23,6 +23,8 @@ func oynat(r1: Color, r2: Color, orta_: Callable):
 
 func iptal(): t = -1.0; orta = Callable(); visible = false
 
+func ortulecek() -> bool: return t >= 0.0 and t / float(SURELER[tip]) < 0.5   # görüntü henüz örtülmedi
+
 func suruyor() -> bool: return t >= 0.0
 
 func _process(dt):
