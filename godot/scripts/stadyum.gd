@@ -242,6 +242,7 @@ func gol(ac: bool, renk_ := Color.WHITE, b := {}):   # b: ad, takim, renk2, yazi
 			gol_vp = SubViewport.new(); gol_vp.size = Vector2i(1024, 128); gol_vp.disable_3d = true; gol_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(gol_vp)
 			led_gol = preload("res://scripts/led_gol.gd").new(); led_gol.size = Vector2(1024, 128); gol_vp.add_child(led_gol)
 		led_gol.renk = renk_; led_gol.renk2 = b.get("renk2", Color.WHITE); led_gol.yazi = b.get("yazi", "MÜKEMMEL BİR GOL"); led_gol.ad = b.get("ad", ""); led_gol.takim = b.get("takim", ""); led_gol.foto = b.get("foto"); led_gol.akis = b.get("akis"); led_gol.f1 = b.get("f1", 5.0); led_gol.f2 = b.get("f2", 5.0)
+		if led_gol.akis != null: led_gol.akis.ilerlet(0.0)
 		led_gol.basla(); gol_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		for m in led_mat: m.set_shader_parameter("gol_doku", gol_vp.get_texture())
 	for m in led_mat: m.set_shader_parameter("gol", 1.0 if ac else 0.0)

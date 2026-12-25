@@ -155,9 +155,9 @@ func _ready():
 		veri.kayit = {"para": 12500, "takimId": "t1", "dizilis": "4-4-2", "kadro": {"ilk11": ids.slice(0, 11), "yedek": ids.slice(11)}}
 		for x in args:
 			if x.begins_with("--takim="): veri.kayit["takimId"] = x.substr(8)
-		if giris_katman: giris_katman.queue_free(); giris_katman = null
 		await get_tree().process_frame
 		_menu_goster()
+		if giris_katman: giris_katman.queue_free(); giris_katman = null
 		for a in args:
 			if a.begins_with("--sekme="): menu._ac(a.substr(8))
 			if a.begins_with("--alt="): menu._alt = a.substr(6); menu._ac("takim")
@@ -191,7 +191,7 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
-			if a == "--gol-test": get_tree().create_timer(6.0).timeout.connect(func(): ev[9].ad = "Azat Aslan"; _gol_say(1, ev[9]))
+			if a == "--gol-test": get_tree().create_timer(14.0).timeout.connect(func(): ev[9].ad = "Azat Aslan"; _gol_say(1, ev[9]))
 			if a.begins_with("--ark-test="):   # arkadaş bölümü denemesi: adım adım eylemler
 				set_meta("ag_test", true); veri.kullanici_oturumu = true; await veri.kayit_oku(); arkadas.basla(); await get_tree().create_timer(2.5).timeout
 				match a.substr(11):

@@ -33,7 +33,7 @@ func bildir(m: String): ana._bildir(m)
 # giriş tamamlanınca bir kez
 func basla():
 	if _basladi or veri.profil == "" or veri.durum != "hazir": return
-	_basladi = true
+	_basladi = true; _gorunum_oku()
 	await _saat_esitle()
 	var gs = await veri._oku("globalAdminSettings")
 	if gs is Dictionary:
@@ -50,6 +50,8 @@ func basla():
 	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
 	var h = await veri._oku("referees")
 	if h is Dictionary: hakemler = h.values().filter(func(r): return r is Dictionary and String(r.get("role", "")) == "main" and String(r.get("name", "")) != "").map(func(r): return String(r.name).strip_edges())
+
+func _gorunum_oku():   # günlük ödül penceresini beklemez; ilk maça yetişsin
 	var ga = await veri._oku("sahaGorunum/golAnim")
 	if ga is Dictionary: gol_anim = ga; gol_hazirla()
 	var r = await veri._oku("reklamPanolari")
