@@ -43,6 +43,7 @@ func kaydet(an: Dictionary, ilerleme: Callable) -> String:
 	if _v1 == null: _kur_vp()
 	if ana.toren != null and ana.toren.aktif: ana.toren.bitis = Callable(); ana.toren.bitir()
 	var eski: Array = ana._kayit; ana._kayit = an.kayit
+	var hv: bool = ana.halka.visible; ana.halka.visible = false
 	var son: float = an.kayit.size() - 1.0; var K: float = ana.KAYIT_HZ
 	var canli := int(son / K * FPS); var dur := 8; var gecis := 32; var tb := maxf(0.0, son - 3.6 * K); var tn := int((son - tb) / (K * 0.5) * FPS); var bekle := 18
 	var top_ := canli + dur + gecis / 2 + tn + bekle
@@ -73,7 +74,7 @@ func kaydet(an: Dictionary, ilerleme: Callable) -> String:
 		if i % 6 == 0: ilerleme.call(float(i) / top_)
 		await get_tree().process_frame
 	if ok: ok = kay.bitir()
-	ana._kayit = eski; suruyor = false; _v1.render_target_update_mode = SubViewport.UPDATE_DISABLED; _v2.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	ana._kayit = eski; suruyor = false; ana.halka.visible = hv; _v1.render_target_update_mode = SubViewport.UPDATE_DISABLED; _v2.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	print("KLIP kare=%d ok=%s hata=%s sure=%.1f sn boyut=%d" % [top_, ok, kay.hata, (Time.get_ticks_msec() - t0) / 1000.0, FileAccess.get_file_as_bytes(yol).size() if FileAccess.file_exists(yol) else 0])
 	if not ok: ana.hizmet.kayit("saha_grafik", "uyari", "golKlibi: " + kay.hata, {}); return ""
 	var ad := "SAHA_gol_%s_%d_%s.mp4" % [_sade(an.ad), an.dk, Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_").substr(4, 9)]

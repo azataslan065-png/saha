@@ -742,6 +742,18 @@ static func _etag(basliklar: PackedStringArray) -> String:
 		if b.to_lower().begins_with("etag:"): return b.substr(5).strip_edges()
 	return ""
 
+# Firebase transaction karşılığı: oku → f(değer) → ETag koşullu yaz; arada değişirse yeniden dener. f null dönerse vazgeçilir. Dönen: [yazıldı mı, değer]
+func islem(yol: String, f: Callable) -> Array:
+	if durum == "ornek" or not await _oturum(): return [false, null]
+	var url := "%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token]
+	for d in 6:
+		var g: Array = await _istek_ham(url, PackedStringArray(["X-Firebase-ETag: true"])); if g[0] != 200: return [false, null]
+		var y = f.call(g[2]); if y == null: return [false, g[2]]
+		var r: Array = await _istek_ham(url, PackedStringArray(["Content-Type: application/json", "if-match: " + _etag(g[1])]), HTTPClient.METHOD_PUT, JSON.stringify(y))
+		if r[0] == 200: return [true, y]
+		if r[0] != 412: return [false, null]
+	return [false, null]
+
 # saha.html artirmaTeklif: Firebase transaction'ın REST karşılığı — ETag ile koşullu yazım; arada daha yüksek teklif gelirse reddedilir
 func artirma_teklif(id: String, tutar: float) -> Dictionary:
 	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")

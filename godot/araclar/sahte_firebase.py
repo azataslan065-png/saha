@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 AGAC = {}
 KILIT = threading.Condition()
+TRN = [False]
 SURUM = [0]
 OLAYLAR = []   # (surum, yol_parcalari)
 
@@ -23,6 +24,7 @@ def al(parcalar):
     return n
 
 def temizle(d):
+    if isinstance(d, list) and TRN[0]: d = {str(i): v for i, v in enumerate(d)}   # turnuva: dizi elemanına yol ile yazılır (gerçek Firebase gibi)
     if isinstance(d, dict):
         r = {k: temizle(v) for k, v in d.items() if v is not None}
         r = {k: v for k, v in r.items() if v is not None and v != {}}
@@ -38,7 +40,7 @@ def sv(d, eski):   # sunucu değerleri: {".sv": "timestamp"} ve {".sv": {"increm
 
 def koy(parcalar, deger):
     global AGAC
-    deger = sv(deger, al(parcalar))
+    deger = sv(deger, al(parcalar)); TRN[0] = 'sahaTurnuva' in parcalar
     deger = temizle(deger)
     if not parcalar:
         AGAC = deger if isinstance(deger, dict) else {}

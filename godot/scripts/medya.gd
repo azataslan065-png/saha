@@ -25,7 +25,9 @@ func video_al(u: String) -> Dictionary:
 	if FileAccess.file_exists(kok + ".kare"): r = _oku(kok + ".kare")
 	if r.is_empty():
 		var ok := false
-		if u.begins_with("data:"): var f := FileAccess.open(kok + ".mp4", FileAccess.WRITE); if f: f.store_buffer(Marshalls.base64_to_raw(u.substr(u.find(",") + 1))); f.close(); ok = true
+		if u.begins_with("data:"):
+			var f := FileAccess.open(kok + ".mp4", FileAccess.WRITE)
+			if f: f.store_buffer(Marshalls.base64_to_raw(u.substr(u.find(",") + 1))); f.close(); ok = true
 		else:
 			var h := HTTPRequest.new(); h.timeout = 90.0; h.download_file = kok + ".mp4"; add_child(h)
 			if h.request(u.split("#")[0]) == OK: var c = await h.request_completed; ok = c[0] == HTTPRequest.RESULT_SUCCESS and c[1] == 200
@@ -95,7 +97,9 @@ class Kayit extends RefCounted:
 			for x in [["color-format", renk], ["bitrate", 5000000], ["frame-rate", fps], ["i-frame-interval", 1]]: f.setInteger(x[0], x[1])
 			_k = MC.createEncoderByType("video/avc"); if _k == null: hata = "kodlayıcı"; return false
 			_k.configure(f, null, null, 1)
-			if JavaClassWrapper.get_exception() == null: _k.start(); if JavaClassWrapper.get_exception() == null: semi = renk == 21; hata = ""; break
+			if JavaClassWrapper.get_exception() == null:
+				_k.start()
+				if JavaClassWrapper.get_exception() == null: semi = renk == 21; hata = ""; break
 			hata = "renk %d" % renk; _k.release(); _k = null
 		if _k == null: return false
 		_mx = MM.MediaMuxer(yol, 0); if _mx == null: hata = "muxer"; return false
@@ -112,7 +116,7 @@ class Kayit extends RefCounted:
 				var i := int(_sk.dequeueInputBuffer(10000))
 				if i >= 0:
 					var p := _ses.slice(o, mini(o + 4096, _ses.size())); var b = _sk.getInputBuffer(i); b.clear()
-					if p.size() > 0: b.put(p)
+					if p.size() > 0: b.put(p, 0, p.size())
 					var pts := int(o / 2.0 / _hz * 1000000.0); o += p.size(); son = o >= _ses.size(); _sk.queueInputBuffer(i, 0, p.size(), pts, 4 if son else 0)
 			var c := int(_sk.dequeueOutputBuffer(_bi, 10000))
 			if c == -2: _siz = int(_mx.addTrack(_sk.getOutputFormat()))
@@ -132,7 +136,7 @@ class Kayit extends RefCounted:
 			i = int(_k.dequeueInputBuffer(20000)); if i >= 0: break
 			_bosalt()
 		if i < 0: hata = "giriş"; return false
-		var b = _k.getInputBuffer(i); b.clear(); b.put(nv); _k.queueInputBuffer(i, 0, nv.size(), int(_n * 1000000.0 / fps), 0); _n += 1
+		var b = _k.getInputBuffer(i); b.clear(); b.put(nv, 0, nv.size()); _k.queueInputBuffer(i, 0, nv.size(), int(_n * 1000000.0 / fps), 0); _n += 1
 		if JavaClassWrapper.get_exception() != null: hata = "kare"; return false
 		_bosalt(); return true
 	func _bosalt(son := false) -> bool:
@@ -153,7 +157,7 @@ class Kayit extends RefCounted:
 	var _yazilan := 0
 	func _paket(iz: int, d: PackedByteArray, pts: int, bayrak: int):
 		if iz < 0: return
-		var b = JavaClassWrapper.wrap("java.nio.ByteBuffer").allocateDirect(d.size()); b.put(d); b.flip(); _bi.set(0, d.size(), pts, bayrak); _mx.writeSampleData(iz, b, _bi)
+		var b = JavaClassWrapper.wrap("java.nio.ByteBuffer").allocateDirect(d.size()); b.put(d, 0, d.size()); b.flip(); _bi.set(0, d.size(), pts, bayrak); _mx.writeSampleData(iz, b, _bi)
 	func bitir() -> bool:
 		if _g != null:
 			_g.close(); var ss := FileAccess.open(_yol + ".pcm", FileAccess.WRITE); ss.store_buffer(_ses); ss.close()

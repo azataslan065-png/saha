@@ -2,9 +2,10 @@
 # GitHub'daki sanal telefonda çalışır (godot-sinama.yml)
 mkdir -p cikti; P=com.azat.sahagodot
 adb shell settings put system accelerometer_rotation 0
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb install -r godot/build/a.apk; adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null
-for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 4; adb exec-out screencap -p > cikti/a$i.png; done
+for i in $(seq 14); do sleep 2; adb exec-out screencap -p > cikti/a$i.png; done
 adb logcat -d | grep -iE "godot|AndroidRuntime" | tail -300 > cikti/a_log.txt
 adb uninstall $P; adb install -r godot/build/b.apk; adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null

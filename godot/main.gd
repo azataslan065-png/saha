@@ -116,6 +116,7 @@ func _ready():
 	ayarlar.degisti.connect(func(_k, _v): ses.ayar_uygula(); ses.muzik_denetle())
 	if demo: ses.mac_ortami(true)
 	hizmet = preload("res://scripts/hizmet.gd").new(); add_child(hizmet); hizmet.kur(self)
+	arkadas = preload("res://scripts/arkadas.gd").new(); add_child(arkadas); arkadas.kur(self)
 	veri.hazir.connect(_veri_hazir)
 	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
 	hud.veri_metni = "Veri: test veritabanına bağlanıyor…"
@@ -190,6 +191,18 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
+			if a.begins_with("--ark-test="):   # arkadaş bölümü denemesi: adım adım eylemler
+				set_meta("ag_test", true); veri.kullanici_oturumu = true; await veri.kayit_oku(); arkadas.basla(); await get_tree().create_timer(2.5).timeout
+				match a.substr(11):
+					"istek": await arkadas.istek_yanit("v_test", true); print("ARK arkadaslar=", arkadas.arkadaslar())
+					"trn": menu._ac("arkadas"); await arkadas.trn_ac("T-1234"); await get_tree().create_timer(1.0).timeout; preload("res://scripts/arkadas_sayfa.gd").turnuva_ac(menu, arkadas)
+					"trnoda": arkadas.trn_ac("T-1234"); await get_tree().create_timer(1.5).timeout; set_meta("oto_baslat", true); await arkadas.trn_oda(0, 0, arkadas.liste(arkadas.trn.tur)[0].merged({}) if arkadas.liste(arkadas.liste(arkadas.trn.tur)[0]).is_empty() else arkadas.liste(arkadas.liste(arkadas.trn.tur)[0])[0])
+					"katil":
+						while arkadas.davet == null: await get_tree().process_frame
+						print("ARK davet geldi ", arkadas.davet); arkadas.davet_yanit(true)
+					"rovans":
+						while durum != "bitti": await get_tree().process_frame
+						await get_tree().create_timer(3.0).timeout; rovans_iste(); print("ARK rövanş istendi")
 			if a == "--klip-test": get_tree().create_timer(7.0).timeout.connect(func(): skor[0] += 1; hud_tabela(); _klip_ekle(1, "Azat Aslan"); var ad: String = await klip().kaydet(klipler[-1], func(_x): pass); print("KLIPTEST ", ad); await _medya_test(ad); get_tree().quit())
 			if a.begins_with("--ozel-test"): get_tree().create_timer(1.0).timeout.connect(_ozel_test)
 			if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
@@ -1578,7 +1591,7 @@ func _giristen_sonra():
 	await get_tree().process_frame; await get_tree().process_frame
 	giris_katman.queue_free(); giris_katman = null
 	if veri.ad != "": hud.goster("Hoş geldin " + String(veri.ad).split(" ")[0], 1.6)
-	hizmet.basla()
+	hizmet.basla(); arkadas.basla()
 	_geri_don_kontrol()
 	if not ayarlar.al("rehberGor", false) and menu:   # ilk girişte rehber bir kez (saha.html rehberIlkGiris)
 		await get_tree().create_timer(2.5).timeout
@@ -1673,7 +1686,7 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	else: get_tree().create_timer(2.6).timeout.connect(func(): _s("basla"))
 
 func _cikis():
-	hizmet.durdur()
+	hizmet.durdur(); arkadas.durdur()
 	veri.cikis()
 	if menu_katman: menu_katman.queue_free(); menu_katman = null; menu = null
 	giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
@@ -1933,6 +1946,7 @@ func _mac_bitti():
 # TÖRENLER ve MAÇ ÖNCESİ (adım 13b-2): çevrimdışı maçlarda; test akışında (--oto, --hemen-mac) kapalı, --toren ile açılır
 var toren = null
 var hizmet
+var arkadas   # scripts/arkadas.gd
 var _kalite_son := ""
 var lig_son = null          # maç sonu ekranı ve paylaşım: biten lig maçı (lig_fk yazımdan sonra silinir)
 var oncesi = null
@@ -4360,7 +4374,7 @@ func _ag_kur():
 # oda: sahaOdalar/<kod> verisi; sahibim: odayı ben mi kurdum
 func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 	_ag_kur()
-	ag_kod = kod; ag_oda = oda
+	ag_kod = kod; ag_oda = oda; _rov_bas = maxf(float(oda.get("basTs", 0)), float(oda.get("rovansBasla", 0))); _rov_ben = false
 	_lig_baglam(oda)
 	if has_meta("lig_lobi"): remove_meta("lig_lobi")
 	var sim_ben: bool = (not sahibim) if String(oda.get("simHost", "sahip")) == "konuk" else sahibim   # GÜÇLÜ CİHAZ YÖNETİR
@@ -4846,7 +4860,7 @@ func oda_olustur(kod := "") -> String:
 		if var_mi != null and kod == "": continue
 		var t: Dictionary = veri.benim_takim()
 		var v := {"sahip": veri.profil, "sahipAd": veri.ad if veri.ad != "" else "Oyuncu", "sahipTakim": t.get("id", null), "sahipPuan": CIHAZ_PUAN,
-			"sureDk": veri.mod_suresi("arkadas"), "hava": String(ayarlar.al("hava", "gece")), "dereceli": false, "durum": "bekliyor",
+			"sureDk": veri.mod_suresi("arkadas"), "hava": String(arkadas.oda_ayar.hava), "dereceli": bool(arkadas.oda_ayar.dereceli), "durum": "bekliyor",
 			"ts": Time.get_unix_time_from_system() * 1000.0}
 		if not await veri._yaz("sahaOdalar/" + k, v): return ""
 		oda_kod = k; oda_sahibim = true
@@ -4886,8 +4900,29 @@ func _oda_isle(v):
 	if String(oda_veri.get("durum", "")) == "basladi" and ag_rol == "" and not has_meta("oda_mac_suruyor"):
 		set_meta("oda_mac_suruyor", true)
 		ag_mac_baslat(oda_kod, oda_veri, oda_sahibim)
+	if oda_veri is Dictionary: _rovans_izle()
 	if has_meta("oto_baslat") and oda_sahibim and oda_veri.get("konuk") != null and String(oda_veri.get("durum", "")) == "bekliyor":
 		remove_meta("oto_baslat"); oda_baslat()
+
+# RÖVANŞ (saha.html rovansIste): iki taraf da isterse aynı odada, aynı ayarlarla yeni maç başlar
+var _rov_bas := 0.0
+var _rov_ben := false
+func rovans_iste():
+	if oda_kod == "": return
+	_rov_ben = true; canli.yaz("sahaOdalar/%s/rovans/%s" % [oda_kod, "host" if oda_sahibim else "konuk"], {".sv": "timestamp"}, false); emit_signal("oda_degisti", oda_veri)
+func rovans_durum() -> String:   # "": yok, "ben": rakip bekleniyor, "rakip": rakip istiyor
+	var r = oda_veri.get("rovans") if oda_veri is Dictionary else null
+	if r is Dictionary and float(r.get("konuk" if oda_sahibim else "host", 0)) > _rov_bas and not _rov_ben: return "rakip"
+	return "ben" if _rov_ben else ""
+func _rovans_izle():
+	if not has_meta("oda_mac_suruyor") or durum != "bitti": return
+	if float(oda_veri.get("rovansBasla", 0)) > _rov_bas:
+		_rov_ben = false; var k: String = oda_kod; ag_birak(); _panel_kapat(); if toren != null and toren.aktif: toren.bitis = Callable(); toren.bitir()
+		hud.gol_bant = {}; hud.deg_bant = []; if has_meta("ag_test"): print("AG rövanş başladı")
+		ag_mac_baslat(k, oda_veri, oda_sahibim); hud.goster("Rövanş başladı", 2.0); return
+	var r = oda_veri.get("rovans")
+	if oda_sahibim and _rov_ben and r is Dictionary and float(r.get("konuk", 0)) > _rov_bas and not has_meta("rov_yaz"):
+		set_meta("rov_yaz", true); await veri._yaz("sahaOdalar/" + oda_kod, {"net": null, "rovans": null, "son": null, "rovansBasla": {".sv": "timestamp"}}, HTTPClient.METHOD_PATCH); remove_meta("rov_yaz")
 
 func oda_baslat():
 	if oda_kod == "" or not oda_sahibim or not (oda_veri is Dictionary) or oda_veri.get("konuk") == null: return
@@ -5073,6 +5108,10 @@ func _mac_sonu_kayit():
 	else:
 		an = "ai_%d" % int(_mac_bas_ms if _mac_bas_ms > 0.0 else veri.simdi_ms())
 	if has_meta("ag_test") or has_meta("kayit_test"): print("KAYIT tur=%s an=%s ben=%d rak=%d golcu=%s ode=%s" % [tur, an, ben, rak, golcu, ode])
+	if tur == "arkadas" and ag_oda is Dictionary:
+		var trk = oda_veri.get("turnuva") if oda_veri is Dictionary else null
+		if trk is Dictionary and oda_sahibim: arkadas.trn_sonuc(trk, String(ag_oda.get("sahip", "")), String(ag_oda.get("konuk", "")), ben, rak, (PEN.get("sonuc") if benim_ev else [PEN.sonuc[1], PEN.sonuc[0]]) if PEN.get("sonuc") is Array else null)
+		elif trk == null: arkadas.dereceli_mac_sonu("ark_%s_%d" % [ag_kod, int(ag_oda.get("rovansBasla", ag_oda.get("basTs", 0)))], ben, rak)
 	var ok: bool = await veri.mac_gecmis_yaz(tur, an, ben, rak, rakip, golcu, ev_mi, sure_sn)
 	if not ok: return
 	if tur != "ai":

@@ -36,7 +36,7 @@ jobs:
         run: |
           cd godot && mkdir -p build
           sed -i 's#^architectures/arm64-v8a=.*#architectures/arm64-v8a=false#; s#^architectures/x86_64=.*#architectures/x86_64=true#' export_presets.cfg
-          grep -n "extra_args" export_presets.cfg || true
+          printf '\nlimits/opengl/max_renderable_lights=4\nlimits/opengl/max_lights_per_object=2\n' > /tmp/ek && sed -i '/^\[rendering\]/r /tmp/ek' project.godot
           "$RUNNER_TEMP/godot" --headless --import > /dev/null 2>&1 || true
           sed -i 's#^command_line/extra_args=.*#command_line/extra_args="--rendering-method gl_compatibility"#' export_presets.cfg
           "$RUNNER_TEMP/godot" --headless --export-debug "Android" build/a.apk > ../a.log 2>&1 || true

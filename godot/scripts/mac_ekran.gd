@@ -245,6 +245,10 @@ func mac_sonu():
 		_pay.pressed.connect(func():
 			_pay.disabled = true; _pay.text = "Gönderiliyor…"; var ok: bool = await ana.sonuc_paylas()
 			if is_instance_valid(_pay): _pay.text = "✓ Sohbette paylaşıldı" if ok else "Paylaşılamadı · yeniden dene"; _pay.disabled = ok)
+	if ana.ag_rol != "" and ana.oda_kod != "" and not ana.has_meta("hukmen") and ana.lig_son == null and not (ana.ag_oda is Dictionary and ana.ag_oda.get("lig") != null):   # #msRovans
+		var rv := _alt("Rövanş", 0, true); kok.add_child(rv)
+		var rt := func(_v): if is_instance_valid(rv): var d: String = ana.rovans_durum(); rv.text = {"": "Rövanş", "ben": "Rakip bekleniyor…", "rakip": "Rakip rövanş istiyor · Kabul et"}[d]; rv.disabled = d == "ben"
+		ana.oda_degisti.connect(rt); rv.tree_exited.connect(func(): if ana.oda_degisti.is_connected(rt): ana.oda_degisti.disconnect(rt)); rv.pressed.connect(func(): ana.rovans_iste()); rt.call(null)
 	var gr := _alt("Sonucu görsel olarak kaydet", 0xe97b, false); kok.add_child(gr)
 	gr.pressed.connect(func(): var yol: String = await ana.sonuc_gorsel(); if is_instance_valid(gr): gr.text = "✓ Kaydedildi: " + yol if yol != "" else "Kaydedilemedi")
 	if not ana.klipler.is_empty() and preload("res://scripts/medya.gd").kayit_var():   # golleri video olarak kaydet (#msKlipler)

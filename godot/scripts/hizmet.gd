@@ -267,7 +267,9 @@ func _takim_sec(t: Dictionary, kapat: Callable):
 func _oge_liste(n) -> Array:
 	if not (n is Dictionary) or not n.has("ogeler"): return []
 	var o = n.ogeler; var l := []
-	if o is Dictionary: var ks: Array = o.keys(); ks.sort(); for k in ks: l.append(o[k])
+	if o is Dictionary:
+		var ks: Array = o.keys(); ks.sort()
+		for k in ks: l.append(o[k])
 	elif o is Array: l = o
 	return l.filter(func(x): return x is Dictionary and (String(x.get("kaynak", "")) != "" or String(x.get("yazi", "")) != ""))
 
