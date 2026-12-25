@@ -310,6 +310,18 @@ func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
 		_kosu_ayari("Kosu", h)
 	ap.speed_scale *= yavas
 
+# TEKRAR: animasyon kayıttaki AYNI evrede oynar (şut, plonjon, kayma da görünür)
+func an_kaydi() -> Array: return [ap.current_animation, ap.current_animation_position if ap.current_animation != "" else 0.0, position.y, rotation.x, rotation.z] if ap else ["", 0.0, 0.0, 0.0, 0.0]
+func an_uygula(a: Array, b: Array, u: float, _yeni: bool):
+	if ap == null or a[0] == "": return
+	if simdiki != a[0] or ap.current_animation != a[0]: ap.play(a[0], 0.0, 1.0); simdiki = a[0]
+	ap.speed_scale = 0.0; ap.seek(lerpf(a[1], b[1], u) if b[0] == a[0] and b[1] >= a[1] else a[1], true)
+	position.y = lerpf(a[2], b[2], u); rotation.x = lerp_angle(a[3], b[3], u); rotation.z = lerp_angle(a[4], b[4], u)
+func kosu_egil(kosu: bool, h: float):
+	if kosu: adim.k = 1.0; adim.ileri = ileri(); adim.egilme = clampf((h - 3.0) * 0.035, 0.0, 0.16); adim.active = true; ik.active = false
+	else: _ik_kapat()
+func an_birak(): simdiki = ""; position.y = 0.0; rotation.x = 0.0; rotation.z = 0.0
+
 # Çevrimiçi maçta konuk tarafı: ağdan gelen konum + çizilen hıza uygun koşu/bekleme animasyonu (saha.html odaNetKareAdimla insanAdim)
 func ag_poz(p: Vector3, ry: float, h: float, dt: float):
 	hiz = (p - position) / max(dt, 0.001); hiz.y = 0

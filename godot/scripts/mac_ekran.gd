@@ -247,6 +247,15 @@ func mac_sonu():
 			if is_instance_valid(_pay): _pay.text = "✓ Sohbette paylaşıldı" if ok else "Paylaşılamadı · yeniden dene"; _pay.disabled = ok)
 	var gr := _alt("Sonucu görsel olarak kaydet", 0xe97b, false); kok.add_child(gr)
 	gr.pressed.connect(func(): var yol: String = await ana.sonuc_gorsel(); if is_instance_valid(gr): gr.text = "✓ Kaydedildi: " + yol if yol != "" else "Kaydedilemedi")
+	if not ana.klipler.is_empty() and preload("res://scripts/medya.gd").kayit_var():   # golleri video olarak kaydet (#msKlipler)
+		var ks := HFlowContainer.new(); ks.alignment = FlowContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("h_separation", 8); ks.add_theme_constant_override("v_separation", 8); ks.custom_minimum_size.x = 560; ic.add_child(ks)
+		for an in ana.klipler:
+			var et: String = "%s %d'" % [an.ad if an.ad != "" else "Gol", an.dk]; var kb := _alt("Golü kaydet · " + et, 0, false); kb.add_theme_font_size_override("font_size", 15); kb.custom_minimum_size.y = 40; ks.add_child(kb)
+			kb.pressed.connect(func():
+				if ana.klip().suruyor: return
+				kb.disabled = true; kb.text = et + " · %0"
+				var dad: String = await ana.klip().kaydet(an, func(o): if is_instance_valid(kb): kb.text = et + " · %%%d" % int(o * 100))
+				if is_instance_valid(kb): kb.disabled = dad != ""; kb.text = "✓ Galeriye kaydedildi · " + et if dad != "" else "Kaydedilemedi · yeniden dene")
 	var dn := _alt("Ana sayfaya dön", 0, false); dn.modulate.a = 0.8; kok.add_child(dn); dn.pressed.connect(func(): ana._mactan_cik())
 
 func _soy(a: String) -> String:

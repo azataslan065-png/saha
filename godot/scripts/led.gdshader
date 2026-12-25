@@ -8,9 +8,10 @@ uniform float hiz = 0.012;
 uniform float gol = 0.0;
 uniform vec3 gol_renk : source_color = vec3(0.61, 0.88, 0.36);
 uniform float parlak = 1.0;
+uniform sampler2D gol_doku : source_color, filter_linear_mipmap, repeat_enable;
 void fragment(){
 	float u = fract((UV.x * bolme + UV2.x * bolme) / 8.0 - TIME * hiz);
 	vec3 c = texture(atlas, vec2(u, (satir + (1.0 - UV.y)) / 3.0)).rgb;
-	if (gol > 0.5) { float ug = fract(UV.x * 2.0 - TIME * 0.35); vec3 g = texture(atlas, vec2(ug, (2.0 + (1.0 - UV.y)) / 3.0)).rgb; c = mix(gol_renk * (0.6 + 0.4 * sin(TIME * 9.0)), vec3(1.0), g.r); }
+	if (gol > 0.5) c = texture(gol_doku, vec2(UV.x * floor(bolme * 0.5), 1.0 - UV.y)).rgb;   // gol animasyonu: her bölme aynı içeriği gösterir
 	ALBEDO = c * parlak;
 }

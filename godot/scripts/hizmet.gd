@@ -20,7 +20,8 @@ var _aktif_t := 0.0
 var _duyuru_acik := false
 var _duyuru_k := []
 
-func kur(a): ana = a; veri = a.veri; ayarlar = a.ayarlar; name = "Hizmet"
+var medya   # scripts/medya.gd
+func kur(a): ana = a; veri = a.veri; ayarlar = a.ayarlar; name = "Hizmet"; medya = preload("res://scripts/medya.gd").new(); add_child(medya)
 
 func srv_ms() -> float: return Time.get_unix_time_from_system() * 1000.0 + srv_ofs
 func gun_no() -> int: return int(floor((srv_ms() + 10800000.0) / 86400000.0))
@@ -49,6 +50,8 @@ func basla():
 	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
 	var h = await veri._oku("referees")
 	if h is Dictionary: hakemler = h.values().filter(func(r): return r is Dictionary and String(r.get("role", "")) == "main" and String(r.get("name", "")) != "").map(func(r): return String(r.name).strip_edges())
+	var ga = await veri._oku("sahaGorunum/golAnim")
+	if ga is Dictionary: gol_anim = ga; gol_hazirla()
 	var r = await veri._oku("reklamPanolari")
 	if r is Dictionary: reklam = r; reklam_uygula(); _var_ark_yukle()
 
@@ -266,7 +269,7 @@ func _oge_liste(n) -> Array:
 	var o = n.ogeler; var l := []
 	if o is Dictionary: var ks: Array = o.keys(); ks.sort(); for k in ks: l.append(o[k])
 	elif o is Array: l = o
-	return l.filter(func(x): return x is Dictionary and String(x.get("tur", "yazi")) != "video" and (String(x.get("kaynak", "")) != "" or String(x.get("yazi", "")) != ""))
+	return l.filter(func(x): return x is Dictionary and (String(x.get("kaynak", "")) != "" or String(x.get("yazi", "")) != ""))
 
 var var_ark = null            # VAR yayınının yönetici arka planı (reklamPanolari/varArkaPlan = {url})
 var var_ark_renk := Color("#8c0b14")
@@ -279,13 +282,34 @@ func _var_ark_yukle():
 	im = im.duplicate(); im.resize(1, 1, Image.INTERPOLATE_BILINEAR); var_ark = t; var_ark_renk = im.get_pixel(0, 0).darkened(0.2)
 	if ana._var_yayin != null: ana._var_yayin.ark = t; ana._var_yayin.ark_renk = var_ark_renk
 
+# GOL ANİMASYONU (stat başına yazı ve arka plan videosu)
+var gol_anim := {}
+func gol_goster(renk: Color, renk2: Color, ad: String, id: String, takim: String):
+	var st = ana.stadyum; if st == null: return
+	var g = gol_anim.get(st.tema, {}); g = g if g is Dictionary else {}; var t = reklam.get("tribun") if reklam is Dictionary else null; t = t if t is Dictionary else {}
+	var y := String(g.get("yazi", "")).strip_edges(); var h = veri.havuz.get(id) if id != "" else null; var ft: Texture2D = null
+	if h is Dictionary and String(h.get("foto", "")) != "": ft = _gorsel.get(String(h.foto))
+	var u := String(g.get("video", "")); var v: Dictionary = medya._hazir.get(u, {})
+	st.gol(true, renk, {"renk2": renk2 if renk2 != renk else Color.WHITE, "yazi": (y if y != "" else "MÜKEMMEL BİR GOL").replace("i", "İ").to_upper(), "ad": ad.replace("i", "İ").to_upper(), "takim": takim.replace("i", "İ").to_upper(), "foto": ft, "akis": medya.Akis.new(v) if not v.is_empty() else null, "f1": float(t.get("golSure1", 5)), "f2": float(t.get("golSure2", 5))})
+func gol_hazirla():   # maç kurulurken: stadın videosu ve sahadakilerin fotoğrafları önceden alınır
+	var g = gol_anim.get(ana.stadyum.tema, {}) if ana.stadyum else {}
+	if g is Dictionary and String(g.get("video", "")) != "" and String(ayarlar.al("kalite", "orta")) != "dusuk": medya.video_al(String(g.video))
+	for o in ana.oyuncular:
+		var h = veri.havuz.get(o.havuz_id) if o.havuz_id != "" else null
+		if h is Dictionary and String(h.get("foto", "")) != "" and not _gorsel.has(String(h.foto)): await gorsel_al(String(h.foto))
+
 func reklam_uygula():
 	if reklam == null or ana.stadyum == null: return
 	var tm: String = ana.stadyum.tema; var st = reklam.get("panoStat", {}); st = st.get(tm, {}) if st is Dictionary else {}; var ts = reklam.get("tribunStat", {}); ts = ts.get(tm, {}) if ts is Dictionary else {}
 	var pano := _oge_liste(st); if pano.is_empty(): pano = _oge_liste(reklam)
-	var yer = reklam.get("panoYer", {}); if yer is Dictionary and yer.get("hepsi") is Dictionary and String(yer.hepsi.get("tur", "")) != "video": pano = [yer.hepsi]
+	var yer = reklam.get("panoYer", {}); if yer is Dictionary and yer.get("hepsi") is Dictionary: pano = [yer.hepsi]
 	var trb := _oge_liste(ts); if trb.is_empty(): trb = _oge_liste(reklam.get("tribun"))
 	for o in pano + trb: if String(o.get("tur", "")) == "gorsel" and not o.has("_doku"): o["_doku"] = await gorsel_al(String(o.get("kaynak", "")))
+	for o in pano + trb:
+		if String(o.get("tur", "")) == "video" and not o.has("_akis") and String(ayarlar.al("kalite", "orta")) != "dusuk":
+			var v: Dictionary = await medya.video_al(String(o.get("kaynak", ""))); o["_akis"] = medya.Akis.new(v) if not v.is_empty() else null
+	pano = pano.filter(func(o): return String(o.get("tur", "")) != "video" or o.get("_akis") != null); trb = trb.filter(func(o): return String(o.get("tur", "")) != "video" or o.get("_akis") != null)
+	if tm != ana.stadyum.tema: return
 	ana.stadyum.reklam(pano, trb)
 
 # ── GÖRSEL / LOGO ──

@@ -190,6 +190,7 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
+			if a == "--klip-test": get_tree().create_timer(7.0).timeout.connect(func(): skor[0] += 1; hud_tabela(); _klip_ekle(1, "Azat Aslan"); var ad: String = await klip().kaydet(klipler[-1], func(_x): pass); print("KLIPTEST ", ad); await _medya_test(ad); get_tree().quit())
 			if a.begins_with("--ozel-test"): get_tree().create_timer(1.0).timeout.connect(_ozel_test)
 			if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
 				var fz := Timer.new(); fz.wait_time = float(OS.get_environment("FOTO_SN")) if OS.has_environment("FOTO_SN") else 0.12; fz.autostart = true; add_child(fz); var fn := [0]
@@ -275,7 +276,7 @@ func _stadyum():
 # Maçın stadı (saha.html stadyumTemaBelirle): lig maçında ev sahibinin stadı, rastgele maçta seçilen, arkadaş maçında tarafsız
 func _stat_uygula(tema: String, konuk_ev := false):
 	if stadyum == null: return
-	stadyum.kur(tema); hizmet.reklam_uygula()
+	stadyum.kur(tema); hizmet.reklam_uygula(); hizmet.gol_hazirla()
 	var a: Array = _boya_renk[1]; var b: Array = _boya_renk[-1]
 	if tema != "notr" and konuk_ev: stadyum.renk(b[0], b[1], a[0], a[1], kisa_kod(dep_tam) if hud else "", kisa_kod(ev_tam) if hud else "")
 	if String(ayarlar.al("kalite", "orta")) != "dusuk": stadyum.kulube(load("res://assets/oyuncu.glb"), _mat, {1: yedekler[1].size(), -1: yedekler[-1].size() if yedekler[-1].size() > 0 else 5})
@@ -492,12 +493,13 @@ func _gol_say(atan: int, son):
 	hud.gol_bant = {"kod": hud.kod[gi], "renk": hud.renk[gi], "yazi": hud.yazi[gi], "ad": String(son.ad) if son != null else "", "dk": mac_dakika(), "kk": son != null and son.takim != atan}; hud._gb_t = 0.0
 	if atan == 1: skor[0] += 1
 	else: skor[1] += 1
+	_klip_ekle(atan, String(son.ad) if son != null else "")
 	_moral_gol(atan)
 	durum = "gol"; durum_sure = 3.5
 	set_meta("gol_yiyen", -atan)
 	hud.goster("GOL!", 3.0)
 	ses.duduk(false); ses.tribun(0.28, 4.5); ses.olay("gol", atan == 1)
-	if stadyum: stadyum.coskula(1.0, 6.0, float(-atan) if stadyum.tema == "notr" else 0.0); stadyum.gol(true, _boya_renk[atan][0])
+	if stadyum: stadyum.coskula(1.0, 6.0, float(-atan) if stadyum.tema == "notr" else 0.0); hizmet.gol_goster(_boya_renk[atan][0], _boya_renk[atan][1], String(son.ad) if son != null else "", String(son.havuz_id) if son != null else "", ev_tam if atan == 1 else dep_tam)
 	if atan == 1: ses.tezahurat(true)
 	if son != null and son.takim == atan:
 		istat[atan].isabet += 1
@@ -568,7 +570,7 @@ func _out_oldu(p: Vector3, son):
 
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
 func _process(_dt):
-	var g: bool = not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac")) or (_var_yayin != null and _var_yayin.acik)
+	var g: bool = not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac")) or (_var_yayin != null and _var_yayin.acik) or (_klip != null and _klip.suruyor)
 	if get_viewport().disable_3d != g: get_viewport().disable_3d = g
 
 # KAYDIRMA: kart, düğme ve kutular dokunuşu kendinde tutuyordu; parmak onların üstünden başlayınca sayfa kaymıyordu. Kaydırılan alanın içindeki
@@ -618,7 +620,7 @@ func _surukle(p: Vector2, d: Vector2):
 func _physics_process(dt: float):
 	_lobi_adim(dt)
 	if oncesi != null and oncesi.acik: oncesi.adim(dt)
-	if not oyun_acik: return
+	if not oyun_acik or (_klip != null and _klip.suruyor): return
 	_fps_t += dt
 	_perf_adim(dt)
 	if _fps_t > 0.5:
@@ -1476,6 +1478,13 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			var h: String = await oda_gir(a.substr(10))
 			print("AG odaya girildi %s %s" % [a.substr(10), h])
 
+func _medya_test(ad: String):   # kaydedilen klip geri çözülür: çözücü ve kodlayıcı birlikte sınanır
+	for d in [OS.get_system_dir(OS.SYSTEM_DIR_MOVIES), OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS), OS.get_user_data_dir()]:
+		if FileAccess.file_exists(d.path_join(ad)):
+			var v: Dictionary = hizmet.medya._coz(d.path_join(ad)); print("COZTEST kare=", v.get("kare", []).size(), " bayt=", v.kare[0].size() if v.has("kare") else 0, " yol=", d.path_join(ad))
+			if v.has("kare"): var f := FileAccess.open("user://coz.jpg", FileAccess.WRITE); f.store_buffer(v.kare[v.kare.size() / 2]); f.close()
+			return
+
 var _ozel   # scripts/ozel.gd: yöneticinin özel oyuncu görünümü
 func ozel_uygula():
 	if _ozel == null: _ozel = preload("res://scripts/ozel.gd").new(); add_child(_ozel); _ozel.kur(self)
@@ -1799,8 +1808,9 @@ func sure_ayarla(dk: float):
 func _mac_sifirla():
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; klipler = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
 	if _gecis != null: _gecis.iptal()
+	if stadyum: stadyum.gol(false)
 	toplayici.sifirla()
 	if _var_yayin != null: _var_yayin.kapat()
 	_tekrar_dugme(false)
@@ -3583,8 +3593,18 @@ const KAYIT_HZ := 30.0
 const KAYIT_KARE := 150
 var _kayit := []
 var _kayit_t := 0.0
-func _kayit_adim(dt: float):
-	if durum != "oyun" or ant_tur != "": return
+var klipler := []   # maçın golleri: gol klibi kaydı için konum kayıtları (en çok 12)
+var _klip
+func klip():
+	if _klip == null: _klip = preload("res://scripts/klip.gd").new(); add_child(_klip); _klip.kur(self)
+	return _klip
+func _klip_ekle(atan: int, ad: String):
+	if _kayit.size() < 20 or demo: return
+	if klipler.size() >= 12: klipler.pop_front()
+	klipler.append({"kayit": _kayit.duplicate(), "ad": ad.strip_edges().split(" ")[-1] if ad.strip_edges() != "" else "", "dk": mac_dakika(), "skor": [skor[0], skor[1]], "kod": hud.kod.duplicate(), "renk": hud.renk.duplicate(), "yazi": hud.yazi.duplicate(), "gi": 0 if atan == 1 else 1})
+
+func _kayit_adim(dt: float, zorla := false):
+	if (durum != "oyun" and not zorla) or ant_tur != "": return
 	_kayit_t += dt
 	if _kayit_t < 1.0 / KAYIT_HZ: return
 	_kayit_t = 0.0
@@ -3593,7 +3613,7 @@ func _kayit_adim(dt: float):
 	for i in oyuncular.size():
 		var q = oyuncular[i]
 		p[i * 3] = q.position.x; p[i * 3 + 1] = q.position.z; p[i * 3 + 2] = q.rotation.y
-	_kayit.append({"t": top.position, "p": p, "dis": oyuncular.map(func(q): return q.dis)})
+	_kayit.append({"t": top.position, "p": p, "dis": oyuncular.map(func(q): return q.dis), "an": oyuncular.map(func(q): return q.an_kaydi())})
 	if _kayit.size() > KAYIT_KARE: _kayit.pop_front()
 
 # pas anının fotoğrafı (yan hakem 0,4 m payı göremez; VAR görür)
@@ -3755,6 +3775,7 @@ func _var_tekrar_adim(dt: float):
 	VAR["kam_tek"] = [Vector3(c.x - 9.0, 4.2, c.z + 11.0), c]
 
 func _var_tekrar_bitir():
+	for q in oyuncular: q.an_birak()
 	for j in oyuncular.size():
 		if j < _var_geri.size():
 			var g: Array = _var_geri[j]
@@ -3887,6 +3908,7 @@ func _gol_tekrar_basla() -> bool:
 
 func _gol_tekrar_bitir():
 	halka.visible = true
+	for q in oyuncular: q.an_birak()
 	TEK = {}; hud.var_ekran = false; hud.tekrar_gizle = false; hud.ekran_etiket = "VAR · TEKRAR"
 	hud.pas_bas = false; hud.sut_birakti = -1.0
 	for q in oyuncular: q.visible = not q.dis
@@ -3927,7 +3949,9 @@ func _kayit_kare(kf: float, onceki: int, hiz: float):
 		if i != onceki:
 			q.visible = not k.dis[j]
 			var h := Vector2(p[j * 3] - pp[j * 3], p[j * 3 + 1] - pp[j * 3 + 1]).length() * KAYIT_HZ
-			q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, hiz)
+			if k.has("an") and k.an[j][0] != "": q.kilit = 0.0; q.kosu_egil(String(k.an[j][0]).begins_with("Kosu"), h)
+			else: q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, hiz)
+		if k.has("an") and gk.has("an"): q.an_uygula(k.an[j], gk.an[j], u, i != onceki)
 		q.position = Vector3(lerpf(p[j * 3], gp[j * 3], u), q.position.y, lerpf(p[j * 3 + 1], gp[j * 3 + 1], u)); q.rotation.y = lerp_angle(p[j * 3 + 2], gp[j * 3 + 2], u)
 	top.position = k.t.lerp(gk.t, u)
 
@@ -4607,11 +4631,13 @@ func _konuk_adim(dt: float):
 		if not toplayici.aktif.is_empty() and toplayici.aktif.faz == 0: toplayici.bitir()
 	toplayici.adim(dt, null, false)
 	var es: int = skor[0] + skor[1]; var yA := int(S.get("sA", 0)); var yB := int(S.get("sB", 0))
-	if yA + yB == es + 1: _konuk_golcu = 1 if yA > skor[0] else -1
+	var gol_oldu := yA + yB == es + 1
+	if gol_oldu: _konuk_golcu = 1 if yA > skor[0] else -1
 	if yA + yB == es + 1:   # konukta gol bandı ve tribün
 		var gi := 0 if yA > skor[0] else 1; hud.gol_bant = {"kod": hud.kod[gi], "renk": hud.renk[gi], "yazi": hud.yazi[gi], "ad": "", "dk": mac_dakika(), "kk": false}; hud._gb_t = 0.0
-		if stadyum: stadyum.coskula(1.0, 6.0); stadyum.gol(true, hud.renk[gi])
+		if stadyum: stadyum.coskula(1.0, 6.0); hizmet.gol_goster(hud.renk[gi], hud.yazi[gi], "", "", ev_tam if gi == 0 else dep_tam)
 	skor = [int(S.get("sA", 0)), int(S.get("sB", 0))]
+	if gol_oldu: _klip_ekle(_konuk_golcu, "")
 	sure = float(S.get("sa", 0.0)); devre = int(S.get("dv", 1)); uzatma = float(S.get("uz", 0.0)); uzatma_verildi = int(S.get("uv", 0)) == 1
 	var k2: int = int(S.get("k2", -1))
 	kontrol = dep[k2] if k2 >= 0 and k2 < dep.size() else null
@@ -4620,6 +4646,7 @@ func _konuk_adim(dt: float):
 		hud.etiket = {"sut": "Baskı" if int(lb[0]) == 1 and int(lb[1]) == 0 else "Şut", "pas": "Pas", "mud": "Çalım" if int(lb[1]) == 1 else "Müdahale", "kay": "Ara pas" if int(lb[3]) == 1 else "Kay"}
 		hud.kond = float(lb[4])
 	var tk: bool = int(S.get("tk", 0)) == 1
+	if not tk and not S.get("gol", false) and not (S.get("tr") is Dictionary) and int(S.get("vg", 0)) == 0 and not (S.get("vb") is Dictionary): _kayit_adim(dt, true)
 	if tk != _konuk_tk:   # tekrara giriş/çıkış: odayı kuranla aynı geçiş; görüntü bantların altında değişir
 		_konuk_tk = tk
 		var gt: Array = _boya_renk[_konuk_golcu]

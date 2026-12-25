@@ -166,7 +166,10 @@ func renk(a1: Color, a2: Color, b1: Color, b2: Color, kod_a := "", kod_b := ""):
 
 # Yönetici reklamları (reklamPanolari): pano = saha kenarı, tribun = tribün LED bandı. Öğe: {yazi, zemin, renk} ya da {_doku}
 var _rek := {"pano": [], "tribun": []}
-func reklam(pano: Array, trb: Array): _rek = {"pano": pano, "tribun": trb}; _atlas_ciz()
+func reklam(pano: Array, trb: Array):
+	_rek = {"pano": pano, "tribun": trb}; _vid = []
+	for o in pano + trb: if o.get("_akis") != null and not o._akis in _vid: o._akis.ilerlet(0.0); _vid.append(o._akis)
+	_atlas_ciz()
 
 func _atlas_ciz():
 	for c in atlas_vp.get_children(): c.queue_free()
@@ -177,6 +180,7 @@ func _atlas_ciz():
 		for i in 8:
 			if R.size() > 0:
 				var o: Dictionary = R[i % R.size()]; var rz := ColorRect.new(); rz.color = Color.from_string(String(o.get("zemin", "")), Color("#06131f")); rz.position = Vector2(i * 256, s * 96); rz.size = Vector2(256, 96); atlas_vp.add_child(rz)
+				if o.get("_akis") != null: o["_doku"] = o._akis.doku
 				if o.get("_doku") is Texture2D:
 					var tr := TextureRect.new(); tr.texture = o._doku; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = rz.position; tr.size = rz.size; atlas_vp.add_child(tr); continue
 				var ym := String(o.get("yazi", "SAHA")); var fb := clampi(int(420.0 / maxf(1.0, ym.length()) * 1.0), 16, 44); var ry := T.yazi(ym, fb, Color.from_string(String(o.get("renk", "")), Color("#eaf2f6")), T.Y9); ry.position = rz.position; ry.size = rz.size; ry.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ry.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ry.clip_text = true; atlas_vp.add_child(ry); continue
@@ -224,10 +228,37 @@ func coskula(miktar: float, sure := 5.0, taraf := 0.0):
 	_cosku = clampf(miktar, 0.15, 1.0); _cosku_t = sure
 	for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", taraf)
 
-func gol(ac: bool, renk_ := Color.WHITE):
-	for m in led_mat: m.set_shader_parameter("gol", 1.0 if ac else 0.0); m.set_shader_parameter("gol_renk", renk_)
+var gol_vp: SubViewport
+var led_gol
+var _gol_ciz := 0.0
+var _vid: Array = []      # reklamlardaki video akışları (medya.gd Akis)
+var _vid_t := 0.0
+func gol(ac: bool, renk_ := Color.WHITE, b := {}):   # b: ad, takim, renk2, yazi, foto, akis, f1, f2
+	if not ac:
+		if led_gol: led_gol.t = -1.0
+	else:
+		if b.has("f1") and b.f1 + b.f2 <= 0.0: return   # yönetici iki süreyi de 0 yaptı
+		if gol_vp == null:
+			gol_vp = SubViewport.new(); gol_vp.size = Vector2i(1024, 128); gol_vp.disable_3d = true; gol_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(gol_vp)
+			led_gol = preload("res://scripts/led_gol.gd").new(); led_gol.size = Vector2(1024, 128); gol_vp.add_child(led_gol)
+		led_gol.renk = renk_; led_gol.renk2 = b.get("renk2", Color.WHITE); led_gol.yazi = b.get("yazi", "MÜKEMMEL BİR GOL"); led_gol.ad = b.get("ad", ""); led_gol.takim = b.get("takim", ""); led_gol.foto = b.get("foto"); led_gol.akis = b.get("akis"); led_gol.f1 = b.get("f1", 5.0); led_gol.f2 = b.get("f2", 5.0)
+		led_gol.basla(); gol_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		for m in led_mat: m.set_shader_parameter("gol_doku", gol_vp.get_texture())
+	for m in led_mat: m.set_shader_parameter("gol", 1.0 if ac else 0.0)
+
+func _led_adim(dt: float):
+	if led_gol != null and led_gol.t >= 0.0:
+		led_gol.t += dt; _gol_ciz += dt
+		if led_gol.t >= led_gol.f1 + led_gol.f2: gol(false)
+		elif _gol_ciz > 0.033: _gol_ciz = 0.0; if led_gol.akis != null: led_gol.akis.ilerlet(led_gol.t)
+		if led_gol.t >= 0.0 and _gol_ciz == 0.0: led_gol.queue_redraw(); gol_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not _vid.is_empty():
+		_vid_t += dt; var yeni := false
+		for v in _vid: if v.ilerlet(_vid_t): yeni = true
+		if yeni: atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _process(dt):
+	_led_adim(dt)
 	if _cosku_t > 0.0:
 		_cosku_t -= dt
-		if _cosku_t <= 0.0: _cosku = 0.15; gol(false); for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)
+		if _cosku_t <= 0.0: _cosku = 0.15; for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)

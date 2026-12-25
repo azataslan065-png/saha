@@ -1,0 +1,64 @@
+# Godot SAHA'yı sanal Android telefonda dener: açılış/giriş ekranı görüntüsü ve video kaydı/çözme (--klip-test). Sonuç "godot-sinama" etiketine yüklenir.
+name: Godot sanal telefon
+on:
+  push:
+    branches: [wip/godot-saha]
+    paths: [godot/araclar/sinama.txt]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GODOT_SURUM: 4.6.1-stable
+      GODOT_SABLON: 4.6.1.stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Godot, şablon, imza
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_linux.x86_64.zip"
+          unzip -q g.zip && mv "Godot_v${GODOT_SURUM}_linux.x86_64" godot && chmod +x godot
+          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_SABLON" "$HOME/.config/godot"
+          unzip -q -j t.tpz 'templates/android_*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
+          cp "$GITHUB_WORKSPACE/godot/araclar/deneme.keystore" "$HOME/debug.keystore"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_SDK_ROOT" "$JAVA_HOME" "$HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+      - name: x86_64 sınama APK'ları
+        run: |
+          cd godot && mkdir -p build
+          sed -i 's#^architectures/arm64-v8a=.*#architectures/arm64-v8a=false#; s#^architectures/x86_64=.*#architectures/x86_64=true#' export_presets.cfg
+          grep -n "extra_args" export_presets.cfg || true
+          "$RUNNER_TEMP/godot" --headless --import > /dev/null 2>&1 || true
+          sed -i 's#^command_line/extra_args=.*#command_line/extra_args="--rendering-method gl_compatibility"#' export_presets.cfg
+          "$RUNNER_TEMP/godot" --headless --export-debug "Android" build/a.apk > ../a.log 2>&1 || true
+          sed -i 's#^command_line/extra_args=.*#command_line/extra_args="--rendering-method gl_compatibility -- --ornek --menu-goster --hemen-mac=rastgele --oto --klip-test"#' export_presets.cfg
+          "$RUNNER_TEMP/godot" --headless --export-debug "Android" build/b.apk > ../b.log 2>&1 || true
+          ls -la build; tail -5 ../b.log; test -f build/b.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash godot/araclar/sanal_telefon.sh
+      - name: Yükle
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp a.log b.log cikti/ 2>/dev/null || true
+          gh release view godot-sinama >/dev/null 2>&1 || gh release create godot-sinama --title "Godot sınama çıktıları" --notes "Sanal telefon denemesi" --prerelease
+          tar czf sinama.tgz cikti && gh release upload godot-sinama sinama.tgz --clobber
