@@ -307,12 +307,14 @@ func reklam_uygula():
 	var yer = reklam.get("panoYer", {}); if yer is Dictionary and yer.get("hepsi") is Dictionary: pano = [yer.hepsi]
 	var trb := _oge_liste(ts); if trb.is_empty(): trb = _oge_liste(reklam.get("tribun"))
 	for o in pano + trb: if String(o.get("tur", "")) == "gorsel" and not o.has("_doku"): o["_doku"] = await gorsel_al(String(o.get("kaynak", "")))
+	var vs := func(o): return String(o.get("tur", "")) != "video" or o.get("_akis") != null
+	if (pano + trb).any(func(o): return not vs.call(o)): ana.stadyum.reklam(pano.filter(vs), trb.filter(vs))   # videolar çözülene dek diğerleri görünür
 	for o in pano + trb:
 		if String(o.get("tur", "")) == "video" and not o.has("_akis") and String(ayarlar.al("kalite", "orta")) != "dusuk":
 			var v: Dictionary = await medya.video_al(String(o.get("kaynak", ""))); o["_akis"] = medya.Akis.new(v) if not v.is_empty() else null
 	pano = pano.filter(func(o): return String(o.get("tur", "")) != "video" or o.get("_akis") != null); trb = trb.filter(func(o): return String(o.get("tur", "")) != "video" or o.get("_akis") != null)
 	if tm != ana.stadyum.tema: return
-	ana.stadyum.reklam(pano, trb)
+	ana.stadyum.reklam(pano, trb); if ana.has_meta("dyaz"): print("REKLAM ", tm, " pano=", pano.map(func(o): return [o.get("tur"), o.get("_akis") != null]), " trb=", trb.size())
 
 # ── GÖRSEL / LOGO ──
 var _gorsel := {}

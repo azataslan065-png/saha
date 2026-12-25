@@ -93,7 +93,7 @@ func _ready():
 			ayarlar.yaz(kv[0], dv)
 	ayarlar.degisti.connect(func(_k, _v): _ayar_uygula())
 	demo = OS.get_cmdline_user_args().has("--demo")
-	get_tree().node_added.connect(_kaydirma_gecir)
+	get_tree().node_added.connect(_kaydirma_gecir); RenderingServer.frame_pre_draw.connect(_3b_guncelle)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kam="): test_kam = a.substr(6)
 	_dunya()
@@ -191,6 +191,7 @@ func _ready():
 			if a == "--kam-test": get_tree().create_timer(3.0).timeout.connect(func(): hud.kamera_bas = true)
 			if a == "--duzen-test": get_tree().create_timer(1.5).timeout.connect(func(): kontrol_duzen_ac(); hud._duzen_tmp = {"sut": {"x": 0.55, "y": 0.8}, "stick": {"x": 0.2, "y": 0.6}})
 			if a == "--kontrol-test": get_tree().create_timer(4.0).timeout.connect(_kontrol_test)
+			if a == "--gol-test": get_tree().create_timer(6.0).timeout.connect(func(): ev[9].ad = "Azat Aslan"; _gol_say(1, ev[9]))
 			if a.begins_with("--ark-test="):   # arkadaş bölümü denemesi: adım adım eylemler
 				set_meta("ag_test", true); veri.kullanici_oturumu = true; await veri.kayit_oku(); arkadas.basla(); await get_tree().create_timer(2.5).timeout
 				match a.substr(11):
@@ -582,8 +583,10 @@ func _out_oldu(p: Vector3, son):
 	_degisim_uygula()
 
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
-func _process(_dt):
-	var g: bool = not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac")) or (_var_yayin != null and _var_yayin.acik) or (_klip != null and _klip.suruyor)
+func _process(_dt): _3b_guncelle()
+func _3b_guncelle():   # frame_pre_draw'da da çağrılır: maç açılırken tek kare boş (gri) sahne görünmesin
+	var arayuz: bool = giris_katman != null or menu_katman == null or menu_katman.visible   # tam ekran arayüz üstte
+	var g: bool = (arayuz and not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac"))) or (_var_yayin != null and _var_yayin.acik) or (_klip != null and _klip.suruyor)
 	if get_viewport().disable_3d != g: get_viewport().disable_3d = g
 
 # KAYDIRMA: kart, düğme ve kutular dokunuşu kendinde tutuyordu; parmak onların üstünden başlayınca sayfa kaymıyordu. Kaydırılan alanın içindeki

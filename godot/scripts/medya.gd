@@ -121,7 +121,7 @@ class Kayit extends RefCounted:
 			var c := int(_sk.dequeueOutputBuffer(_bi, 10000))
 			if c == -2: _siz = int(_mx.addTrack(_sk.getOutputFormat()))
 			elif c >= 0:
-				var b = _sk.getOutputBuffer(c); var n := int(b.remaining()); var pts := int(_spara.size() * 1024.0 / _hz * 1000000.0)
+				var b = _sk.getOutputBuffer(c).slice(); var n := int(b.remaining()); var pts := int(_spara.size() * 1024.0 / _hz * 1000000.0)
 				if n > 5 and _siz >= 0:   # ilk kısa paket kodlayıcı ayarıdır
 					var pk := PackedByteArray(); pk.resize(n); for q in n: pk[q] = int(b.get(q)) & 0xFF
 					_spara.append([pts, pk])
@@ -147,9 +147,9 @@ class Kayit extends RefCounted:
 				for p in _spara: _paket(_siz, p[1], p[0], 1)
 				_spara = []
 			elif c >= 0:
-				var b = _k.getOutputBuffer(c); var n := int(b.remaining()); var tip := (int(b.get(4)) & 0x1F) if n > 5 else 0
+				var b = _k.getOutputBuffer(c).slice(); var n := int(b.remaining()); var tip := (int(b.get(4)) & 0x1F) if n > 5 else 0
 				if n > 0 and tip != 7 and _iz >= 0:   # 7: akış ayarı (addTrack zaten verdi), 5: anahtar kare
-					_bi.set(int(b.position()), n, int(_yazilan * 1000000.0 / fps), 1 if tip == 5 or tip == 6 and _yazilan == 0 else 0); _mx.writeSampleData(_iz, b, _bi); _yazilan += 1
+					_bi.set(0, n, int(_yazilan * 1000000.0 / fps), 1 if tip == 5 or tip == 6 and _yazilan == 0 else 0); _mx.writeSampleData(_iz, b, _bi); _yazilan += 1
 				_k.releaseOutputBuffer(c, false)
 				if son and _yazilan >= _n: return true
 			elif not son: return false
