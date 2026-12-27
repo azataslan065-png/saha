@@ -15,7 +15,7 @@ LİG ve ARKADAŞ (hazır, sekmeleri AZAT isteyene kadar gizli): lig fikstürü, 
 ANTRENMAN: kontrol eğitimi, serbest vuruş, korner, penaltı, penaltı kurtarma, şut, kafa, pas isabeti, savunma, slalom, kapı avı, hızlı sürme, topu koru, serbest maç, rastgele maç; en iyi skor kaydı.
 AYAR ve HESAP: ses, grafik, otomatik kalite, radar, 4 kamera açısı, yazı boyutu, FPS; isim-şifre ve Google girişi, tek dokunuşla giriş, geri bildirim (fotoğraf/video ekli), sürüm notları, zorunlu güncelleme, bakım ekranı, teşhis kayıtları, yönetici duyurusu.
 YÖNETİCİ PANELİ: lig, takım, fikstür, oyuncu, görev, ödül, ses, stadyum, reklam panosu, maç süresi, para gönderme ve Saha Lirası raporu, askıya alma.
-PUAN TABLOSU (ayrı uygulama): puan durumu, sohbet, haber/video, maç detayı.
+PUAN TABLOSU (ayrı uygulama): puan durumu, sohbet, haber/video, maç detayı, skor tahmini, iki takımın geçmiş maçları, haftanın 11'i, takım sayfası, taraftar duvarı, kupa vitrini.
 
 # AZAT'ın kararları (bunlara aykırı öneri sunulmaz)
 Para harcatan hizmet yok, ücretsiz kalır. Maçın sonucu oyuncu gücüne ve beceriye bağlıdır, lig maçında zorluk ayarı olmaz. Kadın karakter ve domuz görseli kullanılmaz. Yüklenen video ve fotoğraflar indirilemez. Tekrar geçişinde logo ve yazı yok. Oyunu yaklaşık 4 kişilik bir arkadaş ligi oynuyor; büyük kitle isteyen fikirler işe yaramaz.
