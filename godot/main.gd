@@ -130,6 +130,7 @@ func _ready():
 	demo = OS.get_cmdline_user_args().has("--demo")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kam="): _serbest_kam = a.substr(6).split_floats(",")
+		if a.begins_with("--foto-kam="): var ft = load("res://scripts/foto_test.gd").new(); ft.ana = self; ft.L = Array(FileAccess.get_file_as_string(a.substr(11)).strip_edges().split("\n")); add_child(ft)
 		if a == "--hudsuz": set_meta("hudsuz", true)
 		if a.begins_with("--oyn-olc="): _olc = load("res://scripts/oyn_olc.gd").new(); _olc.m = self; _olc.bitis = float(a.split("=")[1])
 	get_tree().node_added.connect(_kaydirma_gecir); RenderingServer.frame_pre_draw.connect(_3b_guncelle)
@@ -279,22 +280,7 @@ func _ready():
 
 # ───────────────────────── DÜNYA ─────────────────────────
 func _dunya():
-	var env := Environment.new()
-	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.32, 0.52, 0.82); sm.sky_horizon_color = Color(0.72, 0.8, 0.9)
-	sm.ground_horizon_color = Color(0.6, 0.65, 0.68); sm.ground_bottom_color = Color(0.2, 0.22, 0.24)
-	sm.sun_angle_max = 20.0
-	sky.sky_material = sm; env.sky = sky
-	env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.93, 0.97, 1.0); env.ambient_light_energy = 0.62   # eski HemisphereLight dengi: gölgede kalan yüz okunur
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0   # eski görünüm: renkler ton eşlemesiz (Three.js)
-	env.glow_enabled = true; env.glow_intensity = 0.25; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.2
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.0; env.adjustment_contrast = 1.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	cevre = env; gok_mat = sm
 	gunes = DirectionalLight3D.new()
-	gunes.rotation_degrees = Vector3(-52, -35, 0)
-	gunes.light_energy = 1.35; gunes.light_color = Color(1.0, 0.96, 0.9)
 	gunes.shadow_enabled = true
 	# Gölge (adım 1): 4 dilim, yakın dilim kameranın baktığı bölgeye; ince direklerin gölgesi kopmasın diye düşük bias.
 	gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -306,14 +292,16 @@ func _dunya():
 	gunes.directional_shadow_fade_start = 0.92
 	gunes.shadow_bias = 0.02
 	gunes.shadow_normal_bias = 0.6
-	gunes.shadow_blur = 0.8
+	gunes.shadow_blur = 1.0
 	add_child(gunes)
+	gorunum = preload("res://scripts/gorunum.gd").new(); add_child(gorunum); cevre = gorunum.kur(self, gunes)
+	var we := WorldEnvironment.new(); we.environment = cevre; add_child(we)
 
 func _saha():
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new(); p.size = Vector2(150, 110)
 	m.mesh = p
-	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader")
+	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader"); mat.set_shader_parameter("doku", load("res://assets/goruntu/cim.png"))
 	m.material_override = mat
 	cim_mat = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -766,6 +754,7 @@ func _physics_process(dt: float):
 	if oncesi != null and oncesi.acik: oncesi.adim(dt)
 	if not oyun_acik or (_klip != null and _klip.suruyor): return
 	if top: Oyuncu.top_yeri = top.position
+	if gorunum: gorunum.adim()
 	_fps_t += dt
 	_perf_adim(dt)
 	if _fps_t > 0.5:
@@ -1811,6 +1800,7 @@ func _ayar_uygula():
 	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
 	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[q]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
 	if stadyum: stadyum.kalite(q)
+	if gorunum: gorunum.kalite(q)
 	_hava_uygula()
 
 # PERFORMANS (adım 13): maçta gerçek kare hızı ölçülür; 8 sn ortalaması 26'nın altındaysa grafik kalitesi bir basamak iner (saha.html
@@ -4270,7 +4260,7 @@ func _pen_mac_bitir():
 # Görsel: gökyüzü, sis, ışık; yağmurda düşen damlalar + ıslak parlak çim + yağmur sesi; karda kar taneleri + karlı zemin + turuncu top.
 # Projektörler (gece/akşam) ışığı yukarıdan, soğuk beyaz verir. Oynanışı değiştirmez. Ayarlar > Görüntü > Hava (varsayılan: gece).
 var cevre: Environment
-var gok_mat: ProceduralSkyMaterial
+var gorunum   # scripts/gorunum.gd: ışık, gökyüzü, son işleme
 var cim_mat: ShaderMaterial
 var _yagis: Dictionary = {}
 var _hava_su := ""
@@ -4312,16 +4302,7 @@ func _hava_uygula():
 	if not HAVALAR.has(k): k = "gece"
 	if k == _hava_su: return
 	_hava_su = k
-	var h: Dictionary = HAVALAR[k]
-	gok_mat.sky_top_color = h.ust; gok_mat.sky_horizon_color = h.ufuk
-	gok_mat.ground_horizon_color = h.ufuk.darkened(0.15); gok_mat.ground_bottom_color = h.ust.darkened(0.5)
-	gok_mat.sun_angle_max = 0.0 if k == "gece" else 20.0
-	cevre.ambient_light_energy = h.ort
-	cevre.fog_enabled = h.sis > 0.0
-	if h.sis > 0.0:
-		cevre.fog_light_color = h.ufuk; cevre.fog_density = h.sis; cevre.fog_sky_affect = 0.6
-	gunes.light_energy = h.gun; gunes.light_color = h.renk
-	gunes.rotation_degrees = Vector3(h.aci, -35, 0)
+	gorunum.hava(k, k, 0.0)
 	cim_mat.set_shader_parameter("islak", 1.0 if k == "yagmur" else 0.0)
 	cim_mat.set_shader_parameter("kar", 1.0 if k == "kar" else 0.0)
 	var tm: ShaderMaterial = top.mesh.material_override
@@ -5594,15 +5575,7 @@ func _hava_gecis_adim(dt: float):
 	G.t += minf(dt, 0.1)
 	var k: float = minf(1.0, G.t / G.sure); var s: float = k * k * (3.0 - 2.0 * k)
 	var E: Dictionary = G.E; var Y: Dictionary = G.Y
-	gok_mat.sky_top_color = E.ust.lerp(Y.ust, s); gok_mat.sky_horizon_color = E.ufuk.lerp(Y.ufuk, s)
-	gok_mat.ground_horizon_color = gok_mat.sky_horizon_color.darkened(0.15); gok_mat.ground_bottom_color = gok_mat.sky_top_color.darkened(0.5)
-	gok_mat.sun_angle_max = lerpf(0.0 if G.eski == "gece" else 20.0, 0.0 if G.yeni == "gece" else 20.0, s)
-	cevre.ambient_light_energy = lerpf(E.ort, Y.ort, s)
-	var sis: float = lerpf(E.sis, Y.sis, s)
-	cevre.fog_enabled = sis > 0.0001
-	if cevre.fog_enabled: cevre.fog_light_color = gok_mat.sky_horizon_color; cevre.fog_density = sis; cevre.fog_sky_affect = 0.6
-	gunes.light_energy = lerpf(E.gun, Y.gun, s); gunes.light_color = E.renk.lerp(Y.renk, s)
-	gunes.rotation_degrees = Vector3(lerpf(E.aci, Y.aci, s), -35, 0)
+	gorunum.hava(G.eski, G.yeni, s)
 	# yağış yoğunluğu: yeni yağış birkaç damlayla başlar (k^1.6), eski azalarak diner
 	for t in ["yagmur", "kar"]:
 		if not _yagis.has(t): continue

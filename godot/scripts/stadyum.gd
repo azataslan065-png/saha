@@ -64,8 +64,18 @@ static func _kemik_don(sk: Skeleton3D, ad: String, eksen: Vector3, aci: float):
 
 func _renk_mat(isik: bool) -> ShaderMaterial:
 	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nrender_mode cull_disabled%s;\nuniform vec3 kulup : source_color = vec3(0.78, 0.06, 0.18);\nvoid fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup; ALBEDO = c; %s }" % [", unshaded" if isik else ", specular_disabled", "" if isik else "ROUGHNESS = 1.0;"]
-	var m := ShaderMaterial.new(); m.shader = sh; return m
+	sh.code = """shader_type spatial; render_mode cull_disabled%s;
+uniform vec3 kulup : source_color = vec3(0.78, 0.06, 0.18); uniform float guc = 1.0; uniform sampler2D beton : filter_linear_mipmap, repeat_enable; varying vec3 yer; varying vec3 nd;
+void vertex(){ yer = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nd = NORMAL; }
+void fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup;
+%s }""" % [", unshaded" if isik else "", "	ALBEDO = c * guc;" if isik else """	vec3 an = abs(nd); vec2 u = an.y > 0.6 ? yer.xz : (an.x > an.z ? yer.zy : yer.xy); vec4 b = texture(beton, u * 0.30); vec4 b2 = texture(beton, u * 0.043);
+	float yk = clamp(fwidth(u.x) * 6.0, 0.0, 1.0); float acik = clamp((c.r + c.g + c.b) * 1.2, 0.0, 1.0);
+	ALBEDO = c * 0.82 * mix(1.0, (0.55 + 0.9 * b.r) * (0.70 + 0.6 * b2.r), 0.85); ROUGHNESS = clamp(0.45 + b.a * 0.55, 0.0, 1.0); SPECULAR = 0.4;
+	vec3 t = an.y > 0.6 ? vec3(1, 0, 0) : (an.x > an.z ? vec3(0, 0, 1) : vec3(1, 0, 0)); vec3 y = an.y > 0.6 ? vec3(0, 0, 1) : vec3(0, 1, 0); vec2 n = (b.gb * 2.0 - 1.0) * 0.7 * (1.0 - yk);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(t * n.x + y * n.y, 0.0)).xyz);"""]
+	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("beton", load("res://assets/goruntu/beton.png")); return m
+
+func isik_guc(g: float): isik_mat.set_shader_parameter("guc", g)   # projektörler: gündüz sönük, gece parlar
 
 func kur(ad: String):
 	if not TEMALAR.has(ad): ad = "notr"
@@ -75,7 +85,7 @@ func kur(ad: String):
 	for i in am.get_surface_count():
 		var k := am.surface_get_name(i); var m: Material
 		if k.begins_with("tribun"):
-			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/seyirci.gdshader"); sm.set_shader_parameter("sira", float(k.split("_")[2])); sm.set_shader_parameter("kulup", 0.0 if ad == "notr" else 1.0); tribun_mat.append(sm); m = sm
+			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/seyirci.gdshader"); sm.set_shader_parameter("sira", float(k.split("_")[2])); sm.set_shader_parameter("kulup", 0.0 if ad == "notr" else 1.0); sm.set_shader_parameter("beton", load("res://assets/goruntu/beton.png")); sm.set_shader_parameter("atlas", load("res://assets/goruntu/seyirci.png")); sm.set_shader_parameter("atlas_b", load("res://assets/goruntu/seyirci_b.png")); sm.set_shader_parameter("boyali", 0.0 if figur_acik else 1.0); tribun_mat.append(sm); m = sm
 		elif k in ["led", "pano"]:
 			var lm := ShaderMaterial.new(); lm.shader = preload("res://scripts/led.gdshader"); lm.set_shader_parameter("atlas", atlas_vp.get_texture()); lm.set_shader_parameter("satir", 0.0 if k == "led" else 1.0); lm.set_shader_parameter("bolme", 4.0 if k == "led" else 3.0); led_mat.append(lm); m = lm
 		elif k in ["ekran", "ekranust"]:
@@ -97,13 +107,14 @@ func kalite(q: String):
 	var ac := q != "dusuk"; canli_yayin = ac
 	for o in _oturan: o.visible = ac
 	if ac != figur_acik: figur_acik = ac; if ag and ag.mesh: _figurler(ag.mesh); renk(_r[0], _r[1], _r[2], _r[3])
-	for f in _fig: f.multimesh.visible_instance_count = -1 if q == "yuksek" else int(f.multimesh.instance_count * 0.72)
+	for f in _fig: f.multimesh.visible_instance_count = -1 if q in ["yuksek", "ultra"] else int(f.multimesh.instance_count * 0.8)
 
 func _figurler(am: ArrayMesh):
 	for f in _fig: f.queue_free()
 	_fig = []
-	if _fig_mat == null: _fig_mat = ShaderMaterial.new(); _fig_mat.shader = preload("res://scripts/taraftar.gdshader")
+	if _fig_mat == null: _fig_mat = ShaderMaterial.new(); _fig_mat.shader = preload("res://scripts/taraftar.gdshader"); _fig_mat.set_shader_parameter("atlas", load("res://assets/goruntu/seyirci.png")); _fig_mat.set_shader_parameter("atlas_b", load("res://assets/goruntu/seyirci_b.png"))
 	_fig_mat.set_shader_parameter("kulup", 0.0 if tema == "notr" else 1.0)
+	for tm in tribun_mat: tm.set_shader_parameter("boyali", 0.0 if figur_acik else 1.0)
 	if not figur_acik: return
 	var rs := RandomNumberGenerator.new(); rs.seed = 7
 	var D := []; for i in 8: D.append([])
@@ -119,20 +130,17 @@ func _figurler(am: ArrayMesh):
 			if not h[r].has(uk) or V[i].y < h[r][uk].y: h[r][uk] = V[i]
 		for r in n:
 			if not on.has(r) or not ar.has(r): continue
-			var us: Array = on[r].keys(); us.sort(); var artik := rs.randf() * 0.66
+			var us: Array = on[r].keys(); us.sort()
 			for j in us.size() - 1:
 				if not ar[r].has(us[j]) or not ar[r].has(us[j + 1]): continue
-				var p0: Vector3 = on[r][us[j]].lerp(ar[r][us[j]], 0.55); var p1: Vector3 = on[r][us[j + 1]].lerp(ar[r][us[j + 1]], 0.55); var L := p0.distance_to(p1)
-				if L > 12.0: continue
+				var p0: Vector3 = on[r][us[j]].lerp(ar[r][us[j]], 0.60); var p1: Vector3 = on[r][us[j + 1]].lerp(ar[r][us[j + 1]], 0.60)
+				if p0.distance_to(p1) > 12.0: continue
 				p0.y = ar[r][us[j]].y; p1.y = p0.y
-				var x := artik
-				while x < L:
-					var p := p0.lerp(p1, x / L); p += Vector3(rs.randf_range(-0.07, 0.07), 0, rs.randf_range(-0.07, 0.07))
-					var ic := Vector3(-p.x * 0.55, 0, -p.z).normalized()   # sahaya bakar
-					var o := rs.randf_range(0.92, 1.08) * (1.0 if rs.randf() < 0.45 else 0.86)
-					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis(Vector3.UP, atan2(ic.x, ic.z)).scaled(Vector3(1, o, 1)), p), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())])
-					x += 0.66
-				artik = x - L
+				for kl in range(ceili(us[j] / 10000.0 * 788.0 - 0.5), ceili(us[j + 1] / 10000.0 * 788.0 - 0.5)):   # koltuk ortaları
+					if posmod(kl, 28) < 2 or rs.randf() > 0.94: continue   # merdiven boşluğu, boş koltuk
+					var p := p0.lerp(p1, ((kl + 0.5) / 788.0 * 10000.0 - us[j]) / float(us[j + 1] - us[j])); p += Vector3(rs.randf_range(-0.04, 0.04), 0, rs.randf_range(-0.04, 0.04))
+					var o := rs.randf_range(0.90, 1.04)
+					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis().scaled(Vector3(o, o, o)), p), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())])
 	var kisi := _kisi_mesh()
 	for l in D:
 		if l.is_empty(): continue
@@ -141,17 +149,9 @@ func _figurler(am: ArrayMesh):
 		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_custom_data(i, l[i][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _fig_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _fig.append(mi)
 
-static func _kisi_mesh() -> ArrayMesh:   # 14 üçgen: gövde, baş, saç, iki kol, atkı (öne bakan düz parçalar)
+static func _kisi_mesh() -> ArrayMesh:   # atlas karesi: 1,44 × 2,4 m dörtgen (ayak hizası alttan 0,07 m)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dort := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, r: Color, ru := Color(-1, 0, 0)):
-		var u: Color = r if ru.r < 0.0 else ru
-		for v in [[a, r], [b, r], [c, u], [a, r], [c, u], [d, u]]: st.set_color(v[1]); st.add_vertex(v[0])
-	dort.call(Vector3(-0.19, 0, 0), Vector3(0.19, 0, 0), Vector3(0.24, 1.02, 0), Vector3(-0.24, 1.02, 0), Color(0, 0, 0))
-	dort.call(Vector3(-0.1, 1.02, 0.02), Vector3(0.1, 1.02, 0.02), Vector3(0.115, 1.26, 0.02), Vector3(-0.115, 1.26, 0.02), Color(0.25, 0, 0))
-	dort.call(Vector3(-0.12, 1.22, 0.03), Vector3(0.12, 1.22, 0.03), Vector3(0.1, 1.34, 0.0), Vector3(-0.1, 1.34, 0.0), Color(0.5, 0, 0))
-	dort.call(Vector3(-0.17, 0.94, 0.04), Vector3(0.17, 0.94, 0.04), Vector3(0.14, 1.05, 0.04), Vector3(-0.14, 1.05, 0.04), Color(0.75, 0, 0))
-	for y in [-1.0, 1.0]:
-		dort.call(Vector3(y * 0.2, 0.98, 0.01), Vector3(y * 0.27, 0.9, 0.01), Vector3(y * 0.35, 0.72, 0.08), Vector3(y * 0.28, 0.74, 0.08), Color(0, 1, 0), Color(0.25, 1, 1))
+	for v in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]: st.set_uv(Vector2(v[0], 1 - v[1])); st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3((v[0] - 0.5) * 1.44, v[1] * 2.4 - 0.07, 0))
 	return st.commit()
 
 var _r := [Color("#c8102e"), Color.WHITE, Color("#f2c230"), Color("#1a7a34")]

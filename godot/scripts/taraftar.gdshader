@@ -1,6 +1,9 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
-// Tribündeki taraftar figürleri (saha.html KALABALIK): COLOR.r parça (0 forma, 0.25 ten, 0.5 saç, 0.75 atkı), kollar coşkuda kalkar.
+render_mode cull_disabled, specular_disabled, depth_draw_opaque;
+// Seyirci: oyunun futbolcu modellerinden çekilmiş resim atlası (8 duruş × 7 kişi). Her kişi kameraya dönen tek dörtgen; ışığı kendi
+// normalinden alır. Forma takım renginde, bir kısmı günlük giysili. Coşkuda alkıştan kollar havaya geçer ve zıplar.
+uniform sampler2D atlas : source_color, filter_linear_mipmap;
+uniform sampler2D atlas_b : filter_linear_mipmap;
 uniform vec3 a1 : source_color = vec3(0.8, 0.07, 0.18);
 uniform vec3 a2 : source_color = vec3(1.0);
 uniform vec3 b1 : source_color = vec3(0.95, 0.76, 0.1);
@@ -8,19 +11,40 @@ uniform vec3 b2 : source_color = vec3(0.1, 0.45, 0.2);
 uniform float kulup = 0.0;
 uniform float cosku = 0.15;
 uniform float cosku_taraf = 0.0;
-varying flat vec3 renk;
+varying flat vec3 ust_renk;
+varying flat vec3 alt_renk;
+varying flat float gol;
+varying flat float ten;
 void vertex(){
-	vec4 r = INSTANCE_CUSTOM; float wx = MODEL_MATRIX[3].x;
-	bool b = kulup < 0.5 && wx > 0.0;
-	float et = cosku * ((cosku_taraf == 0.0 || sign(wx) == cosku_taraf) ? 1.0 : 0.15);
-	float z = abs(sin(TIME * (5.0 + r.x * 3.0) + r.y * 6.28)) * step(r.z, 0.2 + et);
-	VERTEX.y += z * et * 0.3;
-	if (COLOR.g > 0.5) VERTEX.y += (step(r.z, et) * 0.62 + z * 0.05) * step(0.5, COLOR.b);   // el: aşağıda ya da havada
-	VERTEX.x += sin(TIME * 1.6 + r.y * 6.28) * 0.02 * VERTEX.y;
-	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2; float t = 0.75 + 0.3 * r.y;
-	vec3 ten = r.x < 0.25 ? vec3(0.74, 0.46, 0.27) : (r.x < 0.5 ? vec3(0.58, 0.34, 0.17) : (r.x < 0.75 ? vec3(0.43, 0.2, 0.09) : vec3(0.69, 0.4, 0.19)));
-	vec3 g = (r.w < 0.72 ? ana : iki) * t;
-	renk = COLOR.r < 0.1 ? g : (COLOR.r < 0.35 ? ten : (COLOR.r < 0.6 ? vec3(0.03, 0.018, 0.012) * (0.6 + r.y * 2.0) : (r.y < 0.3 ? iki : g)));
-	NORMAL = normalize(vec3(0.0, 0.75, 0.66));
+	vec4 r = INSTANCE_CUSTOM; vec3 yer = MODEL_MATRIX[3].xyz; bool b = kulup < 0.5 && yer.x > 0.0;
+	float et = cosku * ((cosku_taraf == 0.0 || sign(yer.x) == cosku_taraf) ? 1.0 : 0.15);
+	float r1 = fract(r.x * 17.0), r2 = fract(r.y * 23.0), r3 = fract(r.z * 31.0);
+	float kisi = floor(r.x * 6.999);
+	float vur = step(0.5, fract(TIME * (2.0 + r1 * 0.9) + r2));                       // alkış
+	float po = r3 < 0.60 ? floor(r2 * 1.999) : 2.0 + floor(r1 * 1.999);                // oturan / ayakta
+	if (r.z < et * 0.85) po = 6.0 + floor(r2 * 1.999); else if (r.z < et * 1.4 + 0.06) po = 4.0 + vur;
+	float zip = r.z < et * 0.85 ? abs(sin(TIME * (5.0 + r1 * 2.5) + r2 * 6.28)) * et * 0.26 : 0.0;
+	float boy = length(MODEL_MATRIX[1].xyz);
+	vec3 kam = CAMERA_POSITION_WORLD - yer; vec2 d = normalize(kam.xz); vec3 sag = vec3(d.y, 0.0, -d.x);
+	float ayna = r.y > 0.5 ? -1.0 : 1.0;
+	float salla = sin(TIME * (0.8 + r1) + r2 * 6.28) * 0.018 * VERTEX.y;
+	vec3 w = yer + sag * (VERTEX.x + salla) * boy + vec3(0.0, (VERTEX.y + zip) * boy, 0.0);
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	UV = vec2((po + (UV.x - 0.5) * ayna * 0.985 + 0.5) / 8.0, (kisi + UV.y) / 7.0);
+	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * vec3(d.x, 0.0, d.y)); TANGENT = normalize(transpose(mat3(MODEL_MATRIX)) * sag) * ayna; BINORMAL = vec3(0.0, 1.0, 0.0);
+	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2;
+	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.6) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
+	ust_renk = (r.w < 0.60 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);
+	alt_renk = r1 < 0.45 ? vec3(0.035, 0.05, 0.09) : (r1 < 0.8 ? vec3(0.018, 0.018, 0.022) : vec3(0.16, 0.13, 0.09));
+	gol = COLOR.r;                                                                       // sıra yüksekliği (çatı gölgesi)
 }
-void fragment(){ ALBEDO = renk; ROUGHNESS = 1.0; EMISSION = renk * 0.25; }
+void fragment(){
+	vec4 t = texture(atlas, UV); vec4 m = texture(atlas_b, UV);
+	float uz = clamp(fwidth(UV.y) * 1120.0 / 2.0 - 0.4, 0.0, 1.0);
+	ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = mix(0.45, 0.22, uz);
+	float ay = 1.0 - fract(UV.y * 7.0); float ao = mix(0.35, 1.0, smoothstep(0.10, 0.62, ay));   // bacaklar öndeki sıranın gölgesinde
+	ALBEDO = t.rgb * mix(vec3(1.0), ust_renk * 1.25, clamp(m.r, 0.0, 1.0)) * mix(vec3(1.0), alt_renk, clamp(m.g, 0.0, 1.0)) * ao;
+	vec2 n = vec2(m.b, m.a) * 2.0 - 1.0;
+	NORMAL = normalize(TANGENT * n.x + BINORMAL * (n.y + 0.25) + NORMAL * sqrt(max(0.05, 1.0 - dot(n, n))));
+	ROUGHNESS = 0.95; AO = ao; AO_LIGHT_AFFECT = 0.5; BACKLIGHT = vec3(0.04);
+}

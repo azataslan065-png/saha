@@ -1,0 +1,66 @@
+# GÖRÜNTÜ HATTI (adım 31): HDRI gökyüzünden ışık ve yansıma, güneş/projektör, ton eşleme, parlama, sis, temas gölgeleri ve kalite kademeleri.
+# Kademeler: dusuk, orta, yuksek (Mobile işleyici) · ultra (Forward+: SSAO, SSR, TAA, hareket bulanıklığı). Hava değerleri HV tablosunda.
+extends Node3D
+const HV := {   # gok, parl: gökyüzü çarpanı, ort: çevre ışığı, gun: ana ışık, yuk/az: ışığın yönü (derece), proj: projektör, poz: pozlama
+	"gunduz": {"gok": "gunduz", "az_g": 214.0, "parl": Color(1.0, 1.0, 1.0), "ort": 1.0, "gun": 2.5, "renk": Color(1.0, 0.945, 0.86), "yuk": 48.0, "az": 55.0, "sis": 0.0009, "proj": 0.0, "poz": 0.92, "dolgu": 0.0},
+	"aksam": {"gok": "aksam", "az_g": 219.0, "parl": Color(0.42, 0.36, 0.36), "ort": 1.0, "gun": 1.45, "renk": Color(1.0, 0.80, 0.60), "yuk": 33.0, "az": 40.0, "sis": 0.0016, "proj": 0.7, "poz": 1.05, "dolgu": 0.55},
+	"gece": {"gok": "gece", "az_g": 216.0, "parl": Color(0.10, 0.11, 0.15), "ort": 1.0, "gun": 1.55, "renk": Color(0.93, 0.97, 1.0), "yuk": 52.0, "az": 60.0, "sis": 0.0010, "proj": 1.0, "poz": 1.05, "dolgu": 0.85},
+	"sisli": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.55, 0.56, 0.55), "ort": 1.15, "gun": 0.55, "renk": Color(1.0, 0.98, 0.95), "yuk": 50.0, "az": 55.0, "sis": 0.011, "proj": 0.45, "poz": 1.0, "dolgu": 0.25},
+	"yagmur": {"gok": "yagmur", "az_g": 169.0, "parl": Color(0.26, 0.28, 0.32), "ort": 1.2, "gun": 0.75, "renk": Color(0.90, 0.95, 1.0), "yuk": 55.0, "az": 60.0, "sis": 0.0045, "proj": 0.9, "poz": 1.12, "dolgu": 0.55},
+	"kar": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.48, 0.51, 0.56), "ort": 1.0, "gun": 0.70, "renk": Color(0.96, 0.98, 1.0), "yuk": 48.0, "az": 55.0, "sis": 0.0040, "proj": 0.6, "poz": 0.85, "dolgu": 0.35},
+}
+var ana; var env: Environment; var gunes: DirectionalLight3D; var dolgu: DirectionalLight3D
+var gok: ShaderMaterial; var golge: MultiMeshInstance3D; var golge_mat: ShaderMaterial
+var q := "orta"; var proj := 0.0
+var _son := ["", "", -1.0]
+
+func kur(a, gun: DirectionalLight3D) -> Environment:
+	ana = a; gunes = gun; env = Environment.new()
+	gok = ShaderMaterial.new(); gok.shader = preload("res://scripts/gok.gdshader")
+	var sky := Sky.new(); sky.sky_material = gok; sky.radiance_size = Sky.RADIANCE_SIZE_128; sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL; env.sky = sky
+	env.background_mode = Environment.BG_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.glow_enabled = true; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if false else Environment.GLOW_BLEND_MODE_ADDITIVE; env.glow_intensity = 0.55; env.glow_strength = 1.0; env.glow_bloom = 0.02; env.glow_hdr_threshold = 1.05; env.glow_hdr_scale = 1.6
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.16; env.adjustment_contrast = 1.06; env.adjustment_brightness = 1.0
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.25; env.fog_aerial_perspective = 0.35
+	dolgu = DirectionalLight3D.new(); dolgu.shadow_enabled = false; dolgu.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(dolgu); gunes.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	golge = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+	var p := PlaneMesh.new(); p.size = Vector2(8.4, 8.4); mm.mesh = p; mm.instance_count = 32; golge.multimesh = mm; golge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	golge_mat = ShaderMaterial.new(); golge_mat.shader = preload("res://scripts/yer_golge.gdshader"); golge_mat.render_priority = 1; golge.material_override = golge_mat; golge.custom_aabb = AABB(Vector3(-80, -1, -60), Vector3(160, 3, 120)); add_child(golge)
+	return env
+
+# İki hava arasında (s: 0→1) ışık, gökyüzü ve sis; tek hava için e == y
+func hava(e: String, y: String, s: float):
+	s = snappedf(s, 0.02)
+	if _son[0] == e and _son[1] == y and _son[2] == s: return
+	_son = [e, y, s]; var E: Dictionary = HV.get(e, HV.gece); var Y: Dictionary = HV.get(y, HV.gece); var f := func(k): return lerpf(E[k], Y[k], s)
+	var az: float = deg_to_rad(f.call("az")); var yk: float = deg_to_rad(f.call("yuk"))
+	var gy := Vector3(cos(az) * cos(yk), sin(yk), sin(az) * cos(yk))   # güneşe giden yön
+	gunes.look_at_from_position(gy, Vector3.ZERO); gunes.light_energy = f.call("gun"); gunes.light_color = E.renk.lerp(Y.renk, s)
+	dolgu.look_at_from_position(Vector3(-gy.x, gy.y * 0.8, -gy.z), Vector3.ZERO); dolgu.light_energy = f.call("dolgu"); dolgu.visible = dolgu.light_energy > 0.01; dolgu.light_color = Color(0.86, 0.93, 1.0)
+	for i in 2:
+		var H: Dictionary = [E, Y][i]; var c: Color = H.parl; var ad: String = ["ga", "gb"][i]
+		gok.set_shader_parameter(ad, load("res://assets/goruntu/gok_%s.hdr" % H.gok)); gok.set_shader_parameter(["ka", "kb"][i], Vector4(c.r, c.g, c.b, (H.az_g - H.az) / 360.0))
+	gok.set_shader_parameter("oran", s)
+	proj = f.call("proj"); env.ambient_light_energy = f.call("ort"); env.tonemap_exposure = f.call("poz") * 1.25
+	# projektörlü havada saha ve tribünden dönen ışık: gökyüzü tek başına yetmez
+	env.ambient_light_color = Color(0.62, 0.70, 0.74); env.ambient_light_sky_contribution = 1.0 - 0.72 * proj
+	env.fog_enabled = true; env.fog_density = f.call("sis"); var pc: Color = E.parl.lerp(Y.parl, s); env.fog_light_color = Color(0.62, 0.70, 0.80) * (0.25 + pc.get_luminance() * 0.9); env.fog_light_energy = 0.9
+	golge_mat.set_shader_parameter("projektor", proj); gunes.shadow_opacity = 1.0 - 0.25 * proj
+	if ana.stadyum: ana.stadyum.isik_guc(lerpf(0.55, 1.9, proj))
+
+func kalite(k: String):
+	q = k; var u := k == "ultra" and RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.glow_enabled = k != "dusuk"; env.ssao_enabled = u; env.ssr_enabled = u
+	if u: env.ssao_radius = 0.6; env.ssao_intensity = 2.0; env.ssao_light_affect = 0.15; env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 1.5
+	var v := get_viewport(); v.use_taa = u
+	golge.visible = k != "dusuk" or true
+
+func adim():
+	var i := 0; var mm := golge.multimesh; var L: Array = ana.oyuncular
+	for g in [L, [ana.hakem] if ana.hakem != null else [], ana.yan_hakemler]:
+		for o in g:
+			if i >= 32 or o == null or not is_instance_valid(o): continue
+			var ac: bool = o.visible and not (("dis" in o) and o.dis and o.position.y < -1.0)
+			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(o.position.x, 0.012, o.position.z))); mm.set_instance_custom_data(i, Color((1.0 - clampf(o.position.y * 0.8, 0.0, 0.7)) if ac else 0.0, 0, 0)); i += 1
+	mm.visible_instance_count = i
