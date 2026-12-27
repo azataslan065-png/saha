@@ -12,6 +12,7 @@ uniform vec3 b2 : source_color = vec3(0.1, 0.45, 0.2);
 uniform float sira = 13.0;
 uniform float koltuk = 788.0;
 uniform float kulup = 0.0;
+uniform float isik = 1.0;   // projektör sahaya bakar: gece tribün loş
 uniform float cosku = 0.15;
 uniform float cosku_taraf = 0.0;   // -1: x<0 tarafı, 1: x>0 tarafı, 0: hepsi
 uniform float boyali = 0.0;
@@ -46,6 +47,6 @@ void fragment(){
 	}
 	float ust = clamp((1.0 - UV.y), 0.0, 1.0);
 	float golge = mix(1.0, 0.62, ust * ust);          // üst sıralar çatının gölgesinde
-	ALBEDO = c * golge * gol;
+	ALBEDO = c * golge * gol * isik;
 	ROUGHNESS = pur; SPECULAR = 0.35; AO = golge * gol; AO_LIGHT_AFFECT = 0.4;
 }

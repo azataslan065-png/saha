@@ -9,6 +9,7 @@ uniform vec3 a2 : source_color = vec3(1.0);
 uniform vec3 b1 : source_color = vec3(0.95, 0.76, 0.1);
 uniform vec3 b2 : source_color = vec3(0.1, 0.45, 0.2);
 uniform float kulup = 0.0;
+uniform float isik = 1.0;   // projektör sahaya bakar: gece tribün loş
 uniform float cosku = 0.15;
 uniform float cosku_taraf = 0.0;
 varying flat vec3 ust_renk;
@@ -33,8 +34,8 @@ void vertex(){
 	UV = vec2((po + (UV.x - 0.5) * ayna * 0.985 + 0.5) / 8.0, (kisi + UV.y) / 7.0);
 	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * vec3(d.x, 0.0, d.y)); TANGENT = normalize(transpose(mat3(MODEL_MATRIX)) * sag) * ayna; BINORMAL = vec3(0.0, 1.0, 0.0);
 	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2;
-	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.6) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
-	ust_renk = (r.w < 0.60 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);
+	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.42) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
+	ust_renk = (r.w < 0.66 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);
 	alt_renk = r1 < 0.45 ? vec3(0.035, 0.05, 0.09) : (r1 < 0.8 ? vec3(0.018, 0.018, 0.022) : vec3(0.16, 0.13, 0.09));
 	gol = COLOR.r;                                                                       // sıra yüksekliği (çatı gölgesi)
 }
@@ -43,7 +44,7 @@ void fragment(){
 	float uz = clamp(fwidth(UV.y) * 1120.0 / 2.0 - 0.4, 0.0, 1.0);
 	ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = mix(0.45, 0.22, uz);
 	float ay = 1.0 - fract(UV.y * 7.0); float ao = mix(0.35, 1.0, smoothstep(0.10, 0.62, ay));   // bacaklar öndeki sıranın gölgesinde
-	ALBEDO = t.rgb * mix(vec3(1.0), ust_renk * 1.25, clamp(m.r, 0.0, 1.0)) * mix(vec3(1.0), alt_renk, clamp(m.g, 0.0, 1.0)) * ao;
+	ALBEDO = t.rgb * mix(vec3(0.62), vec3(0.92), max(m.r, m.g)) * mix(vec3(1.0), ust_renk * 0.85, clamp(m.r, 0.0, 1.0)) * mix(vec3(1.0), alt_renk, clamp(m.g, 0.0, 1.0)) * ao * isik;
 	vec2 n = vec2(m.b, m.a) * 2.0 - 1.0;
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * (n.y + 0.25) + NORMAL * sqrt(max(0.05, 1.0 - dot(n, n))));
 	ROUGHNESS = 0.95; AO = ao; AO_LIGHT_AFFECT = 0.5; BACKLIGHT = vec3(0.04);

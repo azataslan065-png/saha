@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 uniform sampler2D doku : source_color, filter_linear_mipmap;      // kırmızı: ana renk, yeşil: şerit/dikiş
 uniform sampler2D kabarti : hint_normal, filter_linear_mipmap;
+uniform sampler2D kumas : hint_normal, filter_linear_mipmap, repeat_enable;   // örgü ayrıntısı (Poly Haven bi_stretch, CC0)
 uniform sampler2D rakam : filter_linear_mipmap;
 uniform vec3 renk_a : source_color = vec3(0.8, 0.1, 0.1);
 uniform vec3 renk_b : source_color = vec3(1.0);
@@ -39,7 +40,11 @@ void fragment() {
 		}
 	} else if (bolge.r > 0.5) c = mix(sort_renk, sort_renk * 0.72, k * 0.6);
 	else c = mix(tozluk_renk, mix(renk_b, tozluk_renk * 0.7, step(distance(renk_b, tozluk_renk), 0.15)), step(0.425, yer.y) * 0.9);
-	ALBEDO = c * isik;
-	NORMAL_MAP = texture(kabarti, UV).rgb; NORMAL_MAP_DEPTH = 0.8;
-	ROUGHNESS = 0.85; SPECULAR = 0.3;
+	// kumaş: örgü dokusu, kırışık gölgesi, kenarda hav parlaması
+	vec3 kn = texture(kumas, UV * 26.0).rgb * 2.0 - 1.0; vec3 bn = texture(kabarti, UV).rgb * 2.0 - 1.0; float yk = clamp(fwidth(UV.x) * 900.0, 0.0, 1.0);
+	float kiv = clamp(1.0 - length(bn.xy) * 0.55, 0.55, 1.0); float hav = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.90) * mix(0.93 + 0.14 * kn.x, 1.0, yk);
+	ALBEDO = c * isik * kiv * 0.86 + c * hav * 0.18;
+	vec2 bb = bn.xy * 1.55 + kn.xy * 0.45 * (1.0 - yk); NORMAL_MAP = vec3(clamp(bb, vec2(-0.95), vec2(0.95)) * 0.5 + 0.5, 1.0); NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = 0.78 - 0.10 * kn.y * (1.0 - yk); SPECULAR = 0.28; AO = kiv; AO_LIGHT_AFFECT = 0.25;
 }

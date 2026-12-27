@@ -100,7 +100,7 @@ func forma_tazele():
 
 static func forma_malzeme(t: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/futbolcu.gdshader"); var k := "7" if t == 7 else ""
-	m.set_shader_parameter("doku", load("res://assets/futbolcu/forma%s.png" % k)); m.set_shader_parameter("kabarti", load("res://assets/futbolcu/forma_n%s.png" % k)); m.set_shader_parameter("rakam", preload("res://assets/futbolcu/rakam.png")); return m
+	m.set_shader_parameter("kumas", load("res://assets/goruntu/kumas.png")); m.set_shader_parameter("doku", load("res://assets/futbolcu/forma%s.png" % k)); m.set_shader_parameter("kabarti", load("res://assets/futbolcu/forma_n%s.png" % k)); m.set_shader_parameter("rakam", preload("res://assets/futbolcu/rakam.png")); return m
 
 func _model_kur(sahne: PackedScene, renkler: Dictionary):
 	model = sahne.instantiate()

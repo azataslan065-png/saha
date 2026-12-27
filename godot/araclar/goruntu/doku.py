@@ -12,7 +12,8 @@ for t in range(7):
     m[bac]=[0,1,0,1]; gri=np.full(3,.78); r[bac,:3]=gri; r[(m[...,1]>.5)&(r[...,3]>.05),:3]*=.95
     a=r[...,3:]; 
     ic=cv2.erode((a[...,0]>.5).astype(np.uint8),np.ones((3,3)))
-    dol=cv2.inpaint((np.clip(r[...,:3],0,1)*255).astype(np.uint8),1-ic,5,cv2.INPAINT_TELEA).astype(np.float32)/255; nd=cv2.inpaint((np.clip(n[...,:3],0,1)*255).astype(np.uint8),1-ic,5,cv2.INPAINT_TELEA).astype(np.float32)/255; md=cv2.dilate(m[...,:3],np.ones((5,5)))*(1-ic[...,None])+m[...,:3]*ic[...,None]
+    dol=cv2.inpaint((np.clip(r[...,:3],0,1)*255).astype(np.uint8),1-ic,5,cv2.INPAINT_TELEA).astype(np.float32)/255; nd=cv2.inpaint((np.clip(n[...,:3],0,1)*255).astype(np.uint8),1-ic,5,cv2.INPAINT_TELEA).astype(np.float32)/255; _,lb=cv2.distanceTransformWithLabels(1-ic,cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)   # boş alan en yakın dolu pikselin değerini alır: uzak mip'lerde renk ağarmaz
+    en=np.zeros(lb.max()+1,np.int64); iy,ix=np.nonzero(ic); en[lb[iy,ix]]=iy*W+ix; nk=en[lb]; dol=np.clip(r[...,:3],0,1).reshape(-1,3)[nk]; nd=n[...,:3].reshape(-1,3)[nk]; md=m[...,:3].reshape(-1,3)[nk]
     kc=lambda i:cv2.resize(i,(768,160),interpolation=cv2.INTER_AREA)
     A[t*160:t*160+160]=np.dstack([kc(dol),kc(a[...,0])]); B[t*160:t*160+160]=np.dstack([kc(nd[...,2]),kc(md[...,1]),kc(md[...,2]),kc(nd[...,1])])   # BGRA: B=nx G=pantolon R=forma A=ny
 cv2.imwrite(C+'seyirci.png',np.clip(A*255,0,255).astype(np.uint8)); cv2.imwrite(C+'seyirci_b.png',np.clip(B*255,0,255).astype(np.uint8))

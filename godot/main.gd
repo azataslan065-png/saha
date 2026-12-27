@@ -295,7 +295,7 @@ func _dunya():
 	gunes.shadow_blur = 1.0
 	add_child(gunes)
 	gorunum = preload("res://scripts/gorunum.gd").new(); add_child(gorunum); cevre = gorunum.kur(self, gunes)
-	var we := WorldEnvironment.new(); we.environment = cevre; add_child(we)
+	cevre_dugum = WorldEnvironment.new(); cevre_dugum.environment = cevre; add_child(cevre_dugum)
 
 func _saha():
 	var m := MeshInstance3D.new()
@@ -1792,13 +1792,15 @@ func _ayar_uygula():
 		if kt is Dictionary:
 			for k in kt: if hud.kol_harita.has(k): hud.kol_harita[k] = int(kt[k])
 	var q: String = ayarlar.al("kalite", "orta")
+	var ul: bool = q == "ultra" and RenderingServer.get_current_rendering_method() == "forward_plus"; var qg: String = "yuksek" if q == "ultra" else q
 	if gunes:
-		gunes.shadow_enabled = q != "dusuk" or true
-		gunes.directional_shadow_max_distance = {"dusuk": 55.0, "orta": 95.0, "yuksek": 120.0}[q]
+		gunes.shadow_enabled = true
+		gunes.directional_shadow_max_distance = {"dusuk": 55.0, "orta": 95.0, "yuksek": 120.0}[qg]
 		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if q == "yuksek" else Viewport.MSAA_2X)
-	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[q], true)
-	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[q]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if qg == "yuksek" and not ul else Viewport.MSAA_2X)
+	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[qg], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if ul else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "dusuk" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
+	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[qg]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
 	if stadyum: stadyum.kalite(q)
 	if gorunum: gorunum.kalite(q)
 	_hava_uygula()
@@ -4260,6 +4262,7 @@ func _pen_mac_bitir():
 # Görsel: gökyüzü, sis, ışık; yağmurda düşen damlalar + ıslak parlak çim + yağmur sesi; karda kar taneleri + karlı zemin + turuncu top.
 # Projektörler (gece/akşam) ışığı yukarıdan, soğuk beyaz verir. Oynanışı değiştirmez. Ayarlar > Görüntü > Hava (varsayılan: gece).
 var cevre: Environment
+var cevre_dugum: WorldEnvironment
 var gorunum   # scripts/gorunum.gd: ışık, gökyüzü, son işleme
 var cim_mat: ShaderMaterial
 var _yagis: Dictionary = {}

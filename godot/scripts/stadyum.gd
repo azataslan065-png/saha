@@ -70,12 +70,17 @@ void vertex(){ yer = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nd = NORMAL; }
 void fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup;
 %s }""" % [", unshaded" if isik else "", "	ALBEDO = c * guc;" if isik else """	vec3 an = abs(nd); vec2 u = an.y > 0.6 ? yer.xz : (an.x > an.z ? yer.zy : yer.xy); vec4 b = texture(beton, u * 0.30); vec4 b2 = texture(beton, u * 0.043);
 	float yk = clamp(fwidth(u.x) * 6.0, 0.0, 1.0); float acik = clamp((c.r + c.g + c.b) * 1.2, 0.0, 1.0);
-	ALBEDO = c * 0.82 * mix(1.0, (0.55 + 0.9 * b.r) * (0.70 + 0.6 * b2.r), 0.85); ROUGHNESS = clamp(0.45 + b.a * 0.55, 0.0, 1.0); SPECULAR = 0.4;
+	c = min(c, vec3(0.42, 0.43, 0.45)) * 0.9 + max(c - vec3(0.42), vec3(0.0)) * 0.15; ALBEDO = c * mix(1.0, (0.55 + 0.9 * b.r) * (0.70 + 0.6 * b2.r), 0.85); ROUGHNESS = clamp(0.45 + b.a * 0.55, 0.0, 1.0); SPECULAR = 0.4;
 	vec3 t = an.y > 0.6 ? vec3(1, 0, 0) : (an.x > an.z ? vec3(0, 0, 1) : vec3(1, 0, 0)); vec3 y = an.y > 0.6 ? vec3(0, 0, 1) : vec3(0, 1, 0); vec2 n = (b.gb * 2.0 - 1.0) * 0.7 * (1.0 - yk);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(t * n.x + y * n.y, 0.0)).xyz);"""]
 	var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("beton", load("res://assets/goruntu/beton.png")); return m
 
-func isik_guc(g: float): isik_mat.set_shader_parameter("guc", g)   # projektörler: gündüz sönük, gece parlar
+func isik_guc(g: float, tr := 1.0):
+	isik_mat.set_shader_parameter("guc", g)
+	for m in tribun_mat + [_fig_mat]: if m: m.set_shader_parameter("isik", tr)
+	_isik = [g, tr]
+var _isik := [1.0, 1.0]
+   # projektörler: gündüz sönük, gece parlar
 
 func kur(ad: String):
 	if not TEMALAR.has(ad): ad = "notr"
@@ -95,7 +100,7 @@ func kur(ad: String):
 			var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.vertex_color_is_srgb = true; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.cull_mode = BaseMaterial3D.CULL_DISABLED; cm.roughness = 0.2; m = cm
 		else: m = isik_mat if k == "isik" else duz_mat
 		ag.set_surface_override_material(i, m)
-	_figurler(am)
+	_figurler(am); isik_guc(_isik[0], _isik[1])
 	renk(_r[0], _r[1], _r[2], _r[3])
 
 # Taraftar figürleri: her sırada ~0,8 m arayla ayakta/oturan kişi; statı 8 dilime böler (görünmeyen dilim çizilmez). Düşük kalitede yalnız doku.
@@ -138,7 +143,7 @@ func _figurler(am: ArrayMesh):
 				p0.y = ar[r][us[j]].y; p1.y = p0.y
 				for kl in range(ceili(us[j] / 10000.0 * 788.0 - 0.5), ceili(us[j + 1] / 10000.0 * 788.0 - 0.5)):   # koltuk ortaları
 					if posmod(kl, 28) < 2 or rs.randf() > 0.94: continue   # merdiven boşluğu, boş koltuk
-					var p := p0.lerp(p1, ((kl + 0.5) / 788.0 * 10000.0 - us[j]) / float(us[j + 1] - us[j])); p += Vector3(rs.randf_range(-0.04, 0.04), 0, rs.randf_range(-0.04, 0.04))
+					var p := p0.lerp(p1, ((kl + 0.5 + (0.5 if r % 2 == 1 else 0.0) + rs.randf_range(-0.22, 0.22)) / 788.0 * 10000.0 - us[j]) / float(us[j + 1] - us[j])); p += Vector3(rs.randf_range(-0.04, 0.04), 0, rs.randf_range(-0.04, 0.04))
 					var o := rs.randf_range(0.90, 1.04)
 					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis().scaled(Vector3(o, o, o)), p), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())])
 	var kisi := _kisi_mesh()
@@ -188,7 +193,7 @@ func _atlas_ciz():
 					var tr := TextureRect.new(); tr.texture = o._doku; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = rz.position; tr.size = rz.size; atlas_vp.add_child(tr); continue
 				var ym := String(o.get("yazi", "SAHA")); var fb := clampi(int(420.0 / maxf(1.0, ym.length()) * 1.0), 16, 44); var ry := T.yazi(ym, fb, Color.from_string(String(o.get("renk", "")), Color("#eaf2f6")), T.Y9); ry.position = rz.position; ry.size = rz.size; ry.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ry.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ry.clip_text = true; atlas_vp.add_child(ry); continue
 			var z := ColorRect.new(); z.color = L[i][1]; z.position = Vector2(i * 256, s * 96); z.size = Vector2(256, 96); atlas_vp.add_child(z)
-			var y := T.yazi(L[i][0], 44 if s == 0 else 38, L[i][2], T.Y9); y.position = z.position; y.size = z.size; y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; y.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; y.clip_text = true; atlas_vp.add_child(y)
+			var y := T.yazi(L[i][0], 32 if L[i][0].length() > 8 else (44 if s == 0 else 38), L[i][2], T.Y9); y.position = z.position; y.size = z.size; y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; y.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; y.clip_text = true; atlas_vp.add_child(y)
 	var gz := ColorRect.new(); gz.color = Color.BLACK; gz.position = Vector2(0, 192); gz.size = Vector2(2048, 96); atlas_vp.add_child(gz)
 	for i in 4:
 		var gy := T.yazi("GOOOL!", 76, Color.WHITE, T.Y9); gy.position = Vector2(i * 512, 192); gy.size = Vector2(512, 96); gy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; atlas_vp.add_child(gy)
