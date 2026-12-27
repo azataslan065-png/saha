@@ -217,7 +217,7 @@ func _cal(akis: AudioStream, kazanc := 1.0, gecikme := 0.0, zorla := false):
 	if akis == null or _ana <= 0.0: return
 	if not zorla and not macta: return            # _olaySesHazir: menüdeyken maç sesleri çalmaz
 	if gecikme > 0.0:
-		get_tree().create_timer(gecikme).timeout.connect(func(): _cal(akis, kazanc, 0.0, zorla)); return
+		_sonra(gecikme, func(): _cal(akis, kazanc, 0.0, zorla)); return
 	var p: AudioStreamPlayer = null
 	for q in _havuz:
 		if not q.playing: p = q; break
@@ -296,8 +296,14 @@ func tezahurat(cosku := false, zorla := false):
 	_cal(_b["tez_%d" % int(cosku)], 1.0, 0.0, zorla)
 
 # Maç ortamı: tribün tabanı 0,035 (sesMacOrtami); periyodik tezahürat 25-45 sn'de bir
+var _ort := 0   # maç ortamı sayacı: çıkışta artar, önceki maçtan kalan gecikmeli sesler çalmaz
+func _sonra(sn: float, f: Callable):
+	var n := _ort; get_tree().create_timer(sn).timeout.connect(func(): if n == _ort: f.call())
 func mac_ortami(ac: bool):
-	macta = ac
+	macta = ac; _ort += 1; _gol_mz = ""
+	if not ac:
+		for p in _havuz: p.stop()
+		if _gol_oy: _gol_oy.stop()
 	_tribun_taban = 0.035 if ac else 0.0
 	_cosku = {"bas": -100.0, "sure": 1.0, "seviye": 0.0, "once": 0.0}
 	_tez_sonraki = Time.get_ticks_msec() / 1000.0 + 20.0 if ac else 0.0
@@ -328,16 +334,16 @@ func mac_onu():
 	_spk.olaySay = {}
 	_mac_onu_diyalog()
 	zil()
-	get_tree().create_timer(1.8).timeout.connect(func(): taraftar_cal("mars", true))
+	_sonra(1.8, func(): taraftar_cal("mars", true))
 	alkis(4.0, 0.7, 1.2)
-	get_tree().create_timer(5.2).timeout.connect(_mac_onu_ikinci)
+	_sonra(5.2, _mac_onu_ikinci)
 
 func _mac_onu_ikinci():
 	alkis(3.5, 0.8); tezahurat(true)
 
 func mac_sonu(sonuc: int):   # +1 ev kazandı, 0 berabere, -1 kaybetti
 	duduk_seri(3)
-	get_tree().create_timer(1.4).timeout.connect(_mac_sonu_tepki.bind(sonuc))
+	_sonra(1.4, _mac_sonu_tepki.bind(sonuc))
 
 func _mac_sonu_tepki(sonuc: int):
 	if sonuc > 0: taraftar_cal("mars", true); alkis(4.0, 0.9, 0.0, true); tezahurat(true, true)
@@ -613,12 +619,12 @@ func spk(tur: String, v := {}):
 	elif _vry.get("taban", "") == tur: _vry = {}
 	if tur in Y_TEPKI and (yayin.is_valid() or ayarlar == null or ayarlar.al("yorumcu", true)):
 		var gec := 1.5 if tur == "tac" else (3.2 if tur.ends_with("Once") else 2.0)
-		get_tree().create_timer(gec).timeout.connect(_spk_soyle.bind("yorumcu", tur + "Y", false, 20000, int(v.get("dk", 0)), tur))
+		_sonra(gec, _spk_soyle.bind("yorumcu", tur + "Y", false, 20000, int(v.get("dk", 0)), tur))
 	_isim_olay(tur, v)
 	for s in SPK_TABLO.get(tur, []):
 		if s[0] == "yorumcu" and not yayin.is_valid() and ayarlar != null and not ayarlar.al("yorumcu", true): continue
 		var dk: int = v.get("dk", 0)
-		if s[4] > 0: get_tree().create_timer(s[4] / 1000.0).timeout.connect(_spk_soyle.bind(s[0], s[1], s[2], s[3], dk, tur))
+		if s[4] > 0: _sonra(s[4] / 1000.0, _spk_soyle.bind(s[0], s[1], s[2], s[3], dk, tur))
 		else: _spk_soyle(s[0], s[1], s[2], s[3], dk, tur)
 
 func _spk_soyle(rol: String, tur: String, onemli: bool, aralik: int, dk: int, taban: String):
@@ -728,7 +734,7 @@ func _konusma_bitti():
 	var kalan: Array = get_meta("parcalar", [])
 	if kalan.size() > 0:
 		_konusan.stream = kalan.pop_front(); _konusan.play(); return
-	get_tree().create_timer(0.35).timeout.connect(func(): _konusuyor = false)
+	_sonra(0.35, func(): _konusuyor = false)
 
 # Oyuncu adı kaydı (_isimOlay → isimSoyle): pas alıcısının adı topa dokununca; kapma normal; şut/kafa/çalım/kurtarış heyecan;
 # faul/kart normal; gol bağır (k.k. normal); değişiklikte giren oyuncu
@@ -764,12 +770,12 @@ func stat_anons(parcalar: Array, zil_cal := true, gecikme := 0.0):
 	if not macta: return
 	var P := parcalar.filter(func(k): return _anons_url(k) != "" and calinir(_anons_url(k)) != "")
 	if not P.any(func(k): return String(k).begins_with("_")): return
-	if gecikme > 0.0: get_tree().create_timer(gecikme).timeout.connect(_anons_basla.bind(P, zil_cal))
+	if gecikme > 0.0: _sonra(gecikme, _anons_basla.bind(P, zil_cal))
 	else: _anons_basla(P, zil_cal)
 
 func _anons_basla(P: Array, zil_cal: bool):
 	if zil_cal: zil()
-	if zil_cal: get_tree().create_timer(1.1).timeout.connect(_anons_sirala.bind(P))
+	if zil_cal: _sonra(1.1, _anons_sirala.bind(P))
 	else: _anons_sirala(P)
 
 # Stat anonsu söz sırasının önüne girer; konuşan cümle kesilmez (bkz. _anonsKonus)
@@ -805,7 +811,7 @@ func gol_muzik(u: String):
 func _gol_anonsu(ad: String, ek: Dictionary):
 	var s := slug(ad); var mz: Array = taraftar.get("golMuzik", []) if ek.get("ev", true) else []; _gol_mz = String(mz[_rng.randi() % mz.size()].url) if mz.size() > 0 else ""
 	if _gol_mz != "":   # ev sahibi golünde anonsun ardından stadın gol müziği (anons kaydı yoksa kendi başına)
-		var u := _gol_mz; get_tree().create_timer(4.6).timeout.connect(func():
+		var u := _gol_mz; _sonra(4.6, func():
 			while _konusuyor or _spk.sira.any(func(y): return y.get("anons", false)): await get_tree().create_timer(0.25).timeout
 			if _gol_mz == u and macta: gol_muzik(u))
 	var gno := int(ek.get("no", 0)); var bg: bool = ek.get("ev", true) and _anons_url("_golBagir") != ""

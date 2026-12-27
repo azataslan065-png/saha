@@ -50,8 +50,8 @@ func _notification(n):   # Android geri tuşu (__appGeri): açık pencere kapan�
 	if ana.menu and ana.menu.is_visible_in_tree():
 		var S: Array = ana.menu.sekme_dugme.keys().filter(func(x): return ana.menu.sekme_dugme[x].visible)
 		if S.size() > 0 and ana.menu.sekme != S[0]: ana.menu._ac(S[0]); return
-		if await ana.menu._onay("Çıkış", [], "SAHA kapatılsın mı?", "Kapat"): get_tree().quit()
-	else: get_tree().quit()
+		if await ana.menu._onay("Çıkış", [], "SAHA kapatılsın mı?", "Kapat"): ana.kapat()
+	else: ana.kapat()
 func _ara_ekran() -> bool: return not get_tree().paused and ana.durum in ["bitti", "devre"]   # maç sonu ve devre arası: P / Esc kapatmaz
 func _panelde() -> bool: return get_tree().paused or (ana.mac_katman != null and ana.mac_katman.visible)
 const GERI := ["✕", "×", "‹", "Hayır", "Kapat", "İptal", "Vazgeç", "Geri", "← ", "Tamam", "Maça dön", "Devam et", "Ana sayfaya dön"]

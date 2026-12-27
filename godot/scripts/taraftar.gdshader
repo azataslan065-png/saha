@@ -30,9 +30,9 @@ void vertex(){
 	float ayna = r.y > 0.5 ? -1.0 : 1.0;
 	float salla = sin(TIME * (0.8 + r1) + r2 * 6.28) * 0.018 * VERTEX.y;
 	vec3 w = yer + sag * (VERTEX.x + salla) * boy + vec3(0.0, (VERTEX.y + zip) * boy, 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	VERTEX = (w - yer) / boy;   // örnekler yalnız ölçekli: ters matris gerekmez
 	UV = vec2((po + (UV.x - 0.5) * ayna * 0.985 + 0.5) / 8.0, (kisi + UV.y) / 7.0);
-	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * vec3(d.x, 0.0, d.y)); TANGENT = normalize(transpose(mat3(MODEL_MATRIX)) * sag) * ayna; BINORMAL = vec3(0.0, 1.0, 0.0);
+	NORMAL = vec3(d.x, 0.0, d.y); TANGENT = sag * ayna; BINORMAL = vec3(0.0, 1.0, 0.0);
 	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2;
 	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.42) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
 	ust_renk = (r.w < 0.66 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);

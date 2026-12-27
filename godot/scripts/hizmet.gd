@@ -97,12 +97,15 @@ func _surum_notlari():
 	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
 
 func _notification(w):
-	if w == NOTIFICATION_APPLICATION_PAUSED and _basladi: _aktif_yaz(false); veri._yaz("sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE)
+	if w == NOTIFICATION_APPLICATION_PAUSED and _basladi: cevrimdisi_hemen()
 	elif w == NOTIFICATION_APPLICATION_RESUMED and _basladi: _aktif_yaz(true)
+	elif w == NOTIFICATION_WM_CLOSE_REQUEST and _basladi: cevrimdisi_hemen(); veri.hemen_bekle()
+func cevrimdisi_hemen(): veri.hemen_yaz([["sahaAktif/" + veri.profil, {"online": false, "macta": false, "lastSeen": {".sv": "timestamp"}}, HTTPClient.METHOD_PATCH], ["sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE]])
+func aktif_simdi(): if _basladi: _aktif_t = 20.0; _aktif_yaz(true)
 
 func _aktif_yaz(on: bool):
 	var ts := {".sv": "timestamp"}; var tk = veri.kayit.get("takimId", null)
-	veri._yaz("sahaAktif/" + veri.profil, {"online": on, "ad": String(veri.kayit.get("ad", "")), "avatar": veri.profil_kaydi.get("avatar"), "takimId": tk, "macta": ana.oyun_acik, "lastSeen": ts} if on else {"online": false, "lastSeen": ts}, HTTPClient.METHOD_PATCH)
+	veri._yaz("sahaAktif/" + veri.profil, {"online": on, "ad": String(veri.kayit.get("ad", "")), "avatar": veri.profil_kaydi.get("avatar"), "takimId": tk, "macta": ana.oyun_acik, "lastSeen": ts} if on else {"online": false, "macta": false, "lastSeen": ts}, HTTPClient.METHOD_PATCH)
 	if on: veri._yaz("sahaCevrimici/" + veri.profil, {"ad": String(veri.kayit.get("ad", "Oyuncu")), "ts": ts, "takim": tk})
 
 # ── GÜNLÜK GİRİŞ ÖDÜLÜ (sahaGunlukOdulKontrol): seri + tutar sunucu gününe göre; tek atomik yazım + paraKanit ──

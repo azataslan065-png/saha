@@ -151,3 +151,19 @@ class Avatar extends Control:
 		draw_arc(m, R - 1.5, 0, TAU, 40, renk, 3.0, true)
 		var fs := int(boy * 0.4); var g := Y9.get_string_size(harf, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(Y9, m + Vector2(-g.x / 2.0, fs * 0.36), harf, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+# TAM EKRAN FOTOĞRAF: kırpılmaz. Oranı ekrana yakınsa (en çok %14 fark) tam oturtulur; değilse tamamı gösterilir, kalan kenarı aynı fotoğrafın bulanığı doldurur.
+static func ark_sigdir(a: TextureRect):
+	if a.texture == null or a.size.y < 2.0: return
+	var o: float = (a.texture.get_width() / float(a.texture.get_height())) / (a.size.x / a.size.y); var tam := o > 0.86 and o < 1.16
+	a.stretch_mode = TextureRect.STRETCH_SCALE if tam else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var b: TextureRect = a.get_node_or_null("bulanik")
+	if b == null:
+		if tam: return
+		b = TextureRect.new(); b.name = "bulanik"; b.show_behind_parent = true; b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.stretch_mode = TextureRect.STRETCH_SCALE
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.modulate = Color(0.62, 0.62, 0.62); a.add_child(b); a.move_child(b, 0)
+	b.visible = not tam
+	if not tam and b.get_meta("kay", null) != a.texture:
+		b.set_meta("kay", a.texture); var g: Image = a.texture.get_image(); if g.is_compressed(): g.decompress()
+		g.resize(16, 8, Image.INTERPOLATE_LANCZOS); g.resize(256, 128, Image.INTERPOLATE_CUBIC); b.texture = ImageTexture.create_from_image(g)
+static func ark_bagla(a: TextureRect): a.resized.connect(func(): ark_sigdir(a))

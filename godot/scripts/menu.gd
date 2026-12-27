@@ -247,16 +247,14 @@ var _ark: TextureRect
 var _ark_perde: TextureRect
 # Yöneticinin görseli koyu perdeyle, oyunun kendi menü teması (assets/arayuz/menu.jpg) hafif perdeyle gösterilir
 func _ark_koy(t: Texture2D):
-	_ark.texture = t if t != null else load("res://assets/arayuz/menu.jpg"); _ark.visible = true; _ark_perde.modulate.a = 1.0 if t != null else 0.0
+	_ark.texture = t if t != null else load("res://assets/arayuz/menu.jpg"); _ark.visible = true; _ark_perde.modulate.a = 1.0 if t != null else 0.0; T.ark_sigdir(_ark)
+	if not _ark.has_meta("sig"): _ark.set_meta("sig", true); T.ark_bagla(_ark)
 func _gorsel_uygula(logo: TextureRect):
 	_ark_koy(veri.gorsel_onbellek("oyunArkaplan"))
-	var l: Texture2D = veri.gorsel_onbellek("logo"); if l != null: logo.texture = l
+	logo.texture = preload("res://assets/yazi/saha-logo.png")   # logo her zaman SAHA'nın orijinal kapak görseli (kullanıcı kararı, 27 Ara)
 	var a2 = await veri.gorsel_guncelle("oyunArkaplan")
 	if a2 is Texture2D: _ark_koy(a2)
 	elif a2 is String: _ark_koy(null)
-	var l2 = await veri.gorsel_guncelle("logo")
-	if l2 is Texture2D: logo.texture = l2
-	elif l2 is String: logo.texture = preload("res://assets/yazi/saha-logo.png")
 
 func _kaydir() -> ScrollContainer:
 	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; kay.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER

@@ -686,6 +686,32 @@ func _yaz(yol: String, deger, yontem := HTTPClient.METHOD_PUT) -> bool:
 	h.queue_free()
 	return r[0] == HTTPRequest.RESULT_SUCCESS and r[1] >= 200 and r[1] < 300
 
+# KAPANIŞTA YAZMA: ana döngü durunca (arka plan, kapanış) HTTPRequest ilerlemez ve "çevrimdışı" bilgisi sunucuya hiç gitmezdi; ayrı iş
+# parçacığında, döngüden bağımsız gönderilir. L: [[yol, değer, yöntem]]
+var _kap_is: Thread
+var kap_sonuc := []
+func hemen_yaz(L: Array):
+	if durum == "ornek" or _id_token == "": return
+	if _kap_is != null and _kap_is.is_started(): if _kap_is.is_alive(): return
+	if _kap_is != null and _kap_is.is_started(): _kap_is.wait_to_finish()
+	var I := []; for x in L: I.append([_u("/%s%s.json?auth=%s" % [ONEK, x[0], _id_token]), JSON.stringify(x[1]) if x[1] != null else "", x[2]])
+	kap_sonuc = []; _kap_is = Thread.new(); _kap_is.start(_hemen_is.bind(DB, I, kap_sonuc))
+static func _hemen_is(db: String, I: Array, S: Array):
+	var tls := db.begins_with("https"); var h := HTTPClient.new(); var bit := Time.get_ticks_msec() + 4000; var ev := db.get_slice("://", 1).trim_suffix("/")
+	if h.connect_to_host(ev.get_slice(":", 0), int(ev.get_slice(":", 1)) if ev.contains(":") else (443 if tls else 80), TLSOptions.client() if tls else null) != OK: return
+	while h.get_status() in [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING] and Time.get_ticks_msec() < bit: h.poll(); OS.delay_msec(5)
+	for x in I:
+		if h.get_status() != HTTPClient.STATUS_CONNECTED: return
+		h.request(x[2], x[0], ["Content-Type: application/json", "Content-Length: %d" % x[1].to_utf8_buffer().size()], x[1])
+		while h.get_status() == HTTPClient.STATUS_REQUESTING and Time.get_ticks_msec() < bit: h.poll(); OS.delay_msec(5)
+		S.append(h.get_response_code())
+		while h.get_status() == HTTPClient.STATUS_BODY and Time.get_ticks_msec() < bit: h.poll(); h.read_response_body_chunk(); OS.delay_msec(2)
+func hemen_bitti() -> bool: return _kap_is == null or not _kap_is.is_started() or not _kap_is.is_alive()
+func hemen_bekle(ms := 1500):
+	var b := Time.get_ticks_msec() + ms
+	while not hemen_bitti() and Time.get_ticks_msec() < b: OS.delay_msec(10)
+func _exit_tree(): if _kap_is != null and _kap_is.is_started(): _kap_is.wait_to_finish()
+
 # Düzenlenecek forma: kayıtlı tasarım varsa o, yoksa lig renkleri (saha.html _formaTaslakKur)
 func forma_taslak() -> Dictionary:
 	var t := benim_takim()

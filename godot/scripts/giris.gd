@@ -68,7 +68,7 @@ func kur(v):
 	arka = TextureRect.new(); arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	arka.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; arka.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	arka.texture = load("res://assets/arayuz/giris.jpg"); arka.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(arka)
+	add_child(arka); T.ark_bagla(arka); T.ark_sigdir(arka)
 	# sağa doğru koyulaşan geçiş (saha.html #girisArkaplan::after)
 	var gecis := TextureRect.new(); gecis.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); gecis.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.45, 0.78, 1.0])
@@ -279,10 +279,10 @@ func _ipucu_tazele():
 
 func _gorsel_yukle():
 	var o: Texture2D = veri.gorsel_onbellek("girisArkaplan")
-	if o != null: arka.texture = o
+	if o != null: arka.texture = o; T.ark_sigdir(arka)
 	var t = await veri.gorsel_guncelle("girisArkaplan")
-	if t is Texture2D: arka.texture = t
-	elif t is String: arka.texture = load("res://assets/arayuz/giris.jpg")
+	if t is Texture2D: arka.texture = t; T.ark_sigdir(arka)
+	elif t is String: arka.texture = load("res://assets/arayuz/giris.jpg"); T.ark_sigdir(arka)
 
 func _process(dt):
 	_t += dt

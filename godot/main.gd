@@ -131,6 +131,8 @@ func _ready():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kam="): _serbest_kam = a.substr(6).split_floats(",")
 		if a.begins_with("--foto-kam="): var ft = load("res://scripts/foto_test.gd").new(); ft.ana = self; ft.L = Array(FileAccess.get_file_as_string(a.substr(11)).strip_edges().split("\n")); add_child(ft)
+		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
+		if a == "--cikis-test": var ct = load("res://scripts/cikis_test.gd").new(); ct.ana = self; (func(): add_child(ct)).call_deferred()
 		if a == "--hudsuz": set_meta("hudsuz", true)
 		if a.begins_with("--oyn-olc="): _olc = load("res://scripts/oyn_olc.gd").new(); _olc.m = self; _olc.bitis = float(a.split("=")[1])
 	get_tree().node_added.connect(_kaydirma_gecir); RenderingServer.frame_pre_draw.connect(_3b_guncelle)
@@ -302,7 +304,7 @@ func _saha():
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new(); p.size = Vector2(150, 110)
 	m.mesh = p
-	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader"); mat.set_shader_parameter("doku", load("res://assets/goruntu/cim.png"))
+	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/cim.gdshader"); mat.set_shader_parameter("doku", load("res://assets/goruntu/cim.png")); mat.set_shader_parameter("doku2", load("res://assets/goruntu/cim.png")); mat.set_shader_parameter("gurultu", load("res://assets/goruntu/gurultu.png"))
 	m.material_override = mat
 	cim_mat = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1710,8 +1712,9 @@ func _menu_goster():
 		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
 		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar); menu._main = self
 		menu.mac_baslat.connect(_mac_baslat)
-		var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
-		dongu.timeout.connect(_ekonomi_dongu)
+		if not has_meta("ekonomi_dongu"):   # yeniden girişte ikinci zamanlayıcı kurulmasın
+			set_meta("ekonomi_dongu", true); var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
+			dongu.timeout.connect(_ekonomi_dongu)
 		menu.cikis_istendi.connect(_cikis)
 		veri.hazir.connect(func(_t, _l): if menu: menu.tazele())
 	else:
@@ -1777,9 +1780,11 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	if ant == "egitim": _egt_basla()
 	elif ant in HRK_TURLER: _hrk_basla(ant)
 	elif ant != "": _ant_basla(ant)
-	else: get_tree().create_timer(2.6).timeout.connect(func(): _s("basla"))
+	else: _macta_sonra(2.6, func(): _s("basla"))
 
 func _cikis(unut := true):
+	if oyun_acik: _mactan_cik()
+	elif ag_rol != "" or oda_kod != "": oda_cik()
 	hizmet.durdur(); arkadas.durdur(); bakim_ek.girdi = false
 	veri.cikis(unut)
 	if menu_katman: menu_katman.queue_free(); menu_katman = null; menu = null
@@ -1810,6 +1815,7 @@ func _ayar_uygula():
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if ul else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "dusuk" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
 	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[qg]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
 	if stadyum: stadyum.kalite(q)
+	if cim_mat: cim_mat.set_shader_parameter("ayrinti", 0.0 if q == "dusuk" else 1.0)
 	if gorunum: gorunum.kalite(q); gorunum.olcek_taban(get_viewport().scaling_3d_scale)
 	_hava_uygula()
 
@@ -2349,7 +2355,7 @@ func _faul(magdur, ihlalci, agir: bool):
 		_olay("pen_awarded" if pen else "foul", ihlalci, {"player2": String(magdur.ad)})
 		_kart_ver(ihlalci, agir, ("dogsoSari" if pen else "dogsoKirmizi") if dg == "dogso" else ("spa" if dg == "spa" and not pen else ""))
 	if randf() < (0.12 if agir else 0.035) + (0.03 if magdur.kond < 45.0 else 0.0):   # saha.html: sert faulde daha sık, yorgunda biraz daha
-		get_tree().create_timer(0.9).timeout.connect(_sakatlik_ver.bind(magdur))
+		_macta_sonra(0.9, _sakatlik_ver.bind(magdur))
 	if pen: _hakem_gosterir(Vector3(d * (SAHA_X - 11.0), 0, 0))
 	if pen: _duran_baslat("penalti", magdur.takim, Vector3(d * (SAHA_X - 11.0), 0, 0))
 	else: _duran_baslat("serbest", magdur.takim, Vector3(clamp(x, -SAHA_X + 3, SAHA_X - 3), 0, clamp(z, -SAHA_Z + 2, SAHA_Z - 2)))
@@ -2623,6 +2629,25 @@ func _devre_paneli():
 func _mac_sonu_paneli():
 	_ekran().mac_sonu()
 
+var mac_no := 0
+func _macta_sonra(sn: float, f: Callable):   # yalnız aynı maç sürerken çalışır; maçtan çıkılınca düşer
+	var n := mac_no; get_tree().create_timer(sn).timeout.connect(func(): if n == mac_no and oyun_acik: f.call())
+# UYGULAMADAN ÇIKIŞ: sesler susar, maç ve oda bırakılır, sunucuya çevrimdışı yazılır, sonra işlem gerçekten kapanır
+var _kapaniyor := false
+func kapat():
+	if _kapaniyor: return
+	_kapaniyor = true; AudioServer.set_bus_mute(0, true)
+	if oyun_acik: _mactan_cik()
+	elif ag_rol != "" or oda_kod != "": oda_cik()
+	hizmet.cevrimdisi_hemen(); hizmet._basladi = false; arkadas.durdur()
+	var t := Time.get_ticks_msec()
+	while not veri.hemen_bitti() and Time.get_ticks_msec() - t < 2000: await get_tree().process_frame
+	print("KAPAT cevap=%s oyun=%s" % [veri.kap_sonuc, oyun_acik])
+	if OS.has_feature("android"): get_tree().create_timer(1.5, true).timeout.connect(func(): OS.kill(OS.get_process_id()))
+	get_tree().quit()
+func _notification(w):   # yapay zekâ maçı arka planda kendi kendine sürmez: dönünce duraklatma ekranı
+	if w == NOTIFICATION_APPLICATION_PAUSED and oyun_acik and ag_rol == "" and not get_tree().paused and not (durum in ["bitti", "devre"]) and not (toren != null and toren.aktif) and ant_tur != "egitim" and mac_katman_hazir(): _duraklat()
+func mac_katman_hazir() -> bool: return not demo and (mac_katman == null or not mac_katman.visible)
 func _mactan_cik():
 	if toren != null and toren.aktif: toren.bitis = Callable(); toren.bitir()
 	if toren != null and toren.konukta: toren.konuk_bitir()
@@ -2630,6 +2655,16 @@ func _mactan_cik():
 	if _gecis != null: _gecis.iptal()
 	for o in oyuncular: o.visible = true
 	hud.gol_bant = {}; hud.deg_bant = []
+	# maçtan kalan her şey durur: bekleyen zamanlayıcılar (mac_no), tekrar, VAR, penaltı serisi, gol gösterisi, top
+	mac_no += 1; _ofs_no += 1
+	if not TEK.is_empty(): _ofs_cizgi_sil()
+	for o in oyuncular: o.an_birak(); o.serbest = false; o.hiz = Vector3.ZERO
+	TEK = {}; VAR = {}; PEN = {}; hud.pen_tablo = {}; _kacan = null
+	hud.var_bant = ""; hud.var_alt = ""; hud.var_kutu = "VAR"; hud.var_ekran = false; hud.tekrar_gizle = false; halka.visible = true
+	if _var_yayin != null: _var_yayin.kapat()
+	if _monitor: _monitor.visible = false
+	if stadyum: stadyum.gol(false)
+	toplayici.sifirla(); top.hiz = Vector3.ZERO; top.sahip = null; durum = "kapali"
 	if has_meta("korner_atici"): remove_meta("korner_atici")
 	if _ds_panel: _ds_panel.visible = false; _ds_anahtar = ""
 	if ant_tur == "egitim": _egt_temizle()
@@ -2640,6 +2675,7 @@ func _mactan_cik():
 	if ag_rol != "": oda_cik()
 	hud.duraklat_simge = false
 	_menu_goster()
+	hizmet.aktif_simdi()   # sunucuda "maçta" görünmesin
 
 # Ekran görüntüsü için maç ekranları (test): örnek olaylarla
 func _test_ekran(ad: String):
@@ -2863,7 +2899,7 @@ func _penalti_vur(o, insan: bool, secim_z: float, guc: float):
 			var dogru := randf() < 0.28 + kk * 0.42
 			taraf = sign(pz) if dogru else -sign(pz); boy = min(3.4, abs(pz) * (0.8 + randf() * 0.35))
 		var hedef_z: float = taraf * min(3.4, boy)
-		get_tree().create_timer((110.0 + (1.0 - min(1.0, kk)) * 190.0) / 1000.0).timeout.connect(_pen_dal.bind(sav, hedef_z))
+		_macta_sonra((110.0 + (1.0 - min(1.0, kk)) * 190.0) / 1000.0, _pen_dal.bind(sav, hedef_z))
 	if has_meta("test_ant"): print("PEN hedef z=%.2f y=%.2f" % [pz, py])
 
 # topHedefHiz: oyunun top fiziğiyle (yerçekimi + hava direnci) verilen yatay hızda hedef noktaya giden ilk hız
@@ -4260,7 +4296,7 @@ func _pen_atis_bitir():
 	_s("penSeriBitti")
 	hud.pen_tablo = {"a": PEN.a, "b": PEN.b, "baslik": "%s KAZANDI" % (ev_ad if ga > gb else dep_ad), "ev": ev_ad, "dep": dep_ad}
 	if has_meta("dyaz") or has_meta("pen_test"): print("PEN bitti %d-%d" % [ga, gb])
-	get_tree().create_timer(1.8).timeout.connect(_pen_mac_bitir)
+	_macta_sonra(1.8, _pen_mac_bitir)
 
 func _pen_mac_bitir():
 	hud.pen_tablo = {}
@@ -4826,8 +4862,9 @@ func _ag_host_adim(dt: float):
 
 func _baglam_on():   # maç önü: tören başında stadın / maçın özel kayıtları ve spiker-yorumcu diyaloğu
 	if ag_rol == "konuk" or ant_tur != "" or demo or get_meta("mac_tur", "") == "serbest": return
-	await get_tree().create_timer(2.6).timeout
-	var B: Array = await Baglam.on(self); ses.baglam_soyle(B, true, _stad_adi())
+	var n0 := mac_no; await get_tree().create_timer(2.6).timeout
+	var B: Array = await Baglam.on(self); if n0 != mac_no: return
+	ses.baglam_soyle(B, true, _stad_adi())
 func _stad_adi() -> String:
 	var t = veri.ham_takimlar.get(lig_fk.homeId, {}) if lig_fk != null else {}
 	if t is Dictionary and t.get("stadium"): return String(t.stadium)
