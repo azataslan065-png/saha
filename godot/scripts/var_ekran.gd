@@ -36,7 +36,7 @@ func ac(et: String):
 	if _vp.is_empty(): _kur_vp()
 	acik = true; visible = true; etiket = et
 	var b: Vector3 = ana.top.position; _xs = sign(b.x) if absf(b.x) > 0.1 else 1.0; _zs = sign(b.z) if absf(b.z) > 0.1 else 1.0
-	var q: String = ana.ayarlar.al("kalite", "orta"); var o: float = {"dusuk": 0.6, "orta": 0.8, "yuksek": 1.0}[q] * _c.get_viewport().get_screen_transform().get_scale().x
+	var q: String = ana.ayarlar.al("kalite", "orta"); var o: float = {"dusuk": 0.6, "orta": 0.8, "yuksek": 1.0, "ultra": 1.0}[q] * _c.get_viewport().get_screen_transform().get_scale().x
 	var A := _r(0, 0, 0.63, 0.62).size * o; var B := _r(0, 0, 0.285, 0.29).size * o
 	for i in 6:
 		_vp[i].size = Vector2i(A if i == 0 else (B if i == 1 else B * 0.36)).max(Vector2i(48, 32)); _vp[i].msaa_3d = ana.get_viewport().msaa_3d if i < 2 else Viewport.MSAA_DISABLED

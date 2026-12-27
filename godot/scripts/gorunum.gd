@@ -68,3 +68,31 @@ func adim():
 			var ac: bool = o.visible and not (("dis" in o) and o.dis and o.position.y < -1.0)
 			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(o.position.x, 0.012, o.position.z))); mm.set_instance_custom_data(i, Color((1.0 - clampf(o.position.y * 0.8, 0.0, 0.7)) if ac else 0.0, 0, 0)); i += 1
 	mm.visible_instance_count = i
+
+# ULTRA (Forward+) bir sonraki açılışta user://isleyici.cfg ile seçilir. Güvenlik: oyun Forward+ ile açılınca dosya hemen silinir, 20 sn
+# sorunsuz çalışınca yeniden yazılır; açılışta çökerse bir sonraki açılış kendiliğinden Mobile olur ve kalite Yüksek'e iner.
+const ISL := "user://isleyici.cfg"
+func isleyici_yaz(k):
+	if not OS.has_feature("mobile") and not OS.get_cmdline_user_args().has("--isleyici-test"): return
+	if k == "ultra": var f := FileAccess.open(ISL, FileAccess.WRITE); f.store_string("[rendering]\nrenderer/rendering_method=\"forward_plus\"\nrenderer/rendering_method.mobile=\"forward_plus\"\n")
+	elif FileAccess.file_exists(ISL): DirAccess.remove_absolute(ISL)
+func isleyici_ac(ayar):
+	ayar.degisti.connect(func(a, v): if a == "kalite": isleyici_yaz(v))
+	if ayar.al("kalite", "orta") != "ultra": return
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		if FileAccess.file_exists(ISL): DirAccess.remove_absolute(ISL)
+		await get_tree().create_timer(20.0, true).timeout
+		if ayar.al("kalite", "orta") == "ultra": isleyici_yaz("ultra")
+	elif not FileAccess.file_exists(ISL) and OS.has_feature("mobile"): ayar.yaz("kalite", "yuksek")
+
+# UYARLANAN ÇÖZÜNÜRLÜK: kare hızı düşünce önce 3B çözünürlük azalır (yazılar keskin kalır), rahatlayınca geri çıkar
+var _uz := 0.0; var _un := 0; var _taban := 1.0
+func olcek_taban(t: float): _taban = t; _uz = 0.0; _un = 0
+func olcek_adim(dt: float):
+	_uz += dt; _un += 1
+	if _uz < 1.5: return
+	var fps := _un / _uz; _uz = 0.0; _un = 0; var v := get_viewport(); var s := v.scaling_3d_scale; var hz: float = clampf(DisplayServer.screen_get_refresh_rate(), 60.0, 60.0)
+	if fps < hz * 0.80: s -= 0.07
+	elif fps > hz * 0.96: s += 0.03
+	s = clampf(s, minf(_taban, 0.55), _taban)
+	if absf(s - v.scaling_3d_scale) > 0.001: v.scaling_3d_scale = s

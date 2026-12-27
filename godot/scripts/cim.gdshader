@@ -32,6 +32,7 @@ void fragment(){
 	// aşınma: kale ağzı ve orta nokta
 	float as = exp(-dot((a - vec2(50.5, 0.0)) * vec2(0.42, 0.24), (a - vec2(50.5, 0.0)) * vec2(0.42, 0.24))) * 0.75 + exp(-dot(p, p) * 0.10) * 0.28;
 	c = mix(c, vec3(0.17, 0.155, 0.065) * (0.55 + 0.7 * t.r), clamp(as * smoothstep(0.35, 0.75, n2 * 0.6 + t2.r * 0.5), 0.0, 0.7));
+	c *= mix(0.74, 1.0, 1.0 - smoothstep(0.0, 0.15, max(a.x - 55.6, a.y - 36.6)));                    // saha kenarı: koyu, şeritsiz çim halı
 	float w = 0.06; float L = 0.0;
 	L = max(L, cizgi(a.x - 52.5, w) * step(a.y, 34.0 + w));
 	L = max(L, cizgi(a.y - 34.0, w) * step(a.x, 52.5 + w));

@@ -98,6 +98,17 @@ func forma_tazele():
 	_forma.set_shader_parameter("yazi", Color.WHITE if ra.get_luminance() < 0.55 else Color(0.07, 0.08, 0.1))
 	_forma.set_shader_parameter("numara", 0 if mevki == "H" else (int(forma_no) if forma_no.is_valid_int() and int(forma_no) in range(1, 100) else no))
 
+static var _ten := {}
+static func ten_malzeme(t: int) -> ShaderMaterial:
+	if _ten.has(t): return _ten[t]
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/ten.gdshader"); m.set_shader_parameter("doku", load("res://assets/futbolcu/ten%d.jpg" % t)); m.set_shader_parameter("gozenek", load("res://assets/goruntu/beton.png")); _ten[t] = m; return m
+const KRAMPON := [Color(0.05, 0.05, 0.06), Color(0.9, 0.9, 0.92), Color(0.95, 0.32, 0.08), Color(0.72, 0.95, 0.12), Color(0.06, 0.06, 0.07), Color(0.10, 0.55, 0.95), Color(0.95, 0.18, 0.40)]
+static var _krm := {}
+static func krampon_malzeme(i: int, orj) -> Material:
+	i = i % KRAMPON.size()
+	if not _krm.has(i): var m: StandardMaterial3D = orj.duplicate(); m.albedo_color = KRAMPON[i]; m.roughness = 0.38; m.rim_enabled = true; m.rim = 0.25; _krm[i] = m
+	return _krm[i]
+
 static func forma_malzeme(t: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/futbolcu.gdshader"); var k := "7" if t == 7 else ""
 	m.set_shader_parameter("kumas", load("res://assets/goruntu/kumas.png")); m.set_shader_parameter("doku", load("res://assets/futbolcu/forma%s.png" % k)); m.set_shader_parameter("kabarti", load("res://assets/futbolcu/forma_n%s.png" % k)); m.set_shader_parameter("rakam", preload("res://assets/futbolcu/rakam.png")); return m
@@ -112,6 +123,8 @@ func _model_kur(sahne: PackedScene, renkler: Dictionary):
 		var ad: String = mi.name
 		if tip >= 0 and ad == "Forma": _forma = forma_malzeme(tip); mi.set_surface_override_material(0, _forma)
 		elif tip >= 0 and ad == "Eldiven": mi.visible = mevki == "K"
+		elif tip >= 0 and ad == "Ten": mi.set_surface_override_material(0, ten_malzeme(tip))
+		elif tip >= 0 and ad == "Krampon": mi.set_surface_override_material(0, krampon_malzeme(no * 5 + (3 if takim > 0 else 0), mi.get_active_material(0)))
 		elif renkler.has(ad):
 			mi.set_surface_override_material(0, renkler[ad])
 	forma_tazele()

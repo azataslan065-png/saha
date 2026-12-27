@@ -103,7 +103,7 @@ func _panel(baslik: String, don: Callable, don_ad: String, macta: bool):
 		if b == null: b = Control.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b); a.custom_minimum_size.x = 268; b.custom_minimum_size.x = 268
 	var ses_a: bool = ay.al("ses", true); var rad: bool = ay.al("radar", true); var kl: String = ay.al("kalite", "orta")
-	var kal := _satir("Grafikler", "Taraftar ve gölge ayrıntısı", _hap({"dusuk": "Düşük", "orta": "Orta", "yuksek": "Yüksek"}[kl], kl != "dusuk", func(): ay.yaz("kalite", {"dusuk": "orta", "orta": "yuksek", "yuksek": "dusuk"}[kl]); ana._ayar_uygula(); yenile.call()))
+	var kal := _satir("Grafikler", "Taraftar ve gölge ayrıntısı", _hap({"dusuk": "Düşük", "orta": "Orta", "yuksek": "Yüksek", "ultra": "Ultra"}[kl], kl != "dusuk", func(): ay.yaz("kalite", {"dusuk": "orta", "orta": "yuksek", "yuksek": "dusuk", "ultra": "yuksek"}[kl]); ana._ayar_uygula(); yenile.call()))
 	var ses_s := _satir("Ses", "Düdük, vuruş, tribün, spiker", _hap("Açık" if ses_a else "Kapalı", ses_a, func(): ay.yaz("ses", not ses_a); yenile.call()))
 	if macta: ciz.call(ses_s)
 	else:

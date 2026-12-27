@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 
+config/project_settings_override="user://isleyici.cfg"
 config/quit_on_go_back=false
 config/kanal="test"
 config/version="0.9"

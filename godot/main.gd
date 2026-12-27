@@ -139,6 +139,7 @@ func _ready():
 	_dunya()
 	_saha()
 	_stadyum()
+	gorunum.isleyici_ac(ayarlar)
 	_kaleler()
 	top = Top.new(); top.name = "Top"; add_child(top)
 	toplayici = preload("res://scripts/toplayici.gd").new(); add_child(toplayici); toplayici.kur(self, top.mesh.mesh, top.mesh.material_override)
@@ -378,8 +379,14 @@ void fragment(){
 			var n := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = pc[0]; n.mesh = q
 			var ag := ShaderMaterial.new(); ag.shader = ag_sh; ag.set_shader_parameter("boyut", pc[0])
 			n.material_override = ag; n.position = pc[1]; n.rotation_degrees = pc[2]
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY   # gölgeyi desenli eski ağ verir; görünen ağ yumuşak karışımla çizilir
 			add_child(n)
+			var g := MeshInstance3D.new(); var qg := QuadMesh.new(); qg.size = pc[0]; qg.subdivide_width = 14; qg.subdivide_depth = 8; g.mesh = qg; g.material_override = _ag_mat(pc[0]); g.position = pc[1]; g.rotation_degrees = pc[2]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
+		for sz in [-1.0, 1.0]:   # ağı geren arka direkler
+			_kutu(Vector3(0.05, 2.5, 0.05), Vector3(x + sx * (derin + 0.45), 1.25, sz * 3.66), _malzeme(Color(0.10, 0.11, 0.12), 0.5), true)
+
+func _ag_mat(boyut: Vector2) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/ag.gdshader"); m.set_shader_parameter("boyut", boyut); return m
 
 # ───────────────────────── TAKIMLAR ─────────────────────────
 func _forma(renk: Color, sort: Color, tozluk: Color) -> Dictionary:
@@ -698,6 +705,7 @@ func _kol_test():   # kolla menü gezinme, tuş atama, maçta hareket ve durakla
 
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
 func _process(_dt):
+	if gorunum and oyun_acik and OS.has_feature("mobile") and ayarlar.al("otoKalite", true): gorunum.olcek_adim(_dt)
 	_3b_guncelle()
 	if ses and ses.yagmur_izin != oyun_acik: ses.yagmur_izin = oyun_acik; ses.yagmur(ses.yagmur_istek)   # hava sesi yalnız sahadayken: maç ayarları ekranında çalmaz
 func _3b_guncelle():   # frame_pre_draw'da da çağrılır: maç açılırken tek kare boş (gri) sahne görünmesin
@@ -1802,7 +1810,7 @@ func _ayar_uygula():
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if ul else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "dusuk" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
 	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[qg]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
 	if stadyum: stadyum.kalite(q)
-	if gorunum: gorunum.kalite(q)
+	if gorunum: gorunum.kalite(q); gorunum.olcek_taban(get_viewport().scaling_3d_scale)
 	_hava_uygula()
 
 # PERFORMANS (adım 13): maçta gerçek kare hızı ölçülür; 8 sn ortalaması 26'nın altındaysa grafik kalitesi bir basamak iner (saha.html
@@ -1819,7 +1827,7 @@ func _perf_adim(_dt: float):
 	var fps: float = (_perf.n - _perf.f0) / _perf.t; _perf.topn += _perf.n - _perf.f0; _perf.topt += _perf.t; _perf.en = minf(_perf.en, fps); _perf["f0"] = _perf.n; _perf.t = 0.0
 	if fps < 26.0 and fps > 1.0 and OS.has_feature("mobile") and ayarlar.al("otoKalite", true):
 		var q: String = ayarlar.al("kalite", "orta")
-		if q != "dusuk": ayarlar.yaz("kalite", "orta" if q == "yuksek" else "dusuk"); _perf.indi += 1; hud.goster("Akıcılık için grafik kalitesi düşürüldü", 1.8, true)
+		if q != "dusuk": ayarlar.yaz("kalite", "yuksek" if q == "ultra" else ("orta" if q == "yuksek" else "dusuk")); gorunum.isleyici_yaz(ayarlar.al("kalite")); _perf.indi += 1; hud.goster("Akıcılık için grafik kalitesi düşürüldü", 1.8, true)
 
 func _perf_yaz():
 	if _perf.topt < 20.0 or not OS.has_feature("mobile"): return

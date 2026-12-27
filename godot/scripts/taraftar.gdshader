@@ -15,7 +15,7 @@ uniform float cosku_taraf = 0.0;
 varying flat vec3 ust_renk;
 varying flat vec3 alt_renk;
 varying flat float gol;
-varying flat float ten;
+varying flat float flas;
 void vertex(){
 	vec4 r = INSTANCE_CUSTOM; vec3 yer = MODEL_MATRIX[3].xyz; bool b = kulup < 0.5 && yer.x > 0.0;
 	float et = cosku * ((cosku_taraf == 0.0 || sign(yer.x) == cosku_taraf) ? 1.0 : 0.15);
@@ -37,6 +37,7 @@ void vertex(){
 	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.42) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
 	ust_renk = (r.w < 0.66 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);
 	alt_renk = r1 < 0.45 ? vec3(0.035, 0.05, 0.09) : (r1 < 0.8 ? vec3(0.018, 0.018, 0.022) : vec3(0.16, 0.13, 0.09));
+	flas = step(0.9985 - et * 0.004, fract(sin(floor(TIME * 9.0 + r1 * 9.0) * 12.9898 + r.x * 78.233 + r.y * 37.7) * 43758.5)) * step(0.62, isik < 0.7 ? 1.0 : 0.0);   // gece tribünde fotoğraf flaşları
 	gol = COLOR.r;                                                                       // sıra yüksekliği (çatı gölgesi)
 }
 void fragment(){
@@ -47,5 +48,6 @@ void fragment(){
 	ALBEDO = t.rgb * mix(vec3(0.62), vec3(0.92), max(m.r, m.g)) * mix(vec3(1.0), ust_renk * 0.85, clamp(m.r, 0.0, 1.0)) * mix(vec3(1.0), alt_renk, clamp(m.g, 0.0, 1.0)) * ao * isik;
 	vec2 n = vec2(m.b, m.a) * 2.0 - 1.0;
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * (n.y + 0.25) + NORMAL * sqrt(max(0.05, 1.0 - dot(n, n))));
+	EMISSION = vec3(1.0, 1.0, 1.05) * 2.0 * flas * smoothstep(0.10, 0.02, length((fract(UV * vec2(8.0, 7.0)) - vec2(0.5, 0.42)) * vec2(0.6, 1.0)));
 	ROUGHNESS = 0.95; AO = ao; AO_LIGHT_AFFECT = 0.5; BACKLIGHT = vec3(0.04);
 }
