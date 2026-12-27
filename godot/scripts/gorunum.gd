@@ -6,7 +6,7 @@ const HV := {   # gok, parl: gökyüzü çarpanı, ort: çevre ışığı, gun: 
 	"aksam": {"gok": "aksam", "az_g": 219.0, "parl": Color(0.20, 0.165, 0.17), "ort": 1.0, "gun": 1.45, "renk": Color(1.0, 0.80, 0.60), "yuk": 33.0, "az": 40.0, "sis": 0.0016, "proj": 0.7, "poz": 1.05, "dolgu": 0.55, "trb": 0.62},
 	"gece": {"gok": "gece", "az_g": 216.0, "parl": Color(0.10, 0.11, 0.15), "ort": 1.0, "gun": 1.55, "renk": Color(0.93, 0.97, 1.0), "yuk": 52.0, "az": 60.0, "sis": 0.0010, "proj": 1.0, "poz": 1.05, "dolgu": 0.85, "trb": 0.5},
 	"sisli": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.55, 0.56, 0.55), "ort": 1.15, "gun": 0.55, "renk": Color(1.0, 0.98, 0.95), "yuk": 50.0, "az": 55.0, "sis": 0.011, "proj": 0.45, "poz": 1.0, "dolgu": 0.25, "trb": 0.8},
-	"yagmur": {"gok": "yagmur", "az_g": 169.0, "parl": Color(0.26, 0.28, 0.32), "ort": 1.2, "gun": 0.75, "renk": Color(0.90, 0.95, 1.0), "yuk": 55.0, "az": 60.0, "sis": 0.0045, "proj": 0.9, "poz": 1.12, "dolgu": 0.55, "trb": 0.62},
+	"yagmur": {"gok": "yagmur", "az_g": 169.0, "parl": Color(0.26, 0.28, 0.32), "ort": 1.2, "gun": 0.75, "renk": Color(0.90, 0.95, 1.0), "yuk": 55.0, "az": 60.0, "sis": 0.0022, "proj": 0.9, "poz": 1.12, "dolgu": 0.55, "trb": 0.62},
 	"kar": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.48, 0.51, 0.56), "ort": 1.0, "gun": 0.70, "renk": Color(0.96, 0.98, 1.0), "yuk": 48.0, "az": 55.0, "sis": 0.0040, "proj": 0.6, "poz": 0.85, "dolgu": 0.35, "trb": 0.8},
 }
 var ana; var env: Environment; var gunes: DirectionalLight3D; var dolgu: DirectionalLight3D

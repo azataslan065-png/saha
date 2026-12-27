@@ -2,8 +2,8 @@ shader_type spatial;
 // Çim: biçme yönüne ve bakışa göre açılıp koyulaşan şeritler, bıçak dokusu (assets/goruntu/cim.png: karanlık, nx, ny, ton), aşınma,
 // boyanın bıçaklara tutunduğu çizgiler. Saha ölçüleri dünya koordinatından.
 uniform sampler2D doku : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 acik = vec3(0.090, 0.200, 0.034);
-uniform vec3 koyu = vec3(0.042, 0.122, 0.018);
+uniform vec3 acik = vec3(0.074, 0.205, 0.038);
+uniform vec3 koyu = vec3(0.034, 0.124, 0.022);
 uniform float islak = 0.0;
 uniform float kar = 0.0;
 varying vec3 dunya;
@@ -25,7 +25,7 @@ void fragment(){
 	float se = clamp(tek * ge * (0.30 + 0.55 * clamp(egim, -1.0, 1.0) * sign(egim) ), -1.0, 1.0);
 	float ton = 0.5 + 0.5 * se;
 	vec3 c = mix(koyu, acik, ton);
-	c = mix(c, c * vec3(1.28, 1.02, 0.80), smoothstep(0.55, 0.85, n1) * 0.35);                     // yer yer sararma
+	c = mix(c, c * vec3(1.20, 1.02, 0.85), smoothstep(0.55, 0.85, n1) * 0.35);                     // yer yer sararma
 	c *= 0.86 + 0.28 * (0.6 * n1 + 0.4 * n2);
 	c *= mix(0.38, 1.22, kr) * (0.80 + 0.42 * t.a) * mix(0.66, 1.22, smoothstep(0.35, 0.95, t2.r)) * mix(0.80, 1.12, smoothstep(0.4, 0.9, t3.r)) * (0.90 + 0.22 * t2.a);                         // bıçak araları koyu
 	c = mix(c, vec3(0.20, 0.19, 0.075), smoothstep(0.93, 0.99, t.a) * 0.5);                          // kuru bıçak
