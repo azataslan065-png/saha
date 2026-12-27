@@ -46,6 +46,7 @@ func basla():
 	takim_secim_kontrol()
 	await get_tree().create_timer(2.0).timeout
 	await gunluk_odul(); gorev_bildir()
+	if ana.menu: ana.menu.ek.gb_yanit()
 	var v = await veri._oku("sahaSurumNotlari")
 	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
 	var h = await veri._oku("referees")

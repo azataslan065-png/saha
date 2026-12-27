@@ -116,6 +116,8 @@ func _ready():
 	ayarlar.degisti.connect(func(_k, _v): ses.ayar_uygula(); ses.muzik_denetle())
 	if demo: ses.mac_ortami(true)
 	hizmet = preload("res://scripts/hizmet.gd").new(); add_child(hizmet); hizmet.kur(self)
+	var uy = preload("res://scripts/uyari.gd").new(); uy.ana = self; add_child(uy)
+	var km = preload("res://scripts/kol_menu.gd").new(); km.ana = self; add_child(km)
 	arkadas = preload("res://scripts/arkadas.gd").new(); add_child(arkadas); arkadas.kur(self)
 	veri.hazir.connect(_veri_hazir)
 	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
@@ -168,6 +170,11 @@ func _ready():
 			if a == "--degis": await menu._dokun("p11", "yed", -1)
 			if a.begins_with("--tr="): menu._alt = "transfer"; menu._tr_alt = a.substr(5); menu._ac("takim")
 			if a == "--al-sor": menu._al_sor("m0")
+			if a == "--no-test":
+				await get_tree().create_timer(4.0).timeout; menu.ayarlar.yaz("paraGor_" + veri.profil, veri.simdi_ms() - 4e6); menu.ek.bildirimler()
+				await menu.ek.no_ata("p02", "77"); await menu.ek.no_ata("p03", "77"); await menu.ek.no_ata("p03", "120"); print("NO ", veri.havuz["p02"].get("formaNo"), " ", veri.havuz["p03"].get("formaNo"), " sunucu ", await veri._oku("oyuncuHavuzu/p02/formaNo")); await menu.ek.no_ata("p02", ""); print("NO silindi ", await veri._oku("oyuncuHavuzu/p02/formaNo"))
+			if a == "--kol-test": _kol_test()
+			if a.begins_with("--ek="): _ek_test(a.substr(5))
 			if a == "--teklif-sor": menu._teklif_sor("m4")
 			if a == "--bildir": _bildir("⚖ Açık artırmayı kazandın: Doğan (1.150 SL)")
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
@@ -439,6 +446,7 @@ func _gol_oldu(taraf: int):
 	if durum != "oyun": return
 	if ant_tur in HRK_TURLER: _hrk_kale_cikis(true); return
 	if ant_tur != "": _ant_gol = true; return
+	hud.titret(450, 0.9)
 	if not PEN.is_empty():
 		if PEN.faz == "ucusta" or PEN.faz == "hazir": _pen_sonuc("gol")
 		return
@@ -582,6 +590,48 @@ func _out_oldu(p: Vector3, son):
 	_korner_kur(alan)
 	_degisim_uygula()
 
+func _ek_test(n: String):   # menü ekleri (menu_ek.gd) ekran testi
+	var t: float = veri.simdi_ms(); var g := 864e5; veri.kayit["kazancKayit"] = {"a": {"tur": "lig", "sonuc": "galibiyet", "tutar": 500, "ts": t - 36e5}, "b": {"tur": "ai", "sonuc": "maglubiyet", "tutar": 40, "ts": t - g, "geriAlindi": true}, "c": {"tur": "gorev", "sonuc": "3 gol at", "tutar": 70, "ts": t - 2 * g}}
+	veri.kayit["harcamaKayit"] = {"a": {"tur": "satis", "tutar": 900, "oyuncu": "Kalkan", "ts": t - 3 * g}, "b": {"tur": "alis", "tutar": 1400, "oyuncu": "Mertens", "ts": t - 4 * g}}; veri.kayit["paraGecmis"] = {"a": {"once": 1000, "sonra": 1500, "not": "turnuva ödülü", "ts": t - 5 * g}}
+	veri.kayit["sezonOdul"] = {"ornek": {"lig": "ornek", "tutar": 1750, "ts": t - 9 * g, "kalem": [{"ad": "Lig ikincisi +1000"}, {"ad": "Gol kralı +750"}]}}; veri.fikstur = {}
+	var id: Array = veri.ham_takimlar.keys(); var S := [[2, 1], [0, 0], [1, 3], [2, 2]]; for i in 4: veri.fikstur["o%d" % i] = {"homeId": id[i % 2], "awayId": id[1 - i % 2], "played": true, "week": i + 1, "homeGoals": S[i][0], "awayGoals": S[i][1]}
+	for i in 2: veri.fikstur["s%d" % i] = {"homeId": id[0], "awayId": id[1], "week": 5 + i, "date": "28.12.2026", "time": "20:00", "sahaOnayli": i == 0}
+	veri.ham_takimlar["x1"] = {"name": "Boğazspor FK"}; veri.ham_takimlar["x2"] = {"name": "Yayla SK"}; veri.fikstur["ac"] = {"homeId": "x1", "awayId": "x2", "week": 5, "sahaOnayli": true}; veri.takim_sahipleri = {"t1": "v_azat_aslan"}
+	menu._ac("lig")
+	match n:
+		"para": menu.ek.para_ac()
+		"analiz": menu.ek.analiz("s0")
+		"forma": menu.ek.forma_sec("s0")
+		"renk": menu.ek.renk_ara("İç saha · Ana renk", "#0f5c3a", func(h): print("renk ", h))
+		"kars": menu.ek.karsilastir("m0")
+		"odul": menu._lig_alt = "basarim"; menu._ac("lig")
+		"no": menu._oyuncu_detay("p09")
+		"teklif": menu._teklif_sor("m4")
+		"karar": veri.kayit["supheliKarar"] = {"q": {"ts": t, "baslik": "Maç sonucu geri alındı", "metin": "Şüpheli skor incelendi; kazanç geri alındı.", "tutar": 500}}; menu.ek.bildirimler()
+		"serit": veri.durum = "cevrimdisi"; veri.kayit["askida"] = {"bitis": t + g, "not": "Bağlantıyı bilerek kesme"}; menu.ek.serit(menu._durum_k)
+		"kol": menu._ac("kol")
+		"ayar": menu._ayar_y = int(get_meta("ayar_y", 900)); menu._ac("ayarlar")
+		"al": menu._alt = "transfer"; menu._tr_alt = "al"; menu._ac("takim")
+
+func _kol_test():   # kolla menü gezinme, tuş atama, maçta hareket ve duraklatma (sahte kol)
+	hud.set_meta("kol_test", true)
+	var bek := func(n): for i in n: await get_tree().process_frame
+	var tus := func(b: int):
+		for p in [true, false]: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = p; e.pressure = 1.0 if p else 0.0; Input.parse_input_event(e); await bek.call(3)
+	var eks := func(a: int, d: float): var e := InputEventJoypadMotion.new(); e.axis = a; e.axis_value = d; Input.parse_input_event(e); await bek.call(3)
+	var km = find_children("*", "CanvasLayer", false, false).filter(func(c): return c.layer == 90)[0]
+	await bek.call(5); menu._ac("takim"); await bek.call(3); await tus.call(JOY_BUTTON_RIGHT_SHOULDER); print("KOL sekme RB -> ", menu.sekme, " beklenen antrenman")
+	await tus.call(JOY_BUTTON_RIGHT_SHOULDER); print("KOL sekme RB -> ", menu.sekme, " beklenen ayarlar")
+	for i in 3: await tus.call(JOY_BUTTON_DPAD_DOWN)
+	print("KOL odak ", km.odak, " aktif ", km.aktif)
+	menu.ek.para_ac(); await bek.call(4); await tus.call(JOY_BUTTON_DPAD_DOWN); print("KOL pencere içinde: ", km.odak is Button and km.odak.text == "✕"); await tus.call(JOY_BUTTON_B); await bek.call(3)
+	print("KOL geri pencereyi kapattı: ", menu.find_children("*", "Label", true, false).filter(func(l): return l.text == "Hesap hareketleri").is_empty())
+	menu._ac("kol"); await bek.call(4); hud.kol_dinle = "pas"; await bek.call(3); await eks.call(9, 1.0); await eks.call(9, 0.0); print("KOL eksen atama pas=", hud.kol_harita.pas, " beklenen 218")
+	hud.kol_dinle = "sut"; await bek.call(3); await tus.call(JOY_BUTTON_X); print("KOL yer değiştirme sut=", hud.kol_harita.sut, " mud=", hud.kol_harita.mud, " beklenen 2 1"); ayarlar.yaz("kolTus", {})
+	_mac_baslat("serbest"); await bek.call(200); await eks.call(0, 0.9); await bek.call(4); print("KOL maçta joy=", hud.joy.snapped(Vector2(0.1, 0.1)))
+	await eks.call(0, 0.0); await tus.call(JOY_BUTTON_START); await bek.call(6); print("KOL duraklat paused=", get_tree().paused); await tus.call(JOY_BUTTON_DPAD_DOWN); print("KOL duraklat odak=", km.odak.text if km.odak is Button else km.odak); await tus.call(JOY_BUTTON_START); await bek.call(4); print("KOL devam paused=", get_tree().paused)
+	get_tree().quit()
+
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
 func _process(_dt): _3b_guncelle()
 func _3b_guncelle():   # frame_pre_draw'da da çağrılır: maç açılırken tek kare boş (gri) sahne görünmesin
@@ -643,11 +693,9 @@ func _physics_process(dt: float):
 	if _fps_t > 0.5:
 		_fps_t = 0.0
 		hud.fps_metin = "%d FPS" % Engine.get_frames_per_second()
-	if hud.kamera_bas or (Input.is_physical_key_pressed(KEY_V) and not has_meta("v_basili")):
+	if hud.kamera_bas:
 		hud.kamera_bas = false
 		_kamera_degistir()
-	if Input.is_physical_key_pressed(KEY_V): set_meta("v_basili", true)
-	elif has_meta("v_basili"): remove_meta("v_basili")
 	if ag_rol != "":
 		if _bag_adim(dt): return
 		_kurtar_adim(dt)
@@ -1712,6 +1760,8 @@ func _ayar_uygula():
 		var dz = ayarlar.al("dokDuzen", {})
 		if not hud.duzen_modu: hud.duzen = dz if dz is Dictionary else {}
 		var kt = ayarlar.al("kolTus", {})
+		var kh = ayarlar.al("kolHareket", {}); hud.kol_hrk = hud.KOL_HRK.duplicate(); if kh is Dictionary: hud.kol_hrk.merge(kh, true)
+		var tk = ayarlar.al("tuslar", {}); hud.tuslar = tk if tk is Dictionary else {}
 		hud.kol_harita = hud.KOL_VARSAYILAN.duplicate()
 		if kt is Dictionary:
 			for k in kt: if hud.kol_harita.has(k): hud.kol_harita[k] = int(kt[k])
@@ -1775,15 +1825,21 @@ func _ekonomi_dongu():
 	_ekonomi_suruyor = false
 
 # Menü üstünde kısa bildirim (saha.html sahaBildir)
+var _bild := []            # sıradaki bildirimler: üst üste binmez, sırayla gösterilir (maçta da görünür)
+var _bild_kat: CanvasLayer
 func _bildir(m: String):
-	if menu == null: return
-	var l := Label.new(); l.text = m; l.add_theme_font_size_override("font_size", 17); l.add_theme_color_override("font_color", Color("#06140b"))
-	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#9be15d"); sb.set_corner_radius_all(12)
-	sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 8; sb.content_margin_bottom = 8
-	p.add_theme_stylebox_override("panel", sb); p.add_child(l)
-	p.anchor_left = 0.5; p.anchor_right = 0.5; p.offset_top = 70; p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	menu_katman.add_child(p)
-	get_tree().create_timer(3.2).timeout.connect(p.queue_free)
+	if _bild.has(m) or _bild.size() > 6: return
+	_bild.append(m)
+	if _bild.size() == 1: _bildir_goster()
+func _bildir_goster():
+	if _bild_kat == null: _bild_kat = CanvasLayer.new(); _bild_kat.layer = 92; _bild_kat.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(_bild_kat)
+	var p := PanelContainer.new(); p.theme = SahaTema.yazi_temasi(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_theme_stylebox_override("panel", SahaTema.kutu(Color("#9be15d"), 14, Color(0, 0, 0, 0), 18, 9))
+	var l := SahaTema.yazi(_bild[0], 17, Color("#06140b"), SahaTema.Y7); p.add_child(l); var g := get_viewport().get_visible_rect().size.x * 0.8
+	if SahaTema.Y7.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > g: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = g; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.anchor_left = 0.5; p.anchor_right = 0.5; p.offset_top = 70; p.grow_horizontal = Control.GROW_DIRECTION_BOTH; _bild_kat.add_child(p)
+	await get_tree().create_timer(clampf(2.0 + _bild[0].length() * 0.03, 2.4, 5.2)).timeout
+	p.queue_free(); _bild.pop_front()
+	if not _bild.is_empty(): _bildir_goster()
 
 # ═════════════════════════ MAÇ KURALLARI (adım 8) ═════════════════════════
 # saha.html'den birebir: uzatmaVer / devreArasi / bitir (saat, uzatma), faul / kartVer / _kirmiziUygula / dogsoMu (Kural 12),

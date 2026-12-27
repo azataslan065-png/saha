@@ -25,6 +25,7 @@ var pas_basili := false
 var kos_basili := false
 var degistir_bas := false
 var yeniden_bas := false
+var gec_bas := false          # kol: töreni / tekrarı geç
 var savunma := false
 
 var skor := "EV  0 - 0  DEP"
@@ -193,6 +194,17 @@ func _bas(ad: String, basili: bool):
 		"sut":
 			if basili: sut_basili = true; sut_sure = 0.0
 			elif sut_basili: sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
+		"asi", "pla":   # aşırtma / plase şut: basılı tut, bırakınca vurulur
+			if basili: _bas("sut", true)
+			elif sut_basili: sut_tur = "asirtma" if ad == "asi" else "plase"; _bas("sut", false)
+		"bsk":   # topa baskı: yalnız top rakipteyken; bırakınca şut çekmez
+			if basili and savunma: sut_basili = true; sut_sure = 0.0; set_meta("bsk", true)
+			elif not basili and has_meta("bsk"): remove_meta("bsk"); sut_basili = false
+		"ara": if basili and not savunma: kay_bas = true
+		"bec": if basili and not savunma: mud_bas = true
+		"kal": if basili and savunma: pas_bas = true
+		"gec": if basili: gec_bas = true
+		"agw": if basili: agirlik_sec((agirlik_seviye() + 1) % 5)
 		"pas":
 			pas_basili = basili
 			if basili: pas_bas = true
@@ -204,24 +216,25 @@ func _bas(ad: String, basili: bool):
 		"kay": if basili: kay_bas = true
 		"uzun": if basili: uzun_bas = true
 
-# Masaüstünde denemek için klavye (WASD/oklar, Boşluk şut, J pas, Shift koş, Q değiş)
+# KLAVYE (saha.html TUS_VARSAYILAN / AYAR.tuslar): Ayarlar > Klavye tuşları'ndan değişir; ok tuşları her zaman yön
+const TUS_VARSAYILAN := {"yukari": KEY_W, "asagi": KEY_S, "sol": KEY_A, "sag": KEY_D, "kos": KEY_SHIFT, "sut": KEY_SPACE, "pas": KEY_E, "araPas": KEY_R, "uzunPas": KEY_T, "mudahale": KEY_F, "kay": KEY_C, "degistir": KEY_Q, "kamera": KEY_V, "beceri": KEY_X, "asirtma": KEY_G, "plase": KEY_B, "kaleci": KEY_Z}
+const EYLEM := {"pas": "pas", "araPas": "ara", "uzunPas": "uzun", "mudahale": "mud", "kay": "kay", "degistir": "deg", "kamera": "kam", "beceri": "bec", "kaleci": "kal", "kos": "kos", "sut": "sut", "asirtma": "asi", "plase": "pla"}
+var tuslar := {}
+var tus_dinle := Callable()   # atama ekranı: basılan ilk tuş buraya gider
+func tus(k: String) -> int: return int(tuslar.get(k, TUS_VARSAYILAN.get(k, 0)))
+func _unhandled_key_input(e):
+	if tus_dinle.is_valid() and e.pressed and not e.echo: var f := tus_dinle; tus_dinle = Callable(); get_viewport().set_input_as_handled(); f.call(e.physical_keycode if e.physical_keycode != 0 else e.keycode)
 func klavye(dt: float):
-	var k := Vector2(
-		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
-		float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	if get_viewport().gui_get_focus_owner() is LineEdit or tus_dinle.is_valid(): return
+	var b1 := func(k: String, ok: int) -> float: return float(Input.is_physical_key_pressed(tus(k)) or Input.is_physical_key_pressed(ok))
+	var k := Vector2(b1.call("sag", KEY_RIGHT) - b1.call("sol", KEY_LEFT), b1.call("asagi", KEY_DOWN) - b1.call("yukari", KEY_UP))
 	if _joy_id == -1 and k != Vector2.ZERO: joy = k.normalized()
 	elif _joy_id == -1: joy = Vector2.ZERO
 	_kol(dt)
-	var sp := Input.is_physical_key_pressed(KEY_SPACE)
-	if sp and not sut_basili: sut_basili = true; sut_sure = 0.0; set_meta("klv", true)
-	elif not sp and sut_basili and has_meta("klv"): remove_meta("klv"); sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
 	if sut_basili: sut_sure += dt
-	# diğer tuşlar (saha.html klavye: J pas, Shift koş, Q değiştir, K müdahale/çalım, L kay/ara pas)
-	for t in [[KEY_J, "pas"], [KEY_Q, "deg"], [KEY_K, "mud"], [KEY_L, "kay"], [KEY_T, "uzun"], [KEY_SHIFT, "kos"]]:
-		var b: bool = Input.is_physical_key_pressed(t[0])
-		if b != _klv_once.get(t[1], false):
-			_klv_once[t[1]] = b
-			_bas(t[1], b)
+	for t in EYLEM:
+		var b := Input.is_physical_key_pressed(tus(t))
+		if b != _klv_once.get(t, false): _klv_once[t] = b; _bas(EYLEM[t], b)
 
 func _process(dt):
 	if size != get_viewport_rect().size: size = get_viewport_rect().size
@@ -438,44 +451,79 @@ func _draw():
 			var g: float = clamp(sut_sure / 0.9, 0.0, 1.0)
 			draw_arc(d[0], d[1] + 8 * o, -PI / 2, -PI / 2 + TAU * g, 48, Color(1, 0.85, 0.2), 6 * o, true)
 
-# KONSOL KOLU (varsayılan eşleme): sol çubuk hareket, A pas, B şut (basılı tut: güç), RB koş, LB oyuncu değiştir, Start duraklat
+# KONSOL KOLU (saha.html KOL_EYLEMLER / kolHareket): her olay ayrı atanır; çubuk, ölü bölge, tepki, titreşim Ayarlar > Konsol kolu ayarları'nda
+const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "mud": JOY_BUTTON_X, "kay": JOY_BUTTON_Y, "deg": JOY_BUTTON_LEFT_SHOULDER, "ara": JOY_BUTTON_RIGHT_SHOULDER, "uzun": 100, "kos": 101, "gec": JOY_BUTTON_BACK, "yen": JOY_BUTTON_START,
+	"agw": JOY_BUTTON_RIGHT_STICK, "bsk": JOY_BUTTON_LEFT_STICK, "bec": -1, "asi": -1, "pla": -1, "kal": -1, "kam": -1, "menuSec": JOY_BUTTON_A, "menuGeri": JOY_BUTTON_B, "sekmeSol": JOY_BUTTON_LEFT_SHOULDER, "sekmeSag": JOY_BUTTON_RIGHT_SHOULDER}
+const KOL_MENU := ["menuSec", "menuGeri", "sekmeSol", "sekmeSag"]
+const KOL_TUS_ADI := {0: "A / ✕", 1: "B / ○", 2: "X / □", 3: "Y / △", 4: "Back / Select", 5: "Home / PS", 6: "Start / Options", 7: "Sol çubuk (bas)", 8: "Sağ çubuk (bas)",
+	9: "LB / L1", 10: "RB / R1", 11: "Yön ↑", 12: "Yön ↓", 13: "Yön ←", 14: "Yön →", 100: "LT / L2", 101: "RT / R2"}
+const KOL_HRK := {"cubuk": "oto", "ax": [0, 1], "tersX": false, "tersY": false, "yon": true, "olu": 0.15, "egri": "dogrusal", "kosUc": false, "titresim": true, "titGuc": 0.7, "kolSec": ""}
+var kol_harita := KOL_VARSAYILAN.duplicate()
+var kol_hrk := KOL_HRK.duplicate()
+var kol_dinle := ""
+var _kol_dinle_once := {}
 var _kol_once := {}
+var _kol_uc := false
+signal kol_atandi(eylem: String, tus: int)
+func kol_no() -> int:   # seçilen kol, yoksa ilk bağlı kol
+	var L := Input.get_connected_joypads()
+	if L.is_empty(): return 0 if has_meta("kol_test") else -1
+	for i in L: if String(kol_hrk.kolSec) != "" and Input.get_joy_name(i) == String(kol_hrk.kolSec): return i
+	return L[0]
+func kol_hareket() -> Vector2:   # hareket çubuğu: seçim, ters yön, ölü bölge ve tepki uygulanmış
+	var no := kol_no(); if no < 0: return Vector2.ZERO
+	var al := func(a: int, b: int): return Vector2(Input.get_joy_axis(no, a), Input.get_joy_axis(no, b))
+	var h := kol_hrk; var j: Vector2 = al.call(0, 1)
+	match String(h.cubuk):
+		"sag": j = al.call(2, 3)
+		"ozel": j = al.call(int(h.ax[0]), int(h.ax[1]))
+		"oto": var j2: Vector2 = al.call(2, 3); if j2.length() > j.length() and j.length() < float(h.olu): j = j2
+	if h.tersX: j.x = -j.x
+	if h.tersY: j.y = -j.y
+	var u := j.length(); var o := float(h.olu)
+	if u <= o: j = Vector2.ZERO
+	else: var g := clampf((u - o) / maxf(0.05, 0.95 - o), 0.0, 1.0); j = j / u * (g * g * 0.65 + g * 0.35 if h.egri == "hassas" else g)
+	if h.yon and j == Vector2.ZERO: j = Vector2(float(Input.is_joy_button_pressed(no, 14)) - float(Input.is_joy_button_pressed(no, 13)), float(Input.is_joy_button_pressed(no, 12)) - float(Input.is_joy_button_pressed(no, 11))).limit_length(1.0)
+	return j
 func _kol(_dt: float):
-	if Input.get_connected_joypads().is_empty(): return
-	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	if _joy_id == -1 and j.length() > 0.2: joy = j.limit_length(1.0); set_meta("kol_joy", true)
-	elif _joy_id == -1 and has_meta("kol_joy"): joy = Vector2.ZERO; remove_meta("kol_joy")
-	if kol_dinle != "":   # tuş atama: yeni basılan ilk tuş / tetik
-		for i in KOL_TUSLAR:
+	if kol_no() < 0: return
+	if kol_dinle != "":   # tuş atama: yeni basılan ilk tuş / tetik / eksen
+		var T2 := range(0, 21) + [100, 101] + range(200, 220)
+		if _kol_dinle_once.is_empty():
+			for i in T2: _kol_dinle_once[i] = _kol_basili(i)
+			return
+		for i in T2:
 			var b2 := _kol_basili(i)
 			if b2 and not _kol_dinle_once.get(i, false):
-				var e2 := kol_dinle; kol_dinle = ""
-				emit_signal("kol_atandi", e2, i); _kol_dinle_once.clear(); return
+				var e2 := kol_dinle; kol_dinle = ""; _kol_dinle_once.clear()
+				for ey in kol_harita: _kol_once[ey] = _kol_basili(int(kol_harita[ey]))
+				emit_signal("kol_atandi", e2, i); return
 			_kol_dinle_once[i] = b2
 		return
+	var j := kol_hareket()
+	if _joy_id == -1 and j != Vector2.ZERO: joy = j; set_meta("kol_joy", true)
+	elif _joy_id == -1 and has_meta("kol_joy"): joy = Vector2.ZERO; remove_meta("kol_joy")
+	var uc: bool = kol_hrk.kosUc and j.length() > 0.94
+	if uc != _kol_uc: _kol_uc = uc; _bas("kos", uc or _kol_once.get("kos", false))
 	for ey in kol_harita:
+		if ey in KOL_MENU: continue
 		var b := _kol_basili(int(kol_harita[ey]))
 		if b != _kol_once.get(ey, false):
 			_kol_once[ey] = b
 			_bas(ey, b)
-
-# Kol tuş ataması (saha.html KOL_EYLEMLER / KOL_VARSAYILAN; Godot tuş numaraları; 100 = LT, 101 = RT tetikleri)
-const KOL_VARSAYILAN := {"pas": JOY_BUTTON_A, "sut": JOY_BUTTON_B, "mud": JOY_BUTTON_X, "kay": JOY_BUTTON_Y, "deg": JOY_BUTTON_LEFT_SHOULDER, "kos": 101, "uzun": 100, "yen": JOY_BUTTON_START, "kam": JOY_BUTTON_BACK}
-const KOL_TUSLAR := [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 100, 101]
-const KOL_TUS_ADI := {0: "A / ✕", 1: "B / ○", 2: "X / □", 3: "Y / △", 4: "Back / Select", 6: "Start", 7: "Sol çubuk (L3)", 8: "Sağ çubuk (R3)",
-	9: "LB / L1", 10: "RB / R1", 11: "Yukarı", 12: "Aşağı", 13: "Sol", 14: "Sağ", 100: "LT / L2", 101: "RT / R2"}
-var kol_harita := KOL_VARSAYILAN.duplicate()
-var kol_dinle := ""
-var _kol_dinle_once := {}
-signal kol_atandi(eylem: String, tus: int)
-func _kol_basili(i: int) -> bool:
-	if i < 0: return false
-	if i == 100: return Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.5
-	if i == 101: return Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.5
-	return Input.is_joy_button_pressed(0, i)
+func _kol_basili(i: int) -> bool:   # 100/101 tetikler, 200+ eksen (çift: +, tek: −)
+	var no := kol_no(); if i < 0 or no < 0: return false
+	if i == 100: return Input.get_joy_axis(no, JOY_AXIS_TRIGGER_LEFT) > 0.5
+	if i == 101: return Input.get_joy_axis(no, JOY_AXIS_TRIGGER_RIGHT) > 0.5
+	if i >= 200: var e := (i - 200) / 2; return e not in [0, 1, 4, 5] and Input.get_joy_axis(no, e) * (1.0 if i % 2 == 0 else -1.0) > 0.7
+	return Input.is_joy_button_pressed(no, i)
+func titret(ms: float, guc := 0.6):
+	if kol_no() >= 0 and kol_hrk.titresim: var g := minf(1.0, guc * float(kol_hrk.titGuc) / 0.7); Input.start_joy_vibration(kol_no(), g * 0.6, g, ms / 1000.0)
 
 static func kol_tus_adi(i) -> String:
-	return KOL_TUS_ADI.get(int(i), "Tuş %d" % int(i)) if i != null and int(i) >= 0 else "—"
+	if i == null or int(i) < 0: return "—"
+	if int(i) >= 200: return "Eksen %d %s" % [(int(i) - 200) / 2, "−" if int(i) % 2 else "+"]
+	return KOL_TUS_ADI.get(int(i), "Tuş %d" % int(i))
 
 
 # ── KONTROL YERLEŞİMİ DÜZENLEME (saha.html dokDuzenAc) ──

@@ -1,6 +1,8 @@
 config_version=5
 
 [application]
+
+config/quit_on_go_back=false
 config/kanal="test"
 config/version="0.9"
 config/name="SAHA Godot Deneme"

@@ -618,7 +618,16 @@ func _soyle(x: Dictionary):
 		if a != null: akislar.append(a)
 	if akislar.is_empty() or not macta and not x.get("anons", false): _konusuyor = false; return
 	set_meta("parcalar", akislar)
+	var kh: float = {"yavas": 0.85, "hizli": 1.2}.get(ayarlar.al("spkHiz", "normal") if ayarlar else "normal", 1.0); _spk_hiz(kh)
 	_konusan.stream = akislar.pop_front(); _konusan.volume_db = linear_to_db(max(0.00001, _ana * _spiker_d * float(x.get("kazanc", 1.0)))); _konusan.play()
+
+# Konuşma hızı: kayıt hızlanır/yavaşlar, ses perdesi düzeltilir (ses incelip kalınlaşmaz)
+func _spk_hiz(h: float):
+	var b := AudioServer.get_bus_index("Spiker")
+	if b < 0:
+		if h == 1.0: _konusan.pitch_scale = 1.0; return
+		AudioServer.add_bus(); b = AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Spiker"); AudioServer.add_bus_effect(b, AudioEffectPitchShift.new()); _konusan.bus = "Spiker"
+	_konusan.pitch_scale = h; (AudioServer.get_bus_effect(b, 0) as AudioEffectPitchShift).pitch_scale = 1.0 / h; AudioServer.set_bus_effect_enabled(b, 0, h != 1.0)
 
 func _konusma_bitti():
 	var kalan: Array = get_meta("parcalar", [])
