@@ -19,7 +19,7 @@ static func _gonder(tur: String, m: String, u) -> bool:
 	var I = JavaClassWrapper.wrap("android.content.Intent"); if I == null: return false
 	var i = I.Intent("android.intent.action.SEND"); i.setType(tur)
 	if m != "": i.putExtra("android.intent.extra.TEXT", m)
-	if u != null: i.putExtra("android.intent.extra.STREAM", u); i.addFlags(1)   # okuma izni
+	if u != null: i.putExtra("android.intent.extra.STREAM", u); i.setClipData(JavaClassWrapper.wrap("android.content.ClipData").newRawUri("", u)); i.addFlags(1)   # okuma izni
 	var s = I.createChooser(i, "Paylaş"); if s == null: return false
 	if u != null: s.addFlags(1)
 	a.startActivity(s)

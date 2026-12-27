@@ -9,7 +9,7 @@ static func _yukle():
 	for k in j.sozluk: _s[duz(k)] = String(j.sozluk[k])
 static func kategoriler() -> Array: _yukle(); return _kat
 static func duz(q: String) -> String:
-	q = q.replace("İ", "i̇").to_lower().strip_edges()
+	q = q.replace("İ", "i").to_lower().strip_edges()
 	for x in [["ı", "i"], ["ş", "s"], ["ğ", "g"], ["ü", "u"], ["ö", "o"], ["ç", "c"]]: q = q.replace(x[0], x[1])
 	return q
 static func rgb(h: String) -> Vector3:

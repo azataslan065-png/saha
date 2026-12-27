@@ -135,6 +135,8 @@ func _ready():
 		giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
 		var g = Giris.new(); giris_katman.add_child(g); g.bakim_ek = bakim_ek; g.kur(veri)
 		g.girildi.connect(_giristen_sonra)
+	for x in args: if x.begins_with("--bot="): var bt = load("res://scripts/bot.gd").new(); bt.ana = self; bt.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(bt); bt.basla(x.substr(6))
+	for x in args: if x.begins_with("--giris-bot="): _giris_bot(x.substr(12))
 	if args.has("--menu-goster"):   # ekran görüntüsü testi: girişi atla, menüyü örnek veriyle aç
 		var test_profil := ""
 		for x in args:
@@ -623,6 +625,20 @@ func _ek_test(n: String):   # menü ekleri (menu_ek.gd) ekran testi
 		"ayar": menu._ayar_y = int(get_meta("ayar_y", 3300)); menu._ac("ayarlar")
 		"al": menu._alt = "transfer"; menu._tr_alt = "al"; menu._ac("takim")
 
+func _dok_f(p: Vector2):   # fareyle aynı dokunma
+	for y in [true, false]: var e := InputEventMouseButton.new(); e.position = p; e.global_position = p; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = y; get_viewport().push_input(e); await get_tree().process_frame; await get_tree().process_frame
+func _dok(p: Vector2):   # testte gerçek dokunma: basma + bırakma
+	for y in [true, false]: var e := InputEventScreenTouch.new(); e.position = get_viewport().get_screen_transform() * p; e.pressed = y; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+func _giris_bot(k: String):   # "sifre:Ad:1234" ilk giriş; "dokun:0.5:0.9" sonraki açılışta ekranın o noktasına dokunur
+	var P := k.split(":"); await get_tree().create_timer(2.5).timeout; var g = giris_katman.get_child(0)
+	if P[0] == "sifre": g._menu_ac(); g.ad_g.text = P[1]; g.sifre_g.text = P[2]; g._giris_yap()
+	else:
+		print("GIRISBOT önce ad=", veri.hatirlanan_ad(), " üst=", get_viewport().gui_get_hovered_control(), " giriş=", g.get_global_rect(), " görünür=", g.is_visible_in_tree()); g.gui_input.connect(func(e): print("GIRISBOT olay ", e.get_class()))
+		await _dok(get_viewport().get_visible_rect().size * Vector2(float(P[1]), float(P[2])))
+		for c in get_tree().root.find_children("*", "Control", true, false): if c.is_visible_in_tree() and c.mouse_filter == Control.MOUSE_FILTER_STOP and c.get_global_rect().has_point(Vector2(640, 180)): print("GIRISBOT durduran ", c.get_path(), " ", c.get_class(), " katman=", c.get_canvas_layer_node().layer if c.get_canvas_layer_node() else 0, " ", c.get_global_rect())
+		print("GIRISBOT kapalı mı ", get_viewport().gui_disable_input, " görünen=", get_viewport().get_visible_rect()); await _dok_f(get_viewport().get_visible_rect().size * Vector2(float(P[1]), float(P[2])))
+	await get_tree().create_timer(6.0).timeout
+	print("GIRISBOT ", k, " → menü=", menu_katman != null and menu_katman.visible, " ad=", veri.ad, " durum=", veri.durum, " ipucu=", g.ipucu.text if is_instance_valid(g) else "-", " panel=", g.panel.visible if is_instance_valid(g) else false); get_tree().quit()
 func _ara_test():   # maç sonu ve devre arası ekranını P / Esc / geri kapatmamalı; eğitim metinleri atanmış tuşları göstermeli
 	var bas := func(k: int): for y in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = y; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
 	var km = get_children().filter(func(c): return c.has_method("_ara_ekran"))[0]
@@ -1878,12 +1894,12 @@ func _ekonomi_dongu():
 	if Time.get_unix_time_from_system() - _ekonomi_t > 15.0:
 		_ekonomi_t = Time.get_unix_time_from_system()
 		await veri.tazele_ekonomi()
-		if menu and not menu.has_meta("onay_acik") and not menu._mesgul: menu.tazele()
+		if menu and not menu.has_meta("onay_acik"): menu.tazele_sessiz()
 	var n: int = await veri.satislari_tamamla()
-	if n > 0 and menu: menu.tazele(); _bildir("Satış tamamlandı: SL hesabına geçti")
+	if n > 0 and menu: menu.tazele_arka(); _bildir("Satış tamamlandı: SL hesabına geçti")
 	var b: Array = await veri.artirma_denetle()
 	for m in b: _bildir(m)
-	if b.size() > 0: await veri.tazele_ekonomi(); if menu: menu.tazele()
+	if b.size() > 0: await veri.tazele_ekonomi(); if menu: menu.tazele_arka()
 	_ekonomi_suruyor = false
 
 # Menü üstünde kısa bildirim (saha.html sahaBildir)

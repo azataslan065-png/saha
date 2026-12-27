@@ -94,7 +94,7 @@ func _karar():
 func durum_metni() -> String:
 	if v.durum == "ornek" or OS.get_cmdline_user_args().has("--ornek"): return ""
 	if v.durum == "cevrimdisi" and v.hata_tur == "kimlik": return "Bağlantı kimliği alınamadı - Firebase konsolunda Anonim giriş kapalı olabilir. Mağaza ve kadro yüklenemez."
-	if v.durum == "cevrimdisi" and v.hata_tur == "okuma": return "Veri okunamıyor. Kurallarda oyuncuHavuzu ve kullanicilar dalları tanımlı mı?"
+	if v.hata_tur == "okuma": return "Veri okunamıyor. Kurallarda oyuncuHavuzu ve kullanicilar dalları tanımlı mı?"
 	if v.durum == "cevrimdisi" and v.hata_tur.begins_with("giris:"): return "Giriş hatası: " + v.hata_tur.substr(6)
 	if v.durum == "cevrimdisi": return "Bağlantı kurulamadı - lig, transfer ve kayıt çalışmaz."
 	if v.durum == "baglaniyor": return "Bağlanılıyor…"

@@ -128,10 +128,13 @@ func _cik_sor():
 
 # ── OYUNCU DEĞİŞİKLİĞİ ──
 func degisim(geri: Callable):
-	_geri = geri; _sec_saha = null; _sec_yedek = -1
+	_geri = geri; _sec_saha = null; _sec_yedek = -1; _kay = [0, 0]
 	_degisim_ciz("")
 
+var _kay := [0, 0]   # listelerin kaydırma yeri: seçim yapınca liste en üste dönmesin
+var _kay_k := [null, null]
 func _degisim_ciz(mesaj: String):
+	for i in 2: if is_instance_valid(_kay_k[i]) and _sec_saha != null or _sec_yedek >= 0: if is_instance_valid(_kay_k[i]): _kay[i] = _kay_k[i].scroll_vertical
 	var bekleyen: Array = ana.deg_kuyruk.filter(func(k): return k.p.takim == ana.benim_no())
 	var tk: int = ana.benim_no(); var kalan: int = ana.deg_hak[tk] - bekleyen.size()
 	var v := _cerceve("Oyuncu değişikliği · kalan hak %d" % kalan, 860)
@@ -144,7 +147,7 @@ func _degisim_ciz(mesaj: String):
 	var sl := VBoxContainer.new(); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sk.add_child(sl)
 	for o in (ana.ev if tk == 1 else ana.dep):
 		if o.dis or bekleyen.any(func(k): return k.p == o): continue
-		var b := _buton("%s  %s%s" % [o.forma_no, o.ad if o.ad != "" else "Oyuncu", "  ▮" if o.sari > 0 else ""], o == _sec_saha, func(): _sec_saha = o; _degisim_ciz(""), 15)
+		var b := _buton("%s  %s%s%s" % [o.forma_no, o.ad if o.ad != "" else "Oyuncu", "  · " + String(veri_mevki(o)) if veri_mevki(o) != "" else "", "  ▮" if o.sari > 0 else ""], o == _sec_saha, func(): _sec_saha = o; _degisim_ciz(""), 15)
 		sl.add_child(b)
 	var sag := VBoxContainer.new(); sag.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sag)
 	sag.add_child(_e("GİRECEK (kulübe)", 13, SOLUK))
@@ -157,6 +160,8 @@ func _degisim_ciz(mesaj: String):
 		var ii := i
 		sr.add_child(_buton("%s  %s  · %s" % [p.get("no", ""), p.get("ad", ""), p.get("mevki", "")], i == _sec_yedek, func(): _sec_yedek = ii; _degisim_ciz(""), 15))
 	if mesaj != "": v.add_child(_e(mesaj, 15, KIRMIZI))
+	_kay_k = [sk, sk2]; var ky := _kay.duplicate()
+	(func(): await get_tree().process_frame; for i in 2: if is_instance_valid([sk, sk2][i]): [sk, sk2][i].scroll_vertical = ky[i]).call()
 	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 10); v.add_child(alt)
 	degisimde = true
 	var b1 := _buton("← Geri", false, func(): _geri.call()); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(b1)
@@ -164,6 +169,7 @@ func _degisim_ciz(mesaj: String):
 	b2.disabled = _sec_saha == null or _sec_yedek < 0 or kalan <= 0
 	alt.add_child(b2)
 
+func veri_mevki(o) -> String: var h = ana.veri.havuz.get(o.havuz_id) if String(o.havuz_id) != "" else null; return String(h.get("mevki", "")) if h is Dictionary else ""
 func _degistir():
 	if ana.ag_rol == "konuk": ana.konuk_degisim(_sec_saha, ana.yedekler[-1][_sec_yedek]); _geri.call(); return
 	var h: String = ana.degisim_iste(_sec_saha, _sec_yedek)

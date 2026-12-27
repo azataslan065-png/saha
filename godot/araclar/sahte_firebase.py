@@ -162,6 +162,7 @@ class Islem(BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         p = self._yol(); d = self._govde() or {}
+        if p == ['test']: print('GOVDE', json.dumps(d, ensure_ascii=False)[:700], flush=True)
         with KILIT:
             for k, v in d.items(): koy(p + parcala(k), v)
             degisti(p)

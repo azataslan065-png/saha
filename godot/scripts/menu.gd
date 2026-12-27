@@ -85,7 +85,7 @@ func _serit_tazele():
 	for c in _serit.get_children(): c.queue_free()
 	_serit.visible = false
 	var ben := String(veri.kayit.get("takimId", ""))
-	if ben == "": return
+	if ben == "" or String(veri.kayit.get("durum", "")) != "onayli": return   # onay bekleyen hesaba maç şeridi çıkmaz
 	var gor = ayarlar.al("hazirGor", {}); if not (gor is Dictionary): gor = {}
 	var aday := []
 	for id in veri.fikstur:
@@ -124,6 +124,39 @@ func _bildir(m: String):
 func _ana_sekme() -> String:
 	return "takim" if GIZLI.get("lig", false) else "lig"
 
+# Kart sürüklenirken parmak ekranın üst / alt kenarına gelince sayfa kayar (yedekten kaleciye, sahadan kadro dışına taşınabilsin)
+# Sürükleme boyunca sayfa sabittir: kaydırma alanı da parmağı izlediği için hedef kart altından kayıyor, oyuncu başka yere düşüyordu.
+var _parmak_y := 0.0
+var _kilit := -1.0
+func _sayfa_kay() -> ScrollContainer:
+	for c in icerik.get_children(): if c is ScrollContainer and not c.is_queued_for_deletion(): return c
+	return null
+func _input(e): if e is InputEventMouse or e is InputEventScreenDrag or e is InputEventScreenTouch: _parmak_y = e.position.y
+var _kenar_sn := 0.0
+var _kenar_izin := false   # kart zaten kenardaysa sayfa kendiliğinden kaymaz; parmak önce içeri girmeli
+func kart_basildi(): var c := _sayfa_kay(); _kilit = c.scroll_vertical if c else 0.0; _kenar_izin = false; _kenar_sn = 0.0
+func _process(dt):
+	_sayaclar(dt)
+	if _tz_bekle: _tz_iz = 0; if tazele_sessiz(): _tz_bekle = false
+	if not is_visible_in_tree() or not get_viewport().gui_is_dragging(): return
+	var b := get_viewport_rect().size.y; var h := 0.0; var c := _sayfa_kay(); if c == null: return
+	if _kilit < 0.0: _kilit = c.scroll_vertical
+	if _parmak_y < 100.0: h = -clampf((100.0 - _parmak_y) / 40.0, 0.2, 1.0)
+	elif _parmak_y > b - 50.0: h = clampf((_parmak_y - b + 50.0) / 40.0, 0.2, 1.0)
+	if h == 0.0: _kenar_izin = true; _kenar_sn = 0.0
+	else: _kenar_sn += dt
+	if not _kenar_izin or _kenar_sn < 0.3: h = 0.0
+	_kilit = clampf(_kilit + h * 620.0 * dt, 0.0, maxf(0.0, c.get_child(0).size.y - c.size.y)); c.scroll_vertical = int(_kilit)
+# Arka plandaki 15 sn'lik yenileme: yalnız veri değiştiyse ve parmak ekranda değilken (sürükleme ya da kaydırma yarıda kesilmesin)
+var _tz_iz := 0
+func tazele_sessiz() -> bool:
+	if get_viewport().gui_is_dragging() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or _mesgul: return false
+	var od := get_viewport().gui_get_focus_owner(); if od is LineEdit or od is TextEdit: return false   # yazı yazılırken sayfa yenilenmez (klavye kapanıyordu)
+	var iz := str([veri.kayit, veri.havuz, veri.durum]).hash()
+	if iz == _tz_iz: return false
+	_tz_iz = iz; tazele(); return true
+var _tz_bekle := false
+func tazele_arka(): _tz_bekle = true   # arka plan olayları: sayfa, parmak ve klavye boşalınca yenilenir
 func tazele():
 	for c in _profil_k.get_children(): _profil_k.remove_child(c); if c != alt_bilgi: c.queue_free()
 	var ad: String = String(veri.ad)
@@ -377,7 +410,7 @@ class KdKart extends Control:
 	func _init(): mouse_filter = Control.MOUSE_FILTER_PASS
 	func _gui_input(e):
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed: set_meta("bas", e.global_position)
+			if e.pressed: set_meta("bas", e.global_position); menu.kart_basildi()
 			elif has_meta("bas") and e.global_position.distance_to(get_meta("bas")) < 12.0 and not get_viewport().gui_is_dragging(): remove_meta("bas"); accept_event(); menu._dokun_kart(anahtar)
 	func _get_drag_data(_p):
 		if not dolu: return null
@@ -600,7 +633,12 @@ func _takas(a: String, b: String):
 				if x[2] != "": yed[j] = x[2]
 				else: yed.remove_at(j)
 		elif x[0] == "yedekbos" and x[2] != "" and yed.size() < 7: yed.append(x[2])
-	var gor := {}; var i2 := ilk.map(func(q): var t := String(q) if q != null else ""; if t == "" or gor.has(t): return ""; gor[t] = 1; return t)
+	var gor := {}; var i2 := []
+	for q in ilk:   # (27 Ara) tek satırlık lambda her yeri boş döndürüyordu: her yer değişiminde ilk 11 siliniyordu
+		var t := String(q) if q != null else ""
+		if gor.has(t): t = ""
+		if t != "": gor[t] = 1
+		i2.append(t)
 	var y2 := []
 	for q in yed: if q != null and String(q) != "" and not gor.has(q): gor[q] = 1; y2.append(q)
 	_secili = ""
@@ -890,7 +928,6 @@ func _kadro_yeri(id: String) -> Array:   # sahaKadroDurumu: [ad, renk, satılın
 	if h.ilk11.has(id): return ["İlk 11", Color("#34b36b"), "Satış tamamlanınca ilk 11'deki yeri boş kalır."]
 	if h.yedek.has(id): return ["Yedek", Color("#3d8ee8"), "Satış tamamlanınca yedek kulübesinden çıkar."]
 	return ["Kadro dışı", Color("#8a96a3"), ""]
-func _process(dt): _sayaclar(dt)
 var _sayac_t := 0.0
 func _sayaclar(dt: float):   # satış ve açık artırma geri sayımları saniyede bir akar
 	_sayac_t += dt

@@ -276,6 +276,7 @@ func _hesap_ac(p: String, isim: String, kayit_p: Dictionary, d: Dictionary, hati
 	if not baglandi:   # kimlik bağı her girişte tazelenir (önce bağ, sonra profildeki authUid)
 		if await _db("kimlik/" + uid, {"p": p, "ts": _simdi()}) and String(kayit_p.get("authUid", "")) != uid: await _db("userProfiles/%s/authUid" % p, uid)
 	oturum_sakla(hatirla)
+	await hesap_bak()   # Google bağı ve görünen ad (bakım izni) taze girişte de güncel
 
 signal giris_ara(m: String)
 func isim_sakla(hatirla: bool):   # şifresiz eski hesap: yalnız ad hatırlanır; dokununca şifresiz yeniden girilir
@@ -337,7 +338,7 @@ func giris(isim: String, sifre: String, hatirla := true) -> Dictionary:
 func cikis(unut := true):
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	if unut and cfg.has_section("k"): cfg.erase_section("k"); cfg.save(OTURUM_DOSYA)
-	_id_token = ""; _yenile_anahtari = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""; profil_kaydi = {}; google_bagli = false
+	_id_token = ""; _yenile_anahtari = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""; profil_kaydi = {}; google_bagli = false; google_ad = null; hata_tur = ""; kayit_yuklendi = false
 
 # Kayıtlı hesapla şifresiz giriş (dokun-başla, saha.html gsDokun). Dönen: {durum: "ok" | "sifre" | "yenile" | "yok" | "ag"}
 func kayitli_giris() -> Dictionary:
@@ -547,9 +548,11 @@ func kayit_oku() -> Dictionary:
 	if profil == "" or not await _oturum(): return {}
 	var k = await _oku("kullanicilar/" + profil)
 	if k is Dictionary or _son_http == 200: kayit_yuklendi = true
+	hata_tur = "okuma" if _son_http in [401, 403] else ""
 	kayit = k if k is Dictionary else {}
 	var h = await _oku("oyuncuHavuzu")   # kadro alanı eksik olsa da okunur (kök: her girişte)
 	if h is Dictionary: havuz = h
+	elif _son_http in [401, 403]: hata_tur = "okuma"
 	return kayit
 
 func benim_takim() -> Dictionary:
@@ -629,13 +632,20 @@ func _guncelle(g: Dictionary) -> bool:
 # saha.html kadroYer: değişiklik anında yazılır (Kaydet düğmesi yok)
 func kadro_yaz(ilk11: Array, yedek: Array) -> bool:
 	if not kendi_kadro_var(): return false
+	ilk11 = ilk11.map(func(x): return String(x) if x != null else ""); yedek = yedek.filter(func(x): return x != null and String(x) != "")
+	var eski := kadro_ham()   # güvenlik: dolu kadro tek işlemde tamamen silinemez
+	if ilk11.all(func(x): return x == "") and eski.ilk11.any(func(x): return x != "") and yedek.size() <= eski.yedek.size(): push_error("kadro_yaz: boş ilk 11 yazımı durduruldu"); return false
 	var k := "kullanicilar/%s/kadro/" % profil
+	# Ekran hemen yeni kadroyu gösterir; o sırada gelen eski sunucu kaydı (15 sn'lik yenileme, satış tamamlanması) üstüne yazamaz
+	var kd = kayit.get("kadro", {}); kd = kd.duplicate() if kd is Dictionary else {}; var once: Dictionary = kd.duplicate()
+	kd["ilk11"] = ilk11.duplicate(); kd["yedek"] = yedek.duplicate(); kayit["kadro"] = kd; _kadro_yazim += 1; _kadro_yaziyor += 1; var no := _kadro_yazim
 	var ok: bool = await _guncelle({k + "ilk11": ilk11, k + "yedek": yedek})
-	if ok:
-		var kd = kayit.get("kadro", {}); if not (kd is Dictionary): kd = {}
-		kd["ilk11"] = ilk11.duplicate(); kd["yedek"] = yedek.duplicate(); kayit["kadro"] = kd
-		kadro_tabloya_yaz_zamanla()
+	_kadro_yaziyor -= 1
+	if ok: kadro_tabloya_yaz_zamanla()
+	elif no == _kadro_yazim: kayit["kadro"] = once   # yazılamadı: eski hâline döner
 	return ok
+var _kadro_yazim := 0
+var _kadro_yaziyor := 0
 
 # saha.html dizilisSec
 func dizilis_yaz(ad_: String) -> bool:
@@ -783,9 +793,12 @@ const SV_ZAMAN := {".sv": "timestamp"}
 
 func tazele_ekonomi() -> bool:
 	if profil == "" or not await _oturum(): return false
+	var yn := _kadro_yazim; var mesgul := _kadro_yaziyor > 0
 	var k = await _oku("kullanicilar/" + profil)
 	var h = await _oku("oyuncuHavuzu")
-	if k is Dictionary: kayit = k
+	if k is Dictionary:
+		if (mesgul or yn != _kadro_yazim) and kayit.get("kadro") is Dictionary: k["kadro"] = kayit["kadro"]   # okuma sürerken kadro değişti: eldeki yeni
+		kayit = k
 	if h is Dictionary: havuz = h
 	return k is Dictionary and h is Dictionary
 
@@ -911,6 +924,7 @@ func satislari_tamamla() -> int:
 		if not (o is Dictionary) or String(o.get("sahip", "")) != profil: continue
 		var ilan := satis_ilani(o)
 		if ilan.is_empty() or ilan.kalan > 0 or _tamamlandi.get(id, false): continue
+		while _kadro_yaziyor > 0: await get_tree().process_frame
 		_tamamlandi[id] = true
 		var alis_once := float(o.get("alisFiyat", 0)); var kopya := {"ad": o.get("ad", ""), "mevki": o.get("mevki", ""), "guc": o.get("guc", 0)}
 		var g := {}

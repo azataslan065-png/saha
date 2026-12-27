@@ -64,7 +64,7 @@ func kur(v):
 	veri = v
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var zemin := ColorRect.new(); zemin.color = ZEMIN; zemin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(zemin)
+	var zemin := ColorRect.new(); zemin.color = ZEMIN; zemin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); zemin.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(zemin)   # (27 Ara) zemin dokunuşu yutuyordu: "ekrana dokununca giriş" hiç çalışmıyordu
 	arka = TextureRect.new(); arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	arka.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; arka.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	arka.texture = load("res://assets/arayuz/giris.jpg"); arka.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -301,7 +301,9 @@ func _menu_kapat():
 
 func _dokun():
 	if _mesgul: return
+	_mesgul = true
 	while _denetliyor: await get_tree().process_frame
+	_mesgul = false
 	if veri.hatirlanan_ad() == "": _menu_ac(); return   # kayıtlı hesap yok: menü açılır (saha.html gsDokun)
 	_mesgul = true; ipucu.text = "Giriş yapılıyor…"
 	var r: Dictionary = await veri.kayitli_giris()

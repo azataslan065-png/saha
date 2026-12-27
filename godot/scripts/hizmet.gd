@@ -89,7 +89,7 @@ func _process(dt: float):
 var _tazele_t := 90.0
 func _tazele():   # kökte canlı dinlenen seyrek değişen veriler: aktif lig ve takımlar, geri bildirim yanıtı, sürüm notları
 	if veri.durum != "hazir": return
-	if await veri.lig_tazele() and ana.menu and not ana.oyun_acik: ana.menu.tazele()
+	if await veri.lig_tazele() and ana.menu and not ana.oyun_acik: ana.menu.tazele_arka()
 	if ana.menu: ana.menu.ek.gb_yanit(true)
 	_surum_notlari()
 func _surum_notlari():
@@ -122,7 +122,7 @@ func gunluk_odul():
 		g[P + "para"] = {".sv": {"increment": tutar}}; g[P + "paraKanit"] = {"tur": "gunluk", "ref": "gunluk_" + bg, "tutar": tutar, "ts": ts}
 	if await veri._guncelle(g):
 		veri.kayit["gunluk"] = {"son": bg, "gun": gn, "seri": seri, "tutar": tutar}; veri.kayit["para"] = float(veri.kayit.get("para", 0)) + tutar
-		if ana.menu: ana.menu.tazele()
+		if ana.menu: ana.menu.tazele_arka()
 		bildir("Günlük giriş ödülü · %d. gün · +%d SL" % [seri, tutar])
 	else: kayit("saha_ag", "veri", "gunlukOdul: yazılamadı", {"anlami": "Günlük ödül yatırılamadı."})
 
