@@ -192,7 +192,7 @@ func _ayar_ciz():
 	if ad != "":
 		var oturum: bool = _oturum_acik
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); _ayar.add_child(h)
-		var av := Yuvarlak.new(48); av.harf = ad.substr(0, 1).to_upper(); av.doku = _avatar; h.add_child(av)
+		var av := Yuvarlak.new(48); av.harf = T.buyuk(ad.substr(0, 1)); av.doku = _avatar; h.add_child(av)
 		var vv := VBoxContainer.new(); vv.add_theme_constant_override("separation", 1); vv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(vv); vv.add_child(T.yazi(ad, 20, METIN, T.Y7))
 		var nt := T.yazi("Bu cihazda kayıtlı · ekrana dokunman yeterli" if oturum else "Bu cihazda bir kez şifre ya da Google ile gir", 15, Color(METIN, 0.7)); nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vv.add_child(nt)
 		if oturum:
@@ -243,7 +243,7 @@ func _onizle():
 	if ad.length() < 2: return
 	var p: Dictionary = await veri.profil_onizle(ad)
 	if no != _onizle_no or not is_inside_tree() or p.is_empty(): return
-	_marka_ad.text = String(p.ad); _marka_av.harf = String(p.ad).substr(0, 1).to_upper(); _marka_av.doku = null
+	_marka_ad.text = String(p.ad); _marka_av.harf = T.buyuk(String(p.ad).substr(0, 1)); _marka_av.doku = null
 	if String(p.avatar) != "": var t = await veri.gorsel_indir(p.avatar); if no == _onizle_no and is_inside_tree() and t != null: _marka_av.doku = t
 	_marka_av.queue_redraw()
 
@@ -274,7 +274,7 @@ func _google_bagla(b: Button):
 func _ipucu_tazele():
 	var ad: String = veri.hatirlanan_ad()
 	isim_l.text = ad; isim_l.visible = ad != ""
-	harf.harf = ad.substr(0, 1).to_upper(); harf.doku = _avatar; harf.visible = ad != ""; harf.queue_redraw()
+	harf.harf = T.buyuk(ad.substr(0, 1)); harf.doku = _avatar; harf.visible = ad != ""; harf.queue_redraw()
 	ipucu.text = "Başlamak için dokun"
 
 func _gorsel_yukle():

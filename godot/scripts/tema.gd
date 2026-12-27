@@ -59,6 +59,9 @@ static func ikon(ad: String, boy: int, renk: Color) -> Label:
 	l.add_theme_color_override("font_color", renk); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return l
 
+# Türkçe büyük harf: i → İ, ı → I
+static func buyuk(m: String) -> String: return m.replace("i", "İ").replace("ı", "I").to_upper()
+
 static func yazi_temasi() -> Theme:
 	var t := Theme.new(); t.default_font = Y6; return t
 

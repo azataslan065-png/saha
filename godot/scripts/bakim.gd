@@ -60,7 +60,10 @@ func uygula():
 	elif ana.oyun_acik and ana.ag_rol != "": ana.ag_ek.yaz(true)
 
 func _tani():   # saha.html bakimEkraniGosterildi
-	if not has_meta("tani"): set_meta("tani", true); ana.hizmet.kayit("saha_oyun", "bilgi", "bakimEkraniGosterildi", {"giris": not ana.oyun_acik})
+	if String(get_meta("tani", "-")) != String(ana.veri.profil): set_meta("tani", String(ana.veri.profil)); ana.hizmet.kayit("saha_oyun", "bilgi", "bakimEkraniGosterildi", {"giris": not ana.oyun_acik, "anlami": "Giriş yapan kullanıcı bakım ekranında; izin listesinde ve kişisel izinde bulunamadı."}.merged(_tani_liste()))
+func _tani_liste() -> Dictionary:
+	var L = mt.get("allowedUsers") if mt is Dictionary else null
+	return {"liste": L.size() if (L is Dictionary or L is Array) else 0, "listeDizi": L is Array, "kisiselIzin": izin, "izinDinleniyor": _di != null, "kuresel": ana.veri._bakim_hesapla(mt)}
 func _tarih(v) -> String:
 	if v == null or not (v is float or v is int): return ""
 	var d := Time.get_datetime_dict_from_unix_time(int(float(v) / 1000.0) + int(Time.get_time_zone_from_system().bias) * 60)

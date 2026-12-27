@@ -138,7 +138,9 @@ func kart_basildi(): var c := _sayfa_kay(); _kilit = c.scroll_vertical if c else
 func _process(dt):
 	_sayaclar(dt)
 	if _tz_bekle: _tz_iz = 0; if tazele_sessiz(): _tz_bekle = false
-	if not is_visible_in_tree() or not get_viewport().gui_is_dragging(): return
+	if not is_visible_in_tree() or not get_viewport().gui_is_dragging():
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _kilit = -1.0
+		return
 	var b := get_viewport_rect().size.y; var h := 0.0; var c := _sayfa_kay(); if c == null: return
 	if _kilit < 0.0: _kilit = c.scroll_vertical
 	if _parmak_y < 100.0: h = -clampf((100.0 - _parmak_y) / 40.0, 0.2, 1.0)
@@ -150,9 +152,9 @@ func _process(dt):
 # Arka plandaki 15 sn'lik yenileme: yalnız veri değiştiyse ve parmak ekranda değilken (sürükleme ya da kaydırma yarıda kesilmesin)
 var _tz_iz := 0
 func tazele_sessiz() -> bool:
-	if get_viewport().gui_is_dragging() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or _mesgul: return false
+	if get_viewport().gui_is_dragging() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or _mesgul or has_meta("onay_acik"): return false
 	var od := get_viewport().gui_get_focus_owner(); if od is LineEdit or od is TextEdit: return false   # yazı yazılırken sayfa yenilenmez (klavye kapanıyordu)
-	var iz := str([veri.kayit, veri.havuz, veri.durum]).hash()
+	var iz := [veri.kayit, veri.havuz, veri.durum].hash()
 	if iz == _tz_iz: return false
 	_tz_iz = iz; tazele(); return true
 var _tz_bekle := false
@@ -178,7 +180,7 @@ func _profil_avatar(ad: String) -> Control:
 			var tr := TextureRect.new(); tr.texture = _foto[u]; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; fp.add_child(tr); return fp
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(39, 39); p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_theme_stylebox_override("panel", T.kutu(Color("#2c6e33"), 20, Color(1, 1, 1, 0.25), 0, 0))
-	var l := T.yazi(ad.substr(0, 1).to_upper(), 16, Color.WHITE, T.Y9); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; p.add_child(l)
+	var l := T.yazi(T.buyuk(ad.substr(0, 1)), 16, Color.WHITE, T.Y9); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; p.add_child(l)
 	return p
 
 func _foto_al(u: String):
@@ -374,7 +376,7 @@ func _soyad(ad: String) -> String:
 	var p := ad.strip_edges().split(" ", false); return p[-1] if p.size() > 0 else "?"
 
 func _avatar(o: Dictionary, boy: float) -> Control:
-	var a := T.Avatar.new(String(o.get("ad", "?")).strip_edges().substr(0, 1).to_upper(), Color(OY_RENK.get(String(o.get("mevki", "")), "#7c3aed")), boy); a.yuvarlak = true
+	var a := T.Avatar.new(T.buyuk(String(o.get("ad", "?")).strip_edges().substr(0, 1)), Color(OY_RENK.get(String(o.get("mevki", "")), "#7c3aed")), boy); a.yuvarlak = true
 	_foto_koy(o, a); return a
 func _foto_koy(o: Dictionary, c):   # oyuncunun fotoğrafı (oyuncuHavuzu/*/foto) indirilince karta konur
 	var u := String(o.get("foto", "")) if o.get("foto") != null else ""
@@ -397,7 +399,7 @@ func _kd_kart(id: String, anahtar: String, slot: String, boy: Vector2) -> KdKart
 		k.uyum = Nitelik.uyum(String(o.get("mevki", "")), slot) if slot != "" else 1.0
 		k.guc = str(Nitelik.kart_guc(id, o, veri.gelisim_ayar, slot)); k.ok = String(fb[1]); k.ok_renk = Color(String(fb[3])); k.ad = _soyad(String(o.get("ad", "")))
 		var bi: Dictionary = veri._oyuncu_bilgi(id); k.no = String(bi.get("no", "")); k.kaptan = bi.get("kaptan", false)
-		k.harf = String(o.get("ad", "?")).strip_edges().substr(0, 1).to_upper(); k.halka = Color(OY_RENK.get(String(o.get("mevki", "")), "#7c3aed"))
+		k.harf = T.buyuk(String(o.get("ad", "?")).strip_edges().substr(0, 1)); k.halka = Color(OY_RENK.get(String(o.get("mevki", "")), "#7c3aed"))
 		k.kond = int(veri.guncel_kond(o)); k.ceza = KadroEsitleM.ceza_bilgi(o); k.ilan = not veri.satis_ilani(o).is_empty(); _foto_koy(o, k)
 	return k
 
@@ -470,7 +472,9 @@ class KdKart extends Control:
 		if kaptan:
 			var kc := Vector2(14, m.y); draw_circle(kc, 11, Color("#f2c230"), true, -1.0, true); var kw := T.Y9.get_string_size("K", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x; _yz(T.Y9, "K", kc.x - kw / 2, kc.y + 5, 13, Color("#1b2340"))
 		if not ceza.is_empty():
-			var cr: Color = {"sakat": Color("#f0a13a"), "sari": Color("#f0c14b")}.get(String(ceza.get("tur", "")), Color("#e0524a")); draw_circle(Vector2(size.x - 13, m.y), 10, cr, true, -1.0, true); _yz(T.Y9, str(int(ceza.get("mac", 1))), size.x - 17, m.y + 5, 13, Color("#10140f"))
+			var cr: Color = {"sakat": Color("#f0a13a"), "sari": Color("#f0c14b")}.get(String(ceza.get("tur", "")), Color("#e0524a")); draw_circle(Vector2(size.x - 13, m.y), 10, cr, true, -1.0, true); 
+			var tr := String(ceza.get("tur", "")); var cs := str(int(ceza.get("mac", 1))); var ig := T.IKON.get_string_size(String.chr(0xe9c6), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x; var sg2 := T.Y9.get_string_size(cs, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x; var bx := size.x - 13 - (ig + 1 + sg2) / 2.0
+			_yz(T.IKON, String.chr(0xe9c6 if tr == "sakat" else (0xe961 if tr == "sari" else 0xe962)), bx, m.y + 4, 9, Color("#10140f")); _yz(T.Y9, cs, bx + ig + 1, m.y + 4, 11, Color("#10140f"))
 
 func _duran_kutu(tip: String, ad: String) -> Control:
 	var b := Button.new(); b.custom_minimum_size = Vector2(0, 87); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -494,7 +498,7 @@ func _duran_secici(tip: String, ad: String):
 	var a := T.yazi("Uygunluk = oyuncunun gücü × bu vuruşa mevki uygunluğu. Seçtiğin oyuncu sahada değilse otomatik seçim kullanılır.", 15, SOLUK, T.Y5); a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(a)
 	var sec := String(veri.duran_top().get(tip, "")); var L: Array = veri.duran_adaylar(tip)
 	var kaynak := [{"id": "", "o": {}, "u": 0, "ilk": true}] + L
-	var onde := ""
+	var onde := ""; var H0: Dictionary = veri.havuz
 	for x in L: if x.ilk and onde == "" and KadroEsitleM.ceza_bilgi(x.o).is_empty(): onde = x.id
 	for x in kaynak:
 		var b := Button.new(); b.custom_minimum_size = Vector2(0, 58); T.dugme_zemin(b, T.kutu(Color(VURGU, 0.14) if x.id == sec else Color(1, 1, 1, 0.05), 14, Color(VURGU, 0.6) if x.id == sec else T.BR, 12, 6), METIN, 16)
@@ -502,7 +506,7 @@ func _duran_secici(tip: String, ad: String):
 		if x.id != "": h.add_child(_avatar(x.o, 40))
 		var iv := VBoxContainer.new(); iv.alignment = BoxContainer.ALIGNMENT_CENTER; iv.add_theme_constant_override("separation", -2); iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; iv.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(iv)
 		iv.add_child(T.yazi(String(x.o.get("ad", "")) if x.id != "" else "Otomatik", 17, METIN, T.Y8))
-		iv.add_child(T.yazi("%s · güç %d%s" % [KadroEsitleM.rakamsiz(String(x.o.get("mevki", ""))), int(x.o.get("guc", 0)), ("" if x.ilk else " · yedekte") + ("" if KadroEsitleM.ceza_bilgi(x.o).is_empty() else (" · sakat" if String(KadroEsitleM.ceza_bilgi(x.o).get("tur", "")) == "sakat" else " · cezalı"))] if x.id != "" else "Sahadaki en uygun oyuncu kullanır", 14, SOLUK, T.Y5))
+		iv.add_child(T.yazi("%s · güç %d%s" % [KadroEsitleM.rakamsiz(String(x.o.get("mevki", ""))), int(x.o.get("guc", 0)), ("" if x.ilk else " · yedekte") + ("" if KadroEsitleM.ceza_bilgi(x.o).is_empty() else (" · sakat" if String(KadroEsitleM.ceza_bilgi(x.o).get("tur", "")) == "sakat" else " · cezalı"))] if x.id != "" else "Sahadaki en uygun oyuncu kullanır" + (" (şu an %s)" % _soyad(String(H0[onde].get("ad", ""))) if onde != "" and H0.get(onde) is Dictionary else ""), 14, SOLUK, T.Y5))
 		if x.id != "" and x.id == onde: h.add_child(T.yazi("Önerilen", 14, VURGU, T.Y8))
 		if x.id != "": h.add_child(T.yazi(str(x.u), 19, Color("#ffd84a"), T.Y9))
 		b.pressed.connect(func():
@@ -569,7 +573,7 @@ func _sablon_yukle(x: Dictionary):
 		elif yed.size() < 7: gor[id] = 1; yed.append(String(id))
 	var cz := ilk.filter(func(i): return i != "" and not KadroEsitleM.ceza_bilgi(veri.havuz[i]).is_empty()).map(func(i): return String(veri.havuz[i].get("ad", "")))
 	if cz.size() > 0 and not await _onay("Cezalı oyuncu", [], "Şablondaki " + ", ".join(cz) + " cezalı ya da sakat. Maçta uygun yedekle değişir. Yine de yüklensin mi?", "Yükle"): return
-	if KadroEsitleM.SAHA_SLOT.has(String(x.get("dizilis", ""))): await veri.dizilis_yaz(String(x.dizilis))
+	if KadroEsitleM.SAHA_SLOT.has(String(x.get("dizilis", ""))): ayarlar.yaz("diz", String(x.dizilis)); await veri.dizilis_yaz(String(x.dizilis))
 	await _kadro_kaydet(ilk, yed)
 	_bildir(String(x.get("ad", "Şablon")) + " yüklendi" + (" · %d oyuncu artık sende değil" % eksik if eksik > 0 else ""))
 
@@ -974,6 +978,11 @@ func _tr_al(l: VBoxContainer, dis: VBoxContainer):
 	sr.get_popup().add_theme_font_size_override("font_size", 18); sr.item_selected.connect(func(i): _trs.sira = sr.get_item_metadata(i); _ac("takim")); s2.add_child(sr)
 	_tr_al_liste(l)
 
+# Türkçe alfabe sırası: her harf alfabedeki yerine göre anahtara çevrilir
+func _tr_sira(ad: String) -> String:
+	var o := ""
+	for c in veri.tr_kucuk(ad.strip_edges()): var i := "abcçdefgğhıijklmnoöpqrsştuüvwxyz".find(c); o += c if i < 0 else String.chr(0x4000 + i)
+	return o
 func _tr_al_liste(l: VBoxContainer):
 	var para := float(veri.kayit.get("para", 0))
 	var ids: Array = veri.havuz.keys().filter(func(id): var o = veri.havuz[id]; return o is Dictionary and (o.get("sahip") == null or String(o.sahip) == "") and o.get("satista", false))
@@ -990,17 +999,17 @@ func _tr_al_liste(l: VBoxContainer):
 	match _trs.sira:
 		"ucuz": liste.sort_custom(func(a, b): return float(H[a].get("fiyat", 0)) < float(H[b].get("fiyat", 0)))
 		"pahali": liste.sort_custom(func(a, b): return float(H[a].get("fiyat", 0)) > float(H[b].get("fiyat", 0)))
-		"ad": liste.sort_custom(func(a, b): return String(H[a].get("ad", "")).naturalnocasecmp_to(String(H[b].get("ad", ""))) < 0)
+		"ad": liste.sort_custom(func(a, b): return _tr_sira(String(H[a].get("ad", ""))) < _tr_sira(String(H[b].get("ad", ""))))
 		_: liste.sort_custom(func(a, b): return float(H[a].get("guc", 0)) > float(H[b].get("guc", 0)))
 	var KP := _baslikli("Satıştaki oyuncular · %d/%d · Kasan: %d SL" % [liste.size(), ids.size(), int(para)], ""); l.add_child(KP[0]); l = KP[1]
-	if ids.is_empty(): l.add_child(_e("Şu an satışta oyuncu yok. (Havuzda okunan kayıt: %d)" % veri.havuz.size(), 15, SOLUK)); return
+	if ids.is_empty(): l.add_child(_e("Şu an satışta oyuncu yok. Havuzda okunan kayıt: %d · sahipli: %d" % [veri.havuz.size(), veri.havuz.values().filter(func(x): return x is Dictionary and x.get("sahip") != null and String(x.sahip) != "").size()], 15, SOLUK)); return
 	if liste.is_empty(): l.add_child(_e("Süzgece uyan oyuncu yok.", 15, SOLUK)); return
 	for id in liste:
 		var o: Dictionary = H[id]
 		if veri.artirma_aktif(o):   # saha.html _artirmaSatirHtml
 			var t = o.artirma.get("teklif"); var benim: bool = t is Dictionary and String(t.get("u", "")) == veri.profil
 			var mn: float = veri.artirma_min(o); var yeter_a: bool = para >= mn and veri.simdi_ms() < float(o.artirma.bitis)
-			var ust_t := ("En yüksek: %s · %s SL%s" % [String(t.get("ad", "")).substr(0, 22), _binlik(int(t.get("tutar", 0))), " (sen)" if benim else ""]) if t is Dictionary else ("Başlangıç: %s SL" % _binlik(int(o.artirma.get("bas", 0))))
+			var ust_t := ("En yüksek: %s · %s SL%s" % [String(t.get("ad", "")).substr(0, 22), _binlik(int(t.get("tutar", 0))), " (sen)" if benim else ""]) if t is Dictionary else ("Başlangıç: %s SL · henüz teklif yok" % _binlik(int(o.artirma.get("bas", 0))))
 			ust_t += ek.diger_teklif(o)
 			var kl := func(): return "%s · güç %d · kalan %s" % [o.get("mevki", ""), int(o.get("guc", 0)), veri.artirma_kalan(o)]
 			l.add_child(_satir(String(o.get("ad", "")) + "   ⚖ Açık artırma", kl.call() + "\n" + ust_t, "",
@@ -1011,14 +1020,21 @@ func _tr_al_liste(l: VBoxContainer):
 			"%s SL" % _binlik(int(fiyat)), "Al" if yeter else "Yetersiz", _al_sor.bind(id), yeter, METIN, o, false, ["terazi", "Karşılaştır", ek.karsilastir.bind(id)], {"id": id}))
 
 func _al_sor(id: String):
+	if not veri.askida().is_empty(): _bildir(veri.aski_metni()); return
 	var o: Dictionary = veri.havuz[id]
 	var fiyat := float(o.get("fiyat", 0)); var para := float(veri.kayit.get("para", 0))
 	var kayip: int = veri.katilim_kaybi(fiyat, o.get("guc"))
 	var ok: bool = await _onay("Sözleşme · " + String(o.get("ad", "")), [["Mevki · güç", "%s · %d" % [o.get("mevki", ""), int(o.get("guc", 0))]], ["Bonservis bedeli", "%s SL" % _binlik(int(fiyat))],
 		["Takıma katılınca değeri", "%s SL (-%d)" % [_binlik(int(max(0.0, fiyat - kayip))), int(min(kayip, fiyat))]], ["Bakiyen (imzadan sonra)", "%s SL" % _binlik(int(para - fiyat))],
 		["Oynadığı maç", ("%d maç" % int(o.macSayisi)) if float(o.get("macSayisi", 0)) > 0 else "henüz yok"]],
-		"Değeri, takımında oynadıkça performansına göre yükselir ya da düşer. Bu oyuncuyla sözleşme imzalansın mı?", "Evet")
-	if ok: await _islem(veri.satin_al.bind(id))
+		"Değeri, takımında oynadıkça performansına göre yükselir ya da düşer. Bu oyuncuyla sözleşme imzalansın mı?", "Evet", false, _al_kart(o))
+	if ok: await _islem(func():
+		var r: Dictionary = await veri.satin_al(id)
+		if not r.ok and _main: _main.hizmet.kayit("saha_oyun", "uyari", "satinAlma: " + String(r.mesaj).left(80), {"oyuncu": id, "fiyat": fiyat})
+		return r)
+func _al_kart(o: Dictionary) -> Control:   # sözleşme penceresinde oyuncunun görseli
+	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", 14); h.add_child(_avatar(o, 72))
+	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 0); h.add_child(v); v.add_child(T.yazi(String(o.get("ad", "")), 21, METIN, T.Y9)); v.add_child(T.yazi("%s · güç %d" % [o.get("mevki", ""), int(o.get("guc", 0))], 15, SOLUK, T.Y6)); return h
 
 func _tr_sat(l: VBoxContainer):
 	var H: Dictionary = veri.havuz; var P: String = veri.profil
@@ -1036,7 +1052,7 @@ func _tr_sat(l: VBoxContainer):
 				return "%s içinde satılacak · %s SL" % [_sure_bicim(i2.get("kalan", 0.0)), _binlik(int(il.fiyat))]
 			K1[1].add_child(_satir(String(o1.get("ad", "")), yz1.call(), "", "İptal", _iptal.bind(id), true, METIN, o1, true, [], {"id": id, "yer": id, "sayac": yz1}))
 	if (bosta.size() > 0 or bas.size() > 0) and veri.satis_kilitli():
-		var k := _e("Oyuncu satışı kapalı: kadronda %d oyuncu var; maça çıkmak için en az %d oyuncu (11 ilk + 7 yedek) gerekir. Yeni oyuncu aldıkça satış yeniden açılır." % [veri.kalan_oyuncu(), veri.KADRO_EN_AZ], 14, Color("#f5c26b"))
+		var k := _e("Oyuncu satışı kapalı: kadronda %d oyuncu var; maça çıkmak için en az %d oyuncu (11 ilk + 7 yedek) gerekir. Yeni oyuncu al%s; satış yeniden açılır." % [veri.kalan_oyuncu(), veri.KADRO_EN_AZ, " ya da satıştaki bir oyuncunun ilanını iptal et" if satista.size() > 0 else ""], 14, Color("#f5c26b"))
 		k.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_child(k)
 	var kilit: bool = veri.satis_kilitli()
 	if bosta.size() > 0:
@@ -1057,6 +1073,7 @@ func _tr_sat(l: VBoxContainer):
 
 # saha.html artirmaTeklif penceresi
 func _teklif_sor(id: String):
+	if not veri.askida().is_empty(): _bildir(veri.aski_metni()); return
 	var o: Dictionary = veri.havuz[id]
 	var mn: float = veri.artirma_min(o); var para := float(veri.kayit.get("para", 0))
 	var ek := VBoxContainer.new(); ek.add_theme_constant_override("separation", 4)
@@ -1072,7 +1089,7 @@ func _sure_bicim(ms: float) -> String:
 	return "%d:%02d:%02d" % [sn / 3600, (sn % 3600) / 60, sn % 60]
 
 func _sat_sor(id: String):
-	if not veri.askida().is_empty(): _bildir("Hesabın SAHA'da askıda"); return
+	if not veri.askida().is_empty(): _bildir(veri.aski_metni()); return
 	var o: Dictionary = veri.havuz[id]
 	if o.get("baslangic", false):
 		var ilk: bool = veri.kadro_ham().ilk11.has(id)
@@ -1634,7 +1651,7 @@ func _lig_sayfa() -> Control:
 		return h
 	var sek := HBoxContainer.new(); sek.add_theme_constant_override("separation", 9); v.add_child(sek)
 	for x in [["maclar", "Maçlar"], ["basarim", "Görevler"]]: sek.add_child(_cip(x[1], _lig_alt == x[0], func(): _lig_alt = x[0]; _ac("lig")))
-	if _lig_alt == "basarim": ek.sezon_odulleri(v); _gorevler(v); return h
+	if _lig_alt == "basarim": _gorevler(v); ek.sezon_odulleri(v); ek.lig_satiri(v); return h
 	var kalan: Array = veri.kalan_maclarim()
 	if kalan.is_empty():
 		v.add_child(_e("Fikstür yükleniyor…" if _lig_yukleniyor else "Şu an sırada bekleyen maçın yok.", 16, SOLUK))
@@ -1720,11 +1737,11 @@ const REHBER := [
 	["top", "SAHA'ya hoş geldin", "Kendi kulübünü yönet: kadronu kur, ligdeki maçlarını oyna, kazandığın Saha Lirası (SL) ile daha güçlü oyuncular al.", [["Takım", "kadro, diziliş, duran top atıcıları, transferler"], ["Antrenman", "şut, pas, penaltı alıştırmaları ve rastgele maç"], ["Ayarlar", "ses, grafik, kamera, kol"]]],
 	["egitim", "Dokunmatik kontroller", "", [["Sol çubuk", "oyuncuyu hareket ettir"], ["Koş", "basılı tut; bar enerjiyi gösterir, bitince koşu biraz yavaşlar"], ["Pas", "yakındaki arkadaşa pas"], ["Şut", "basılı tut, güç dolsun, bırak; savunmadayken düğme Baskı olur"],
 		["Şut türü", "Şut düğmesinden parmağını yukarı kaydırıp bırak: aşırtma; yana: plase; aşağı: kontrollü (alçak, isabetli) şut"], ["Kafa", "orta gelirken Şut'a bas; top baş hizasına gelince kafa vurulur"], ["Ver-kaç", "pası verdikten hemen sonra Pas'a bir daha bas: pasör depar atar, alıcı topu koşusunun önüne geri verir"], ["Yerden orta", "rakip yarıda kanattayken Ara pas: ceza sahasındaki arkadaşa sert, yerden orta"],
-		["Süper iptal", "Koş'a hızlıca iki kez bas: otomatik koşu ve baskı 1 saniyeliğine durur"], ["Müdahale", "topu almaya çalış; top sendeyken düğme Çalım olur"], ["Kay", "kayarak müdahale (riskli: faul ve kart); top sendeyken Ara pas"], ["Kaleci", "rakip topla kalene yaklaşınca Pas düğmesi Kaleci olur: kaleciyi öne çıkarır"]]],
+		["Süper iptal", "Koş'a hızlıca iki kez bas: otomatik koşu ve baskı 1 saniyeliğine durur"], ["Müdahale", "topu almaya çalış; top sendeyken düğme Çalım olur"], ["Kay", "kayarak müdahale (riskli: faul ve kart); top sendeyken Ara pas"], ["Kaleci", "rakip topla kalene yaklaşınca Pas düğmesi Kaleci olur: kaleciyi öne çıkarır"], ["Duran toplar", "korner, serbest vuruş, taç ve penaltıda topu Pas ya da Şut ile sen kullanırsın"]]],
 	["serbestMac", "Klavye", "Tuşları Ayarlar > Klavye tuşları bölümünden değiştirebilirsin.", [["W A S D / Oklar", "hareket"], ["Shift", "koş"], ["Boşluk", "şut (basılı tut = güç)"], ["E", "pas"], ["R", "ara pas"], ["T", "uzun pas / orta"], ["F", "müdahale"], ["C", "kayarak müdahale"], ["Q", "kontrol edilen oyuncuyu değiştir"], ["X", "çalım hareketi"], ["G / B", "aşırtma / plase şut (basılı tut)"], ["Z", "kaleciyi öne çıkar"], ["V", "kamera açısı"], ["P / Esc", "duraklat (oyuncu değişikliği buradan)"]]],
 	["rastgeleMac", "Konsol kolu", "Kolu bağlayıp herhangi bir tuşa bas; oyun tanır. Atamaları Ayarlar > Konsol kolu ayarları bölümünden değiştirebilirsin.", [["Sol çubuk", "hareket"], ["A / ✕", "pas"], ["B / ○", "şut"], ["X / □", "müdahale"], ["Y / △", "kayarak müdahale"], ["LB / L1", "oyuncu değiştir"], ["RB / R1", "ara pas"], ["LT / L2", "uzun pas"], ["RT / R2", "koş"], ["LB + B", "top sendeyken aşırtma şut"], ["X (top sende)", "çalım"], ["A (rakip kalene yakın)", "kaleciyi öne çıkar"], ["Start / Options", "duraklat"]]],
-	["kurtaris", "Maç kuralları", "", [["Kartlar", "kırmızı kart gören oyuncu sonraki lig maçında cezalı; sarı kartlar birikir"], ["Sakatlık", "sakatlanan oyuncunun yerine kadrondan uygun yedek girer"], ["Oyuncu değişikliği", "duraklatma ekranından; seçilen değişiklik ilk ölü topta uygulanır"], ["Ofsayt, faul, avantaj", "hakem gerçek kurallarla yönetir; uzatmayı oyunun durduğu süreye göre verir"], ["Güç", "oyuncunun gücü arttıkça hızı, şutu, pası ve top hakimiyeti de artar"]]],
-	["para", "Saha Lirası", "İyi oyunlar! Bu rehbere Ayarlar > Nasıl oynanır? ile her zaman dönebilirsin.", [["Maç kazancı", "lig, arkadaş ve yapay zekâ maçlarında galibiyet/beraberlik/mağlubiyete göre"], ["Başarımlar", "ilk galibiyet, hat-trick, seri gibi hedefler"], ["Günlük giriş", "her gün gir, seri bozulmazsa ödül artar"], ["Transfer", "Takım > Transferler: oyuncu al, değeri performansına göre belirlenen oyuncunu sat"]]],
+	["kurtaris", "Maç kuralları", "", [["Kartlar", "kırmızı kart gören oyuncu sonraki lig maçında cezalı; sarı kartlar birikir"], ["Sakatlık", "sakatlanan oyuncunun yerine kadrondan uygun yedek girer"], ["Oyuncu değişikliği", "duraklatma ekranından; yalnız aynı oyun alanındaki (kaleci, defans, orta saha, forvet) oyuncuyla, hak sayısını yönetici belirler; ilk ölü topta uygulanır"], ["Ofsayt, faul, avantaj", "hakem gerçek kurallarla yönetir; uzatmayı oyunun durduğu süreye göre verir"], ["Güç", "oyuncunun gücü arttıkça hızı, şutu, pası ve top hakimiyeti de artar"]]],
+	["para", "Saha Lirası", "İyi oyunlar! Bu rehbere Ayarlar > Nasıl oynanır? ile her zaman dönebilirsin.", [["Maç kazancı", "lig, arkadaş ve yapay zekâ maçlarında galibiyet/beraberlik/mağlubiyete göre"], ["Başarımlar", "ilk galibiyet, hat-trick, seri gibi hedefler"], ["Günlük giriş", "her gün gir, seri bozulmazsa ödül artar"], ["Sezon sonu", "lig sırana ve bireysel ödüllere göre"], ["Transfer", "Takım > Transferler: oyuncu al, değeri performansına göre belirlenen oyuncunu sat"]]],
 ]
 signal rehber_kapandi
 var _rehber_k: Control
@@ -1744,7 +1761,7 @@ func rehber_ac(i := 0):
 	var ap := PanelContainer.new(); var az := T.kutu(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 24, 17); az.border_color = Color(1, 1, 1, 0.1); az.border_width_top = 1; ap.add_theme_stylebox_override("panel", az); ana.add_child(ap)
 	var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 12); ap.add_child(ah)
 	for j in REHBER.size():
-		var nk := Panel.new(); nk.custom_minimum_size = Vector2(28 if j == i else 11, 11); nk.size_flags_vertical = Control.SIZE_SHRINK_CENTER; nk.add_theme_stylebox_override("panel", T.kutu(Color("#7ee08a") if j == i else Color(1, 1, 1, 0.25), 6, Color(0, 0, 0, 0), 0, 0)); ah.add_child(nk)
+		var nk := Panel.new(); nk.mouse_filter = Control.MOUSE_FILTER_STOP; nk.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and j != i: rehber_ac(j)); nk.custom_minimum_size = Vector2(28 if j == i else 11, 11); nk.size_flags_vertical = Control.SIZE_SHRINK_CENTER; nk.add_theme_stylebox_override("panel", T.kutu(Color("#7ee08a") if j == i else Color(1, 1, 1, 0.25), 6, Color(0, 0, 0, 0), 0, 0)); ah.add_child(nk)
 	var bs := Control.new(); bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ah.add_child(bs)
 	ah.add_child(_dug("← Geri" if i > 0 else "Atla", func(): if i > 0: rehber_ac(i - 1) else: P[2].call(), true))
 	ah.add_child(_dug("Tamam" if i == REHBER.size() - 1 else "İleri →", func(): if i == REHBER.size() - 1: P[2].call() else: rehber_ac(i + 1)))

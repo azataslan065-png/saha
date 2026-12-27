@@ -134,7 +134,7 @@ func degisim(geri: Callable):
 var _kay := [0, 0]   # listelerin kaydırma yeri: seçim yapınca liste en üste dönmesin
 var _kay_k := [null, null]
 func _degisim_ciz(mesaj: String):
-	for i in 2: if is_instance_valid(_kay_k[i]) and _sec_saha != null or _sec_yedek >= 0: if is_instance_valid(_kay_k[i]): _kay[i] = _kay_k[i].scroll_vertical
+	for i in 2: if is_instance_valid(_kay_k[i]) and (_sec_saha != null or _sec_yedek >= 0): _kay[i] = _kay_k[i].scroll_vertical
 	var bekleyen: Array = ana.deg_kuyruk.filter(func(k): return k.p.takim == ana.benim_no())
 	var tk: int = ana.benim_no(); var kalan: int = ana.deg_hak[tk] - bekleyen.size()
 	var v := _cerceve("Oyuncu değişikliği · kalan hak %d" % kalan, 860)
@@ -205,6 +205,7 @@ func _genis(im: String, ik: int, m: String, alt: String, f: Callable, ana_: bool
 # ── MAÇ SONU (saha.html macSonuEkraniAc): arkada tören sürer; skor, golcüler, maçın oyuncusu, istatistik çubukları ──
 var _pay: Button
 func mac_sonu():
+	if ana.toren != null: ana.toren._gec.visible = false   # sevinç panelin arkasında sürer; "Geç" panelin üstüne binmesin
 	ana.hud.visible = false
 	degisimde = false
 	for c in get_children(): c.queue_free()

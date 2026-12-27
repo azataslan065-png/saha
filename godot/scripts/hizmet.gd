@@ -250,6 +250,7 @@ func takim_secim_ac():
 		h.add_child(ana.menu._logo(String(t.id), 40)); var l := T.yazi(t.ad, 19, Color(1, 1, 1, 0.5 if dolu else 1.0), T.Y8); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(l)
 		var s := T.yazi("Başka kullanıcıda" if dolu else "Seç", 15, Color("#e4b23c") if dolu else Color("#8fd0b0"), T.Y7); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(s)
 		b.pressed.connect(_takim_sec.bind(t, P[2]))
+	v.add_child(ana.menu._dug("Sonra seç", func(): P[2].call(), true))
 
 func _takim_sec(t: Dictionary, kapat: Callable):
 	if not await ana.menu._onay("Takım Seçimi", [], "%s seçilsin mi? Bu seçimi yalnızca yönetici değiştirebilir." % t.ad, "Seç"): return
@@ -257,6 +258,7 @@ func _takim_sec(t: Dictionary, kapat: Callable):
 	var g: Array = await veri._istek_ham(url, PackedStringArray(["X-Firebase-ETag: true"]))
 	if g[0] != 200 or (g[2] != null and String(g[2]) != veri.profil): bildir("Bu takım az önce başka bir kullanıcı tarafından seçildi"); return
 	var y: Array = await veri._istek_ham(url, PackedStringArray(["Content-Type: application/json", "if-match: " + veri._etag(g[1])]), HTTPClient.METHOD_PUT, JSON.stringify(veri.profil))
+	if y[0] == 412: bildir("Bu takım az önce başka bir kullanıcı tarafından seçildi"); return
 	if y[0] != 200: bildir("Takım seçilemedi"); kayit("saha_ag", "veri", "takimSec: %d" % y[0], {"anlami": "Takım seçimi kaydedilemedi."}); return
 	var P := "kullanicilar/%s/" % veri.profil; var k: Dictionary = veri.kayit; var d := {P + "takimId": t.id}
 	if String(k.get("durum", "")) == "":   # hesap + 18 kişilik başlangıç kadrosu tek yazımda

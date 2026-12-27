@@ -15,7 +15,7 @@ var _kod := ["AZA", "FEH"]
 var _bayrak := []
 var _cosku := 0.15
 var _cosku_t := 0.0
-var _e_skor: Label; var _e_sure: Label; var _e_kod: Array = []
+var _e_skor: Label; var _e_sure: Label; var _e_kod: Array = []; var _e_logo: Array = []; var _logo_no := 0
 
 static func takim_temasi(ad: String) -> String:   # saha.html _stadTakimTema
 	var a := ad.to_lower().replace(" ", "").replace("ı", "i")
@@ -207,11 +207,21 @@ func _ekran_kur():
 	var z := ColorRect.new(); z.color = Color("#0a1220"); z.size = Vector2(512, 320); ekran_vp.add_child(z)
 	_e_yayin = TextureRect.new(); _e_yayin.position = Vector2(0, 64); _e_yayin.size = Vector2(512, 256); _e_yayin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _e_yayin.stretch_mode = TextureRect.STRETCH_SCALE; _e_yayin.visible = false; ekran_vp.add_child(_e_yayin)
 	var u := ColorRect.new(); u.color = Color("#12304a"); u.size = Vector2(512, 64); ekran_vp.add_child(u)
-	for i in 2:
-		var k := T.yazi(_kod[i], 38, Color.WHITE, T.Y9); k.position = Vector2(8 + i * 246, 0); k.size = Vector2(120, 64); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(k); _e_kod.append(k)
-	_e_skor = T.yazi("0 - 0", 42, Color("#ffd76a"), T.Y9); _e_skor.position = Vector2(126, 0); _e_skor.size = Vector2(130, 64); _e_skor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_skor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_skor)
-	_e_sure = T.yazi("00:00", 36, Color("#9be15d"), T.Y8); _e_sure.position = Vector2(380, 0); _e_sure.size = Vector2(126, 64); _e_sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_sure.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_sure)
+	for i in 2:   # logo · kod · skor · kod · logo · süre
+		var lg := TextureRect.new(); lg.position = Vector2(8 + i * 326, 9); lg.size = Vector2(46, 46); lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ekran_vp.add_child(lg); _e_logo.append(lg)
+		var k := T.yazi(_kod[i], 33, Color.WHITE, T.Y9); k.position = Vector2(56 + i * 196, 0); k.size = Vector2(80, 64); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(k); _e_kod.append(k)
+	_e_skor = T.yazi("0 - 0", 38, Color("#ffd76a"), T.Y9); _e_skor.position = Vector2(138, 0); _e_skor.size = Vector2(112, 64); _e_skor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_skor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_skor)
+	_e_sure = T.yazi("00:00", 34, Color("#9be15d"), T.Y8); _e_sure.position = Vector2(392, 0); _e_sure.size = Vector2(114, 64); _e_sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_sure.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_sure)
 	_e_buyuk = T.yazi("0 - 0", 130, Color("#ffd76a"), T.Y9); _e_buyuk.position = Vector2(0, 64); _e_buyuk.size = Vector2(512, 256); _e_buyuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_buyuk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_buyuk)
+
+# Dev ekrandaki takım logoları; indirilince yerine konur (kayıtlı logo yoksa boş kalır)
+func ekran_logo(hizmet, a: String, b: String):
+	_logo_no += 1; var no := _logo_no
+	for i in 2:
+		if _e_logo.size() == 2: _e_logo[i].texture = null
+		var d: Texture2D = await hizmet.logo_al([a, b][i]) if [a, b][i] != "" else null
+		if no != _logo_no: return   # bu arada başka maç kuruldu
+		if _e_logo.size() == 2: _e_logo[i].texture = d; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func ekran_yaz(skor: String, sure: String):
 	if _e_skor == null or (_e_skor.text == skor and _e_sure.text == sure): return
@@ -222,11 +232,12 @@ func _yayin_adim():
 	var ana := get_parent(); var ac: bool = canli_yayin and "oyun_acik" in ana and (ana.oyun_acik or ana.demo) and not get_viewport().disable_3d
 	if _e_yayin.visible != ac:
 		_e_yayin.visible = ac; _e_buyuk.visible = not ac; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		if ac and _e_atlas == null: _e_atlas = AtlasTexture.new(); _e_atlas.atlas = get_viewport().get_texture(); _e_yayin.texture = _e_atlas
+		if ac and _e_atlas == null: _e_atlas = AtlasTexture.new(); _e_atlas.atlas = get_viewport().get_texture(); _yayin_alan(); _e_yayin.texture = _e_atlas
 	if not ac: return
 	_e_kare += 1; if _e_kare % 3 != 0: return
-	var b := Vector2(_e_atlas.atlas.get_size()); var g := minf(b.x * 0.52, b.y * 0.62 * 2.0); _e_atlas.region = Rect2((b.x - g) / 2.0, b.y * 0.13, g, g / 2.0)   # göstergelerin dışında kalan orta bölüm
-	ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_yayin_alan(); ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+func _yayin_alan():
+	var b := Vector2(_e_atlas.atlas.get_size()); var g := minf(b.x * 0.47, b.y * 0.62 * 2.0); _e_atlas.region = Rect2((b.x - g) / 2.0, b.y * 0.13, g, g / 2.0)   # göstergelerin dışında kalan orta bölüm
 
 # Köşe bayrakları ve ön sıradaki sallanan dev bayraklar
 func _bayraklar():

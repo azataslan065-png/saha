@@ -70,10 +70,11 @@ func lig_tazele() -> bool:   # aktif lig, takımlar, formalar ve fikstür yenide
 	var lig = await _oku("sahaVeri/activeDisplayLeague"); if lig == null or String(lig) == "": lig = lig_id
 	var t = await _oku("sahaVeri/leagues/%s/teams" % lig); if not (t is Dictionary) or t.is_empty(): return false
 	var a = await _oku("sahaVeri/leagues/%s/leagueName" % lig); var f = await _oku("sahaFormalar"); var fk = await _oku("sahaVeri/leagues/%s/matches" % lig)
-	var iz := str([lig, a, t, f]).hash(); var fz := str((fk as Dictionary).values().map(func(x): return [x.get("week"), x.get("played"), x.get("isLive"), x.get("homeGoals"), x.get("awayGoals"), x.get("sahaOnayli"), x.get("date"), x.get("time"), x.get("homeId"), x.get("awayId"), x.get("stadium"), x.get("sahaHakem"), x.get("sahaHava")] if x is Dictionary else 0) if fk is Dictionary else 0).hash(); var ilk := _taze_iz == 0; var dg := not ilk and (iz != _taze_iz or fz != _taze_fz)
+	var iz := str([lig, a, t, f]).hash(); var fz := str((fk as Dictionary).values().map(func(x): return [x.get("week"), x.get("played"), x.get("isLive"), x.get("homeGoals"), x.get("awayGoals"), x.get("sahaOnayli"), x.get("date"), x.get("time"), x.get("homeId"), x.get("awayId"), x.get("stadium"), x.get("sahaHakem"), x.get("sahaHava")] if x is Dictionary else 0) if fk is Dictionary else 0).hash(); var ilk := _taze_iz == 0; var dg := not ilk and (iz != _taze_iz or (_taze_fz != 0 and fz != _taze_fz))
 	if macta.is_valid() and macta.call(): return false   # maç başladı: takımlar değiştirilmez, sonraki turda bakılır
 	var yeni := iz != _taze_iz; _taze_iz = iz; _taze_fz = fz
 	if fk is Dictionary: fikstur = fk
+	elif String(lig) != lig_id and _son_http == 200: fikstur = {}   # yeni ligin fikstürü boş: eski ligin maçları kalmasın
 	if yeni and not ilk: lig_id = String(lig); _isle(t, f if f is Dictionary else {}, String(a) if a != null else lig_id)
 	return dg
 var _taze_iz := 0
@@ -522,7 +523,7 @@ func gorsel_guncelle(alan: String):
 	var u = await _oku("sahaGorunum/" + alan)
 	if u == null and _son_http != 200: return null   # okunamadı: eldeki görsel kalır
 	if not (u is String) or not (u.begins_with("data:image/") or u.begins_with("http")):
-		if u == null and FileAccess.file_exists(y): DirAccess.remove_absolute(y); DirAccess.remove_absolute(oz); return ""
+		if (u == null or String(u) == "") and FileAccess.file_exists(y): DirAccess.remove_absolute(y); DirAccess.remove_absolute(oz); return ""
 		return null
 	if FileAccess.file_exists(oz) and FileAccess.file_exists(y) and FileAccess.get_file_as_string(oz) == u.md5_text(): return null
 	var b := PackedByteArray()
@@ -642,7 +643,7 @@ func kadro_yaz(ilk11: Array, yedek: Array) -> bool:
 	var ok: bool = await _guncelle({k + "ilk11": ilk11, k + "yedek": yedek})
 	_kadro_yaziyor -= 1
 	if ok: kadro_tabloya_yaz_zamanla()
-	elif no == _kadro_yazim: kayit["kadro"] = once   # yazılamadı: eski hâline döner
+	elif no == _kadro_yazim and k.contains(profil) and profil != "": kayit["kadro"] = once   # yazılamadı: eski hâline döner
 	return ok
 var _kadro_yazim := 0
 var _kadro_yaziyor := 0
@@ -802,6 +803,12 @@ func tazele_ekonomi() -> bool:
 	if h is Dictionary: havuz = h
 	return k is Dictionary and h is Dictionary
 
+# saha.html sahaAskiEngel: bitiş ve yöneticinin notuyla
+func aski_metni() -> String:
+	var a := askida(); if a.is_empty(): return ""
+	var m := "Hesabın SAHA'da askıda"; var b := float(a.get("bitis", 0))
+	if b > 0.0: var d := Time.get_datetime_dict_from_unix_time(int(b / 1000.0) + Time.get_time_zone_from_system().bias * 60); m += " (%02d.%02d %02d:%02d'e kadar)" % [d.day, d.month, d.hour, d.minute]
+	return m + ((" · " + String(a.get("not"))) if a.get("not") else "")
 func askida() -> Dictionary:
 	var a = kayit.get("askida")
 	if a is Dictionary and (float(a.get("bitis", -1)) == 0.0 or float(a.get("bitis", 0)) > simdi_ms()): return a
@@ -854,7 +861,7 @@ func satis_kilitli() -> bool: return kalan_oyuncu() <= KADRO_EN_AZ
 func _sonuc(ok: bool, m: String) -> Dictionary: return {"ok": ok, "mesaj": m}
 
 func satin_al(id: String) -> Dictionary:
-	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	if not askida().is_empty(): return _sonuc(false, aski_metni())
 	await tazele_ekonomi()
 	var o = havuz.get(id)
 	if not (o is Dictionary) or not kendi_kadro_var(): return _sonuc(false, "Oyuncu bulunamadı")
@@ -875,7 +882,7 @@ func satin_al(id: String) -> Dictionary:
 	return _sonuc(true, "%s ile sözleşme imzalandı" % String(o.get("ad", "")))
 
 func satisa_cikar(id: String) -> Dictionary:
-	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	if not askida().is_empty(): return _sonuc(false, aski_metni())
 	var o = havuz.get(id)
 	if not (o is Dictionary) or String(o.get("sahip", "")) != profil or not satis_ilani(o).is_empty(): return _sonuc(false, "Oyuncu satışa çıkarılamaz")
 	if o.get("baslangic", false): return await baslangic_cikar(id)
@@ -904,7 +911,7 @@ func _kadrodan_cikar(g: Dictionary, id: String):
 	g["kullanicilar/%s/kadro/yedek" % profil] = h.yedek.filter(func(x): return x != id)
 
 func baslangic_cikar(id: String) -> Dictionary:
-	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	if not askida().is_empty(): return _sonuc(false, aski_metni())
 	var o = havuz.get(id)
 	if not (o is Dictionary) or String(o.get("sahip", "")) != profil: return _sonuc(false, "Oyuncu bulunamadı")
 	if satis_kilitli(): return _sonuc(false, "Kadronda %d oyuncu var; en az %d gerekir" % [kalan_oyuncu(), KADRO_EN_AZ])
@@ -1028,7 +1035,7 @@ func islem(yol: String, f: Callable) -> Array:
 
 # saha.html artirmaTeklif: Firebase transaction'ın REST karşılığı — ETag ile koşullu yazım; arada daha yüksek teklif gelirse reddedilir
 func artirma_teklif(id: String, tutar: float) -> Dictionary:
-	if not askida().is_empty(): return _sonuc(false, "Hesabın SAHA'da askıda")
+	if not askida().is_empty(): return _sonuc(false, aski_metni())
 	await tazele_ekonomi()
 	var o = havuz.get(id)
 	if not artirma_aktif(o): return _sonuc(false, "Açık artırma sona erdi")

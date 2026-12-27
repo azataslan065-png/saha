@@ -164,18 +164,37 @@ func analiz(mac_id: String):
 			r2.add_child(yz(str(x.guc) if x.guc >= 0 else "—", 19, T.AC, T.Y9)); s.add_child(kutu(r2, T.S2, T.BR, 13, 12, 6))
 
 class Saha extends Control:   # rakibin dizilişi: çim, çizgiler, oyuncu kartları
-	var L := []
+	var L := []; var foto := {}
 	func _init(): custom_minimum_size = Vector2(440, 380)
 	func _draw():
 		var s := size; draw_style_box(T.kutu(Color("#1f6b35"), 20, Color(1, 1, 1, 0.25), 0, 0), Rect2(Vector2.ZERO, s))
 		for i in 4: draw_rect(Rect2(6, s.y * (0.125 + 0.25 * i), s.x - 12, s.y * 0.125), Color(1, 1, 1, 0.035))
 		var c := Color(1, 1, 1, 0.32); draw_line(Vector2(6, s.y / 2), Vector2(s.x - 6, s.y / 2), c, 2); draw_arc(s / 2, 52, 0, TAU, 48, c, 2, true); draw_circle(s / 2, 4, c)
 		for y in [0.0, 1.0]: draw_rect(Rect2(s.x * 0.24, (s.y - 74) * y, s.x * 0.52, 74), c, false, 2)
-		for x in L:
-			var p := Vector2(x[0] * s.x, x[1] * s.y); var r := Rect2(p - Vector2(37, 25), Vector2(74, 50)); draw_style_box(T.kutu(Color("#101a17", 0.94), 11, x[4], 0, 0), r)
-			draw_string(T.Y8, r.position + Vector2(8, 18), x[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, x[4]); draw_string(T.Y9, r.position + Vector2(0, 21), x[3], HORIZONTAL_ALIGNMENT_RIGHT, 66, 16, Color.WHITE)
-			draw_string(T.Y7, r.position + Vector2(3, 40), x[5], HORIZONTAL_ALIGNMENT_CENTER, 68, 13, Color.WHITE)
+		if L.is_empty(): return
+		var P := L.map(func(x): return Vector2(x[0] * s.x, x[1] * s.y)); var KB := Vector2(74, 62)
+		for tur in 40:   # değen kartlar ayrılır (saha.html kdYerlesimDuzelt)
+			var var_mi := false
+			for a in P.size(): for b in range(a + 1, P.size()):
+				var d: Vector2 = P[b] - P[a]; var ox := KB.x + 3 - absf(d.x); var oy := KB.y + 3 - absf(d.y)
+				if ox <= 0.01 or oy <= 0.01: continue
+				var_mi = true; var k := Vector2((signf(d.x) if d.x != 0.0 else 1.0) * ox / 2.0, 0) if ox < oy else Vector2(0, (signf(d.y) if d.y != 0.0 else 1.0) * oy / 2.0)
+				P[a] = (P[a] - k).clamp(KB / 2 + Vector2(2, 2), s - KB / 2 - Vector2(2, 2)); P[b] = (P[b] + k).clamp(KB / 2 + Vector2(2, 2), s - KB / 2 - Vector2(2, 2))
+			if not var_mi: break
+		for i in L.size():
+			var x: Array = L[i]; var r := Rect2(P[i] - KB / 2, KB); draw_style_box(T.kutu(Color("#101a17", 0.94), 11, x[4], 0, 0), r)
+			draw_string(T.Y8, r.position + Vector2(6, 16), x[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, x[4]); draw_string(T.Y9, r.position + Vector2(0, 17), x[3], HORIZONTAL_ALIGNMENT_RIGHT, 69, 14, Color.WHITE)
+			var m := r.position + Vector2(37, 31); draw_circle(m, 12, Color("#16201d"), true, -1, true)
+			if foto.get(i) != null: T.Avatar.foto_daire(self, m, 11, foto[i])
+			else: draw_string(T.Y9, m + Vector2(-14, 4), x[7], HORIZONTAL_ALIGNMENT_CENTER, 28, 12, Color.WHITE)
+			draw_arc(m, 12, 0, TAU, 30, x[4], 2, true)
+			var af := 13
+			while af > 8 and T.Y7.get_string_size(x[5], HORIZONTAL_ALIGNMENT_LEFT, -1, af).x > 68: af -= 1
+			draw_string(T.Y7, r.position + Vector2(3, 56), x[5], HORIZONTAL_ALIGNMENT_CENTER, 68, af, Color.WHITE)
 			if x[6] != null: draw_circle(r.position + Vector2(70, 4), 7, x[6], true, -1, true)
+	func foto_al(hizmet, i: int, u: String):
+		var t: Texture2D = await hizmet.gorsel_al(u)
+		if t != null and is_inside_tree(): foto[i] = t; queue_redraw()
 func _saha(ilk: Array, dz: String) -> Control:
 	var S := Saha.new(); var Y: Array = m._main.dizilis_yerleri(dz) if m._main else []; var KR: Array = KE.SAHA_SLOT[dz] if KE.SAHA_SLOT.has(dz) else KE.SAHA_SLOT["4-4-2"]
 	var kalan := ilk.duplicate(); var yer := []; yer.resize(11)
@@ -187,7 +206,8 @@ func _saha(ilk: Array, dz: String) -> Control:
 				if tur == 2 or (tur == 0 and x.mevki == k) or (tur == 1 and x.mevki != "" and KE.mevki_grup(x.mevki) == KE.mevki_grup(k)): yer[i] = x; kalan.remove_at(j); break
 	for i in 11:
 		var p: Vector3 = Y[i][2]; var x = yer[i]; var k: String = (x.mevki if x and x.mevki != "" else kod(KR[i])); var ps: PackedStringArray = String(x.ad).split(" ", false) if x else PackedStringArray()
-		S.L.append([clampf(0.5 + p.z / 34.0 * 0.5, 0.1, 0.9), 0.93 if i == 0 else clampf(0.80 - (p.x + 38.0) / 38.0 * 0.68, 0.08, 0.82), k, str(x.guc) if x and x.guc >= 0 else "–", T.GRUP[KE.mevki_grup(k)], ps[-1] if ps.size() > 0 else "–", (Color("#f0a13a") if x.st == "injured" else (Color("#f0c14b") if x.st == "cards" else Color("#e5534b"))) if x != null and x.st in ["suspended", "cards", "injured"] else null])
+		S.L.append([clampf(0.5 + p.z / 34.0 * 0.5, 0.1, 0.9), 0.93 if i == 0 else clampf(0.80 - (p.x + 38.0) / 38.0 * 0.68, 0.08, 0.82), k, str(x.guc) if x and x.guc >= 0 else "–", T.GRUP[KE.mevki_grup(k)], ps[-1] if ps.size() > 0 else "–", (Color("#f0a13a") if x.st == "injured" else (Color("#f0c14b") if x.st == "cards" else Color("#e5534b"))) if x != null and x.st in ["suspended", "cards", "injured"] else null, T.buyuk((ps[-1] if ps.size() > 0 else "?").left(1))])
+		if x != null and x.o is Dictionary and x.o.get("foto") and m._main: S.foto_al.bind(m._main.hizmet, i, String(x.o.foto)).call_deferred()
 	return S
 
 # ── Lig sayfası ekleri: açık maçlar, sezon ödülleri, alt bilgi satırı, son karşılaşma ──

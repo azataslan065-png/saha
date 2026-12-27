@@ -32,7 +32,7 @@ func _guncelle_bak():
 	if ger and giriste:   # giriş ekranı: yalnız üst şerit; tam ekran pencere girişten sonra
 		if _ekran: _ekran.queue_free(); _ekran = null
 		if _serit == null:
-			_serit = Button.new(); _serit.theme = T.yazi_temasi(); _serit.text = "Uygulamanın yeni bir sürümü mevcut · Güncelle"; T.dugme_zemin(_serit, T.kutu(Color("#32d28c"), 18, Color("#5be3a6"), 22, 8), Color("#0b0b14"), 18, T.Y9); add_child(_serit)
+			_serit = Button.new(); _serit.theme = T.yazi_temasi(); _serit.text = "Uygulamanın yeni bir sürümü mevcut · Güncelle" + (("\n" + String(_min.mesaj).replace("\n", " ").left(90)) if _min.get("mesaj") else ""); T.dugme_zemin(_serit, T.kutu(Color("#32d28c"), 18, Color("#5be3a6"), 22, 8), Color("#0b0b14"), 18, T.Y9); add_child(_serit)
 			_serit.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _serit.offset_top = 10; _serit.grow_horizontal = Control.GROW_DIRECTION_BOTH; _serit.pressed.connect(magaza_ac)
 		return
 	if not ger or _ekran or ana.oyun_acik: return

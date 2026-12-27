@@ -99,6 +99,7 @@ func _olcum_test():   # yalnız test bayrakları
 				if absf(t - 7.0) < 0.009: o.position = Vector3(-d * (SAHA_X - 2.0), 0, 0); o.dal(Vector3(0, 0, -5.0)); print("DAL z- ", o.simdiki)
 				o.surus(1.0 / 60.0, h, false)
 				yk.c.position = Vector3(-d * SAHA_X + d * 13.0, 2.0, 0.01); yk.c.look_at(Vector3(-d * SAHA_X, 1.0, 0)))
+		if a == "--ekran-yakin": get_tree().create_timer(1.5).timeout.connect(func(): hizmet._logo["x"] = load("res://assets/yazi/saha-logo.png"); stadyum.ekran_logo(hizmet, "x", "x")); get_tree().create_timer(3.0).timeout.connect(func(): stadyum.ekran_vp.get_texture().get_image().save_png("/tmp/ekran_vp.png"))
 		if a == "--gk-olc":   # kaleci gövdesi topa dönük mü: her 0,1 sn ölçer, 20 sn'de bir özet
 			var gt := Timer.new(); gt.wait_time = 0.1; gt.autostart = true; add_child(gt); var gs := {"n": 0, "yan": 0, "ters": 0}
 			gt.timeout.connect(func():
@@ -341,6 +342,8 @@ func _stat_uygula(tema: String, konuk_ev := false):
 	if tema != "notr" and konuk_ev: pass
 	else: stadyum.renk(a[0], a[1], b[0], b[1], kisa_kod(ev_tam) if hud else "", kisa_kod(dep_tam) if hud else "")
 	stadyum.kalite(String(ayarlar.al("kalite", "orta")))
+	var lt := [String(get_meta("ev_tid", "")), String(get_meta("dep_tid", ""))]; if tema != "notr" and konuk_ev: lt.reverse()
+	stadyum.ekran_logo(hizmet, lt[0], lt[1])
 
 func _kaleler():
 	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
@@ -2332,7 +2335,7 @@ func _ofs_tekrar_adim(dt: float):
 		TEK.dur += dt; TEK.kf = T.dur_kare; if onceki != int(TEK.kf) or TEK.dur <= dt: _kayit_kare(TEK.kf, onceki, 0.0)
 	else: TEK.kf = minf(TEK.kf + dt * KAYIT_HZ * 0.55, _kayit.size() - 1.0); _kayit_kare(TEK.kf, onceki, 0.55)
 	TEK.kam = _ofs_kamera(T, TEK.dur, dt)
-	if TEK.kf >= _kayit.size() - 1 or gec:
+	if (TEK.kf >= _kayit.size() - 1 and TEK.dur >= OFS_DONDUR) or gec:   # pas karesi son kareyse de önce donar
 		TEK["bitiyor"] = true; _tekrar_dugme(false); var r: Array = _boya_renk[-T.takim]
 		gecis().oynat(r[0], r[1], func(): if durum == "tekrar" and TEK.has("ofs"): _ofs_tekrar_bitir())
 func _ofs_tekrar_bitir():   # oyuncular serbest vuruş düzenine döner
@@ -4168,10 +4171,10 @@ func _tekrar_dugme(goster: bool):
 		var kp := PanelContainer.new(); kp.add_theme_stylebox_override("panel", T.kutu(Color(0.62, 0.09, 0.13, 0.92), 14, Color(1, 1, 1, 0.25), 18, 8)); kp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		kp.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); kp.offset_top = 14; kp.grow_horizontal = Control.GROW_DIRECTION_BOTH; _tek_kat.add_child(kp)
 		_tek_kart = T.yazi("", 15, Color.WHITE, T.Y7); _tek_kart.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; kp.add_child(_tek_kart)
-	var atan: int = _konuk_golcu if ag_rol == "konuk" else -int(get_meta("gol_yiyen", -1))
+	var atan: int = _konuk_hak if ag_rol == "konuk" else -int(get_meta("gol_yiyen", -1)); var ofs: bool = _konuk_ofs_tk if ag_rol == "konuk" else TEK.has("ofs")   # ofsaytta serbest vuruşu kazanan, golde atan taraf geçer
 	var gecer: bool = ag_rol == "" or (atan == 1) == (ag_rol == "host")
 	_tek_gec.visible = gecer; _tek_kart.get_parent().visible = ag_rol != ""
-	_tek_kart.text = ("Tekrarı geçebilirsin" if gecer else ("Rakip izliyor · tekrarı serbest vuruşu kazanan taraf geçebilir" if TEK.has("ofs") else "Rakip izliyor · tekrarı golü atan taraf geçebilir"))
+	_tek_kart.text = ("Tekrarı geçebilirsin" if gecer else ("Rakip izliyor · tekrarı serbest vuruşu kazanan taraf geçebilir" if ofs else "Rakip izliyor · tekrarı golü atan taraf geçebilir"))
 	_tek_kat.visible = true
 
 func _gol_tekrar_basla() -> bool:
@@ -4883,7 +4886,7 @@ func _ag_host_adim(dt: float):
 		"hv": _hava_aktif(),
 		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
 	}
-	if durum == "tekrar" and TEK.has("ofs"): var oT: Dictionary = TEK.ofs; p["of"] = [_y2(oT.sav_x), _y2(oT.atk_x), _y2(oT.atk_z), _y2(oT.sav_z), oT.d, 1 if TEK.dur > 0.0 else 0, _y2(TEK.dur)]
+	if durum == "tekrar" and TEK.has("ofs"): var oT: Dictionary = TEK.ofs; p["of"] = [_y2(oT.sav_x), _y2(oT.atk_x), _y2(oT.atk_z), _y2(oT.sav_z), oT.d, 1 if TEK.dur > 0.0 else 0, _y2(TEK.dur), int(oT.takim)]
 	if tr:   # tören: konuk aynı kamerayı ve kadro kartını görür
 		var kb: Vector3 = -kamera.global_transform.basis.z; var kp: Vector3 = kamera.position
 		p["tr"] = {"k": [_y2(kp.x), _y2(kp.y), _y2(kp.z), snappedf(kb.x, 0.001), snappedf(kb.y, 0.001), snappedf(kb.z, 0.001), _y2(kamera.fov)], "ka": toren.kart_takim, "ks": 1 if toren._kes else 0}
@@ -5017,7 +5020,8 @@ func _konuk_adim(dt: float):
 	if not tk and not S.get("gol", false) and not (S.get("tr") is Dictionary) and int(S.get("vg", 0)) == 0 and not (S.get("vb") is Dictionary): _kayit_adim(dt, true)
 	if tk != _konuk_tk:   # tekrara giriş/çıkış: odayı kuranla aynı geçiş; görüntü bantların altında değişir
 		_konuk_tk = tk
-		var gt: Array = _boya_renk[_konuk_golcu]
+		if tk: var o0 = S.get("of"); _konuk_ofs_tk = o0 is Array and o0.size() >= 8; _konuk_hak = -int(o0[7]) if _konuk_ofs_tk else _konuk_golcu
+		var gt: Array = _boya_renk[_konuk_hak]
 		if tk: hud.tekrar_gizle = true
 		gecis().oynat(gt[0], gt[1], func():
 			halka.visible = not tk; _tekrar_dugme(tk); hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
@@ -5071,6 +5075,8 @@ var _konuk_tk := false
 var _konuk_tt := 0
 var _konuk_vg := 0
 var _konuk_golcu := 1
+var _konuk_hak := 1          # süren tekrarı geçebilecek takım
+var _konuk_ofs_tk := false   # süren tekrar ofsayt tekrarı mı
 
 # BAĞLANTI KOPMASI KORUMASI (saha.html odaBaglantiKontrol): iki taraf 2 sn'de bir net/canli/{rol} yazar; 6 sn ses gelmezse maç durur,
 # 120 sn geri sayım; rakip dönerse sürer, dönmezse bağlı kalan taraf hükmen 3-0 kazanır.
