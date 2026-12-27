@@ -57,16 +57,16 @@ void fragment(){
 		float n = gur(q * 0.30 + kv * 2.4) * 0.45 + gur(p.yx * 0.83 + kv * 3.0) * 0.27 + gur(q * 2.9 + kv * 5.0) * 0.17 + t2.r * 0.11;
 		float es = mix(0.80, 0.335, kar) + (t.r - 0.6) * 0.16 * yk0; float ort = smoothstep(es - 0.030, es + 0.030, n); float ke = smoothstep(es - 0.030, es + 0.005, n) * (1.0 - smoothstep(es + 0.005, es + 0.075, n));
 		float ez = gur(q * 1.1 + 17.0) * 0.5 + gur(p * 4.7) * 0.3 + t.r * 0.2;
-		vec3 kr2 = vec3(0.70, 0.735, 0.79) * (0.74 + 0.30 * ez) * (1.0 - 0.30 * ke) * mix(1.0, 0.86 + 0.2 * t.r, yk0);
-		c = mix(c * 0.75, kr2, ort); c = mix(c, vec3(0.80, 0.17, 0.035), L * 0.92); pur = mix(pur, 0.62, ort); kn = ort;
+		vec3 kr2 = vec3(0.52, 0.55, 0.60) * (0.58 + 0.62 * ez) * (1.0 - 0.30 * ke) * mix(1.0, 0.86 + 0.2 * t.r, yk0);
+		c = mix(c * 0.75, kr2, ort); c = mix(c, vec3(0.80, 0.17, 0.035), L * 0.96); pur = mix(pur, 0.62, ort); kn = ort;
 	} else c = mix(c, vec3(0.56, 0.57, 0.545) * (0.80 + 0.24 * kr), L);
-	float su = islak * smoothstep(0.735, 0.765, gur(p * 0.24 + 7.0) * 0.72 + gur(p * 0.9 + 3.0) * 0.20 + gur(p * 3.1) * 0.08);   // küçük, kenarı belli su birikintileri: koyu ve ayna gibi
-	c *= (1.0 - 0.26 * islak) * (1.0 - 0.55 * su);
+	float su = islak * smoothstep(0.35, 0.85, gur(p * 0.24 + 7.0) * 0.6 + gur(p * 0.9 + 3.0) * 0.4) * 0.16;                 // yer yer daha ıslak (profesyonel sahada birikinti olmaz)
+	c *= (1.0 - 0.26 * islak) * (1.0 - 0.25 * su);
 	vec3 nn = normalize(vec3((t.g * 2.0 - 1.0) * 0.85 + tek * 0.0, 1.35, (t.b * 2.0 - 1.0) * 0.85 - tek * ge * 0.10));
-	nn = normalize(mix(vec3(0.0, 1.0, 0.0), nn, (0.25 + 0.75 * yakin) * (1.0 - 0.97 * su) * (1.0 - 0.5 * kn)));
+	nn = normalize(mix(vec3(0.0, 1.0, 0.0), nn, (0.25 + 0.75 * yakin) * (1.0 - 0.6 * su) * (1.0 - 0.5 * kn)));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ALBEDO = c;
-	ROUGHNESS = mix(mix(pur, 0.74, islak), 0.05, su);
-	SPECULAR = mix(mix(0.22, 0.28, islak), 0.5, su);
+	ROUGHNESS = mix(mix(pur, 0.74, islak), 0.30, su);
+	SPECULAR = mix(mix(0.22, 0.28, islak), 0.45, su);
 	AO = mix(1.0, 0.55 + 0.45 * t.r, yakin); AO_LIGHT_AFFECT = 0.25;
 }
