@@ -51,7 +51,7 @@ func cevrimici_mi(u: String) -> bool: var c = cevrimici.get(u); return c is Dict
 func arkadaslar() -> Array:
 	var a = veri.kayit.get("arkadaslar", {}); return a.keys().filter(func(u): return a[u] and u != ben()) if a is Dictionary else []
 func adi(u: String) -> String:
-	var c = cevrimici.get(u); return String(c.get("ad", "Oyuncu")) if c is Dictionary else String(ad_.get(u, "…"))
+	var c = cevrimici.get(u); return String(c.get("ad", ad_.get(u, "Oyuncu"))) if c is Dictionary else String(ad_.get(u, "…"))
 func giden(u: String) -> bool:
 	var g = veri.kayit.get("arkIstekGiden", {}); return g is Dictionary and g.has(u) and veri.simdi_ms() - float(g[u]) < GUN30
 func adaylar() -> Array:

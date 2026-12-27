@@ -64,6 +64,7 @@ var var_bant := ""          # adım 8d: VAR bandı (skorun altında)
 var var_alt := ""
 var var_renk := Color("#8b5cf6")
 var var_ekran := false       # tekrar sırasında yayın çerçevesi
+var ag_cubuk := []          # çevrimiçi maçta bağlantı kalitesi [yöneten, konuk] 0-4 (skorbordun iki yanında)
 var ekran_etiket := "VAR · TEKRAR"
 var pen_tablo := {}          # penaltı atışları tablosu: a, b (true/false listeleri), baslik, ev, dep
 var egt_gorunur = null        # kontrol eğitimi: görünen düğmeler ("stick", "kos", "pas", "mud", "sut"); null = hepsi
@@ -291,7 +292,7 @@ func _tabela() -> Rect2:
 		return cam
 	var fk := int(13 * k); var fs := int(19 * k); var ft := int(12.5 * k)
 	var kw := [_gen(T.Y9, kod[0], fk) + 22 * k, _gen(T.Y9, kod[1], fk) + 22 * k]
-	var sm := "%d - %d" % skor_s; var sw := _gen(T.Y9, sm, fs) + 22 * k; var tw := maxf(_gen(T.Y8, dakika, ft), 34 * k) + 18 * k + (_gen(T.Y8, ek_metin, int(11 * k)) + 6 * k if ek_metin != "" else 0.0)
+	var sm := "%d - %d" % skor_s; var sw := _gen(T.Y9, sm, fs) + 22 * k + (34 * k if ag_cubuk.size() == 2 else 0.0); var tw := maxf(_gen(T.Y8, dakika, ft), 34 * k) + 18 * k + (_gen(T.Y8, ek_metin, int(11 * k)) + 6 * k if ek_metin != "" else 0.0)
 	cam = Rect2(0, 0, 8 * k + kw[0] + sw + kw[1] + 8 * k + tw, h)
 	draw_circle(Vector2(-100, -100), 1, Color.WHITE)
 	_yuv_kutu(cam, Color(0.03, 0.055, 0.043, 0.78), 14 * k, Color(1, 1, 1, 0.14))
@@ -299,6 +300,14 @@ func _tabela() -> Rect2:
 	for i in 2:
 		if i == 1: x += sw + 4 * k
 		_yuv_kutu(Rect2(x, 4 * k, kw[i], h - 8 * k), renk[i], 9 * k); draw_string(T.Y9, Vector2(x + 11 * k, by + fk * 0.36), kod[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fk, yazi[i]); x += kw[i]
+	if ag_cubuk.size() == 2:   # şebeke çubukları (odaAgCubuk): solda odayı kuranın, sağda konuğun kendi ölçümü
+		for i in 2:
+			var sv := int(ag_cubuk[i]); var ax: float = 4 * k + kw[0] + 5 * k if i == 0 else 4 * k + kw[0] + sw - 17 * k
+			for j in 4:
+				var bh: float = (4.0 + 3.0 * j) * k; var rk := Color(1, 1, 1, 0.22)
+				if sv == 0: rk = Color(0.9, 0.325, 0.24, 0.5 if Time.get_ticks_msec() % 1000 < 500 else 0.15)
+				elif j < sv: rk = Color("#34d27b") if sv >= 3 else (Color("#f0c14b") if sv == 2 else Color("#e5533d"))
+				draw_rect(Rect2(ax + j * 3.6 * k, by + 7 * k - bh, 2.4 * k, bh), rk)
 	draw_string(T.Y9, Vector2(4 * k + kw[0] + 2 * k, by + fs * 0.36), sm, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, Color.WHITE)
 	x += 4 * k; draw_line(Vector2(x, 8 * k), Vector2(x, h - 8 * k), Color(1, 1, 1, 0.14), 1.0)
 	draw_string(T.Y8, Vector2(x + 9 * k, by + ft * 0.36), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, ft, Color(1, 1, 1, 0.92))

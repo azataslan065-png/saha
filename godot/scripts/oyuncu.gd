@@ -237,8 +237,10 @@ func oynat(ad: String, karisim := 0.18, hizi := 1.0):
 		simdiki = ad
 	ap.speed_scale = hizi
 
+static var yay := Callable()   # çevrimiçi maçı yöneten: tek seferlik hareket ve hakem işaretleri konuğa gider
 func tek(ad: String, sure: float, hizi := 1.0):
 	if ap == null: return
+	if yay.is_valid(): yay.call(self, "tek", {"a": ad, "sn": snappedf(sure, 0.01), "h": snappedf(hizi, 0.01)})
 	ap.play(ad, 0.1, 1.0)
 	ap.speed_scale = hizi
 	ap.seek(0.0, true)
@@ -341,7 +343,8 @@ var _kol: Node = null
 var _isaret_sure := 0.0
 var _bayrak: Node3D
 var _kart: MeshInstance3D
-func isaret(sag: Vector3, sol := Vector3.ZERO, sure := 2.0):
+func isaret(sag: Vector3, sol := Vector3.ZERO, sure := 2.0, yayma := true):
+	if yayma and yay.is_valid(): yay.call(self, "is", {"a": [snappedf(sag.x, 0.01), snappedf(sag.y, 0.01), snappedf(sag.z, 0.01)], "b": [snappedf(sol.x, 0.01), snappedf(sol.y, 0.01), snappedf(sol.z, 0.01)], "sn": sure})
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	if _kol == null:
 		_kol = load("res://scripts/kol_poz.gd").new(); _kol.name = "KolPoz"; sk.add_child(_kol)
@@ -378,12 +381,13 @@ func bayrak_tak():
 
 # hakemin elindeki kart (sarı/kırmızı)
 func kart_goster(renk: Color, sure := 1.8):
+	if yay.is_valid(): yay.call(self, "kg", {"c": "#" + renk.to_html(false), "sn": sure})
 	if _kart == null:
 		var ba := _el_ek("Kart")
 		_kart = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.09, 0.13, 0.006); _kart.mesh = bm
 		_kart.material_override = StandardMaterial3D.new(); _kart.position = Vector3(0, 0.12, 0.03); ba.add_child(_kart)
 	(_kart.material_override as StandardMaterial3D).albedo_color = renk
-	isaret(Vector3(0.15, 1.0, 0.1), Vector3.ZERO, sure)
+	isaret(Vector3(0.15, 1.0, 0.1), Vector3.ZERO, sure, false)
 	_kart.set_meta("goster", true); _kart.visible = false
 
 # Tekrar (VAR / gol tekrarı): kayıttan konum + hıza uygun koşu/bekleme animasyonu; yavaş çekimde tempo da yavaşlar

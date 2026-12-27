@@ -48,7 +48,7 @@ func gonder(x: int):
 func balon(x: int, benim: bool):
 	if ana.has_meta("ag_test"): print("AG mesaj %s %s" % ["giden" if benim else "gelen", MESAJ[x][0]])
 	var k := _k(); var ad := "ben" if benim else "o"; var E := _kok.get_children().filter(func(c): return c.has_meta("balon") and c.get_meta("balon") == ad)
-	if E.size() > 1: E[0].queue_free()
+	if E.size() > 2: E[0].queue_free(); E = E.slice(1)
 	var p := PanelContainer.new(); p.set_meta("balon", ad); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_theme_stylebox_override("panel", T.kutu(Color(0.184, 0.47, 0.314, 0.92) if benim else Color(0.08, 0.11, 0.14, 0.92), int(16 * k), Color(1, 1, 1, 0.2), int(13 * k), int(7 * k), 0.4))
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); p.add_child(v); v.add_child(T.yazi("SEN" if benim else "RAKİP", int(9.5 * k), Color(1, 1, 1, 0.6), T.Y8)); v.add_child(_satir(x, int(14 * k))); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if benim else Control.PRESET_BOTTOM_LEFT)
 	p.offset_bottom = -(120 + 58 * E.size()) * k; p.offset_top = p.offset_bottom; p.grow_vertical = Control.GROW_DIRECTION_BEGIN

@@ -269,7 +269,8 @@ func _takim_sec(t: Dictionary, kapat: Callable):
 				var guc := 30 + randi() % 11; var c := snappedf(0.80 + guc / 99.0 * 0.45, 0.01); var id: String = veri.push_anahtar(); ids.append(id)
 				d["oyuncuHavuzu/" + id] = {"ad": String(sb.get("ad", "Oyuncu %d" % (i + 1))), "mevki": mv, "guc": guc, "hiz": c, "sut": c, "pas": c, "sahip": veri.profil, "baslangic": true, "alisFiyat": 0, "alisTs": int(srv_ms()), "satista": false, "fiyat": 0, "macSayisi": 0, "puanToplam": 0}
 			d[P + "kadro"] = {"ilk11": ids.slice(0, 11), "yedek": ids.slice(11, 18)}; d[P + "baslangicVerildi"] = int(srv_ms())
-		d[P + "ad"] = t.ad; d[P + "takimKod"] = ana.kisa_kod(t.ad); d[P + "durum"] = "bekliyor"; d[P + "renk"] = t.ic.to_html(false).hex_to_int()
+		d[P + "ad"] = t.ad; d[P + "takimKod"] = ana.kisa_kod(t.ad); d[P + "durum"] = "bekliyor"; if k.get("amblem") == null: d[P + "amblem"] = ""
+		d[P + "renk"] = t.ic.to_html(false).hex_to_int()
 		if k.get("para") == null: d[P + "para"] = 0
 		if k.get("dizilis") == null: d[P + "dizilis"] = "4-4-2"
 		if k.get("kayitTs") == null: d[P + "kayitTs"] = int(srv_ms())

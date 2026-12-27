@@ -64,7 +64,7 @@ func _process(dt: float):
 	elif g < _cosku.sure: _tribun_seviye = lerp(float(_cosku.seviye), _tribun_taban, (g - 0.2) / max(0.01, _cosku.sure - 0.2))
 	else: _tribun_seviye = move_toward(_tribun_seviye, _tribun_taban, dt / 0.6 * max(0.035, abs(_tribun_seviye - _tribun_taban)))
 	_tribun.volume_db = linear_to_db(max(0.00001, _tribun_seviye * _ana * _efekt))
-	if macta and t > _tez_sonraki and _tez_sonraki > 0.0:
+	if macta and not uzak and t > _tez_sonraki and _tez_sonraki > 0.0:
 		_tez_sonraki = t + 25.0 + _rng.randf() * 20.0
 		tezahurat(false)
 	_spk_adim(t)
@@ -237,8 +237,36 @@ func gecis():   # yayın geçişi: kısa hava sesi
 	_cal(_b.gecis, 0.5)
 var ses_gunluk := []   # özet için çalınan sesler (saha.html SES_LOG kodları)
 var soz_gunluk := []   # özet için söylenen cümleler (SPK.log)
+var yayin := Callable()    # çevrimiçi maçı yöneten: ses ve sözler konuğa da gider (ag_olay.gd)
+var uzak := false          # konuk: kendi kendine tezahürat yapmaz, sesler yönetenden gelir
+var _uzaktan := false
+func uzak_ses(k: String, a: float, b: float):
+	match k:
+		"d": duduk(a > 0.0)
+		"ds": duduk_seri(int(a))
+		"v": vurus(a)
+		"ag": ag()
+		"o": ohh(a)
+		"y": yuh(a)
+		"al": alkis(b, a)
+		"zil": zil()
+		"t": tribun(a, b)
+		"z": tezahurat(a > 0.0, true)
+func uzak_soz(x: Dictionary):   # yönetenin okuduğu cümle / anons / ad kaydı
+	var rol := String(x.get("r", "spiker")); var an: bool = x.get("an", false)
+	if not macta or (not an and _soz_kapali(rol)): return
+	var y := {"rol": rol, "onemli": true, "ts": Time.get_ticks_msec(), "oncelik": 3 if an else 1}
+	if x.has("id"):
+		for k in kayit_liste: if k is Dictionary and String(k.get("id", "")) == String(x.id): y["klip"] = k; break
+		if not y.has("klip"): return
+	else: y["parca"] = (x.get("u", []) as Array).map(func(u): return {"u": String(u)})
+	if an: y["anons"] = true
+	if _spk.sira.size() > 3 and not an: return
+	_spk.sira.append(y)
+func _soz_kapali(rol: String) -> bool: return ayarlar != null and (not ayarlar.al("spiker", true) or (rol == "yorumcu" and not ayarlar.al("yorumcu", true)))
 func _gun(k: String, a = 0, b = 0):
 	if not macta: return
+	if yayin.is_valid(): yayin.call({"k": "s", "s": k, "a": snappedf(float(a), 0.01), "b": snappedf(float(b), 0.01)})
 	ses_gunluk.append({"ts": Time.get_ticks_msec(), "k": k, "a": snappedf(float(a), 0.01), "b": snappedf(float(b), 0.01)}); if ses_gunluk.size() > 600: ses_gunluk = ses_gunluk.slice(-500)
 func duduk(uzun := false): _gun("d", int(uzun)); _cal(_b.duduk_u if uzun else _b.duduk_k, 1.0, 0.0, true)
 func duduk_seri(n: int):
@@ -415,6 +443,7 @@ func akis_al(u: String, kaynak := "") -> AudioStream:
 var _taraftar_son := ""
 var _taraftar_bitis := 0.0
 func taraftar_cal(tur: String, zorla := false) -> bool:
+	if tur == "mars" and macta and yayin.is_valid(): yayin.call({"k": "m"})
 	var L = taraftar.get(tur, null) if tur == "mars" else taraftar.get(tur, taraftar.get("tez", taraftar.get("gol", null)))
 	if not (L is Array) or L.is_empty(): return false
 	var simdi := Time.get_ticks_msec() / 1000.0
@@ -530,6 +559,7 @@ func baglam_soyle(B: Array, on: bool, stad := ""):
 	if L.size() > 0: _spk.dlgBitis = s + minf(30000.0, L.reduce(func(t, k): return t + float(k.get("sn", 4)) + 0.4, 0.0) * 1000.0)
 
 # Spiker kayıtlarının cihazdaki durumu ve önceden indirilmesi (Ayarlar > Spiker sesi)
+var indirme_hata := false
 var indirme := -1.0
 func kayit_durum() -> Array:   # [cihazda, toplam]
 	var n := 0; var t := 0
@@ -540,13 +570,13 @@ func kayit_durum() -> Array:   # [cihazda, toplam]
 	return [n, t]
 func kayit_indir():
 	if indirme >= 0.0: return
-	indirme = 0.0; var i := 0
+	indirme = 0.0; indirme_hata = false; var i := 0
 	for k in kayit_liste:
 		i += 1; if k is Dictionary and not _gizli(k): await akis_al("", "kayit/" + String(k.get("d", "")))
 		indirme = float(i) / kayit_liste.size()
-	indirme = -1.0
+	indirme = -1.0; var kd := kayit_durum(); indirme_hata = kd[0] < kd[1]
 
-func _spk_acik() -> bool: return macta and anlatim and (ayarlar == null or ayarlar.al("spiker", true))
+func _spk_acik() -> bool: return macta and anlatim and not uzak and (yayin.is_valid() or ayarlar == null or ayarlar.al("spiker", true))
 
 # Kayıt modunda yorumcunun "…Y" tepkisi bu olaylarda HER seferinde denenir (tür başına 20 sn ara; taçta 1,5 sn, "…Once"da 3,2 sn, diğerlerinde 2 sn sonra)
 const Y_TEPKI := ["kurtaris", "faul", "kapma", "calim", "kafa", "direk", "kacti", "sari", "ofsayt", "tac", "kayma", "degisiklik", "avantaj", "serbestOnce", "penaltiOnce", "kornerOnce"]
@@ -579,12 +609,12 @@ func spk(tur: String, v := {}):
 	var vl := varyant(tur, v)
 	if vl.size() > 0: _vry = {"taban": tur, "L": vl, "t": Time.get_ticks_msec()}
 	elif _vry.get("taban", "") == tur: _vry = {}
-	if tur in Y_TEPKI and (ayarlar == null or ayarlar.al("yorumcu", true)):
+	if tur in Y_TEPKI and (yayin.is_valid() or ayarlar == null or ayarlar.al("yorumcu", true)):
 		var gec := 1.5 if tur == "tac" else (3.2 if tur.ends_with("Once") else 2.0)
 		get_tree().create_timer(gec).timeout.connect(_spk_soyle.bind("yorumcu", tur + "Y", false, 20000, int(v.get("dk", 0)), tur))
 	_isim_olay(tur, v)
 	for s in SPK_TABLO.get(tur, []):
-		if s[0] == "yorumcu" and ayarlar != null and not ayarlar.al("yorumcu", true): continue
+		if s[0] == "yorumcu" and not yayin.is_valid() and ayarlar != null and not ayarlar.al("yorumcu", true): continue
 		var dk: int = v.get("dk", 0)
 		if s[4] > 0: get_tree().create_timer(s[4] / 1000.0).timeout.connect(_spk_soyle.bind(s[0], s[1], s[2], s[3], dk, tur))
 		else: _spk_soyle(s[0], s[1], s[2], s[3], dk, tur)
@@ -670,6 +700,10 @@ func _soyle(x: Dictionary):
 	if parca.is_empty():
 		var k: Dictionary = x.get("klip", {})
 		parca = [{"u": "", "kaynak": "kayit/" + String(k.get("d", ""))}] if x.has("klip") else []
+	if yayin.is_valid():
+		if x.has("klip"): yayin.call({"k": "sp", "r": x.rol, "id": String(x.klip.get("id", ""))})
+		elif not parca.is_empty(): yayin.call({"k": "sp", "r": x.rol, "u": parca.map(func(p): return String(p.get("u", ""))), "an": bool(x.get("anons", false))})
+	var kis: bool = yayin.is_valid() and not x.get("anons", false) and _soz_kapali(String(x.rol))   # kendi cihazında kapalı: rakibe gider, burada duyulmaz
 	var akislar := []
 	for p in parca:
 		var a: AudioStream = await akis_al(String(p.get("u", "")), String(p.get("kaynak", "")))
@@ -677,7 +711,7 @@ func _soyle(x: Dictionary):
 	if akislar.is_empty() or not macta and not x.get("anons", false): _konusuyor = false; return
 	set_meta("parcalar", akislar)
 	var kh: float = {"yavas": 0.85, "hizli": 1.2}.get(ayarlar.al("spkHiz", "normal") if ayarlar else "normal", 1.0); _spk_hiz(kh)
-	_konusan.stream = akislar.pop_front(); _konusan.volume_db = linear_to_db(max(0.00001, _ana * _spiker_d * float(x.get("kazanc", 1.0)))); _konusan.play()
+	_konusan.stream = akislar.pop_front(); _konusan.volume_db = linear_to_db(max(0.00001, _ana * _spiker_d * float(x.get("kazanc", 1.0)) * (0.0 if kis else 1.0))); _konusan.play()
 
 # Konuşma hızı: kayıt hızlanır/yavaşlar, ses perdesi düzeltilir (ses incelip kalınlaşmaz)
 func _spk_hiz(h: float):
@@ -755,6 +789,7 @@ func anons_olay(tur: String, ad: String, ek := {}):
 var _gol_mz := ""
 var _gol_oy: AudioStreamPlayer
 func gol_muzik(u: String):
+	if yayin.is_valid(): yayin.call({"k": "gm", "u": u})
 	var a: AudioStream = await akis_al(u); if a == null or not macta or _ana <= 0.0: return
 	if _gol_oy == null: _gol_oy = AudioStreamPlayer.new(); add_child(_gol_oy)
 	var o := _gol_oy; o.stream = a; o.volume_db = linear_to_db(maxf(0.00001, 0.75 * _ana)); o.play(); var t0 := Time.get_ticks_msec(); var p := get_parent()
