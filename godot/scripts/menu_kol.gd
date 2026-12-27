@@ -18,7 +18,7 @@ class Canli extends Control:   # sol, sağ ve hareket çubuğu + basılan tuşla
 		for e in 10:
 			if alg.adim == 2 and e == alg.x: continue
 			var d: float = Input.get_joy_axis(no, e) - float(alg.taban[e]); if absf(d) > absf(ev): ev = d; en = e
-		if alg.adim == 1.5: if absf(Input.get_joy_axis(no, alg.x) - float(alg.taban[alg.x])) < 0.3: alg.adim = 2; bitti.call(alg); return
+		if alg.adim == 1.5: if absf(Input.get_joy_axis(no, alg.x) - float(alg.taban[alg.x])) < 0.3: alg.adim = 2; alg.t = Time.get_ticks_msec(); bitti.call(alg); return
 		if en < 0 or absf(ev) < 0.7 or alg.adim == 1.5: return
 		if alg.adim == 1: alg.x = en; alg.tx = ev < 0; alg.adim = 1.5; alg.t = Time.get_ticks_msec(); bitti.call(alg)
 		else: var s := {"cubuk": "ozel", "ax": [alg.x, en], "tersX": alg.tx, "tersY": ev > 0}; alg = {}; bitti.call(s)

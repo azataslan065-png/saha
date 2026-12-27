@@ -64,8 +64,7 @@ func _logo_koy(ar, tid: String):
 
 func _girildi():
 	if not acik: return
-	acik = false; if is_instance_valid(_gb): _gb.disabled = true   # ekran, geçiş görüntüyü örtünce kapanır
-	ana.gecisle(func(): kapat(); _gir.call())
+	kapat(); _gir.call()
 
 func kapat():
 	acik = false; visible = false

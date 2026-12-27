@@ -173,6 +173,7 @@ class Saha extends Control:   # rakibin dizilişi: çim, çizgiler, oyuncu kartl
 		for y in [0.0, 1.0]: draw_rect(Rect2(s.x * 0.24, (s.y - 74) * y, s.x * 0.52, 74), c, false, 2)
 		if L.is_empty(): return
 		var P := L.map(func(x): return Vector2(x[0] * s.x, x[1] * s.y)); var KB := Vector2(74, 62)
+		for a in P.size(): P[a] = P[a].clamp(KB / 2 + Vector2(2, 2), s - KB / 2 - Vector2(2, 2))   # kart sahanın dışına taşmaz
 		for tur in 40:   # değen kartlar ayrılır (saha.html kdYerlesimDuzelt)
 			var var_mi := false
 			for a in P.size(): for b in range(a + 1, P.size()):

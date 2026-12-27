@@ -28,11 +28,11 @@ func kur(a):
 	_gec = Button.new(); _gec.text = "Geç  ▶"; _gec.custom_minimum_size = Vector2(118, 52)
 	T.dugme_zemin(_gec, T.kutu(Color(0.04, 0.055, 0.07, 0.72), 26, Color(1, 1, 1, 0.35), 24, 8), Color.WHITE, 20, T.Y8)
 	_gec.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); _gec.offset_left = -136; _gec.offset_right = -18; _gec.offset_top = 14; _gec.offset_bottom = 66
-	_gec.pressed.connect(func(): get_tree().call_group("ses", "tus"); _santraya()); _katman.add_child(_gec)
+	_gec.pressed.connect(func(): get_tree().call_group("ses", "tus"); bitir()); _katman.add_child(_gec)
 
 func basla(tur_: String, bitis_: Callable, kaz := 0):
 	if ana.hakem: ana.hakem.visible = true
-	_kapanis = false; _kes = false; aktif = true; tur = tur_; bitis = bitis_; t = 0.0; fazT = 0.0; kazanan = kaz; K = []; kart_sira = []; kart_t = -1.0
+	_kes = false; aktif = true; tur = tur_; bitis = bitis_; t = 0.0; fazT = 0.0; kazanan = kaz; K = []; kart_sira = []; kart_t = -1.0
 	faz = {"giris": "cikis", "ikinci": "cikis", "devre": "donus", "son": "son"}[tur]
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN basla ", tur)
 	_katman.visible = true; _gec.visible = true; ana.hud.visible = false; ana.halka.visible = false
@@ -75,7 +75,6 @@ func konuk(dt: float, v: Dictionary):
 		konukta = true; _katman.visible = true; _gec.visible = false; ana.hud.visible = false; ana.halka.visible = false; _kka = 0; _kkes = false; _kp = Vector3.ZERO
 	var k: Array = v.k; var p := Vector3(k[0], k[1], k[2]); var b := Vector3(k[3], k[4], k[5])
 	var ks: bool = int(v.get("ks", 0)) == 1
-	if ks and not _kkes: ana.gecisle(Callable())
 	_kkes = ks
 	if _kp == Vector3.ZERO or _kp.distance_to(p) > 12.0 or _kb.dot(b) < 0.3: _kp = p; _kb = b
 	_kp = _kp.lerp(p, minf(1.0, dt * 9.0)); _kb = _kb.lerp(b, minf(1.0, dt * 9.0))
@@ -89,7 +88,7 @@ func konuk(dt: float, v: Dictionary):
 
 func konuk_bitir():
 	konukta = false; _katman.visible = false; _gec.visible = true; _kart_kapat(); kart_sira = []; kart_t = -1.0
-	ana.hud.visible = true; ana.halka.visible = true; ana.kamera.position = Vector3(0, 18, 42); ana._kam_hedef = Vector3(0, 0, -2); ana.kamera.fov = 38.0
+	ana.hud.visible = true; ana.halka.visible = true; ana._kam_otur = true
 
 func _yuru(o, h: Vector3, hiz: float, dt: float) -> float:
 	var d := Vector3(h.x - o.position.x, 0, h.z - o.position.z); var u := d.length()
@@ -135,40 +134,31 @@ func adim(dt: float):
 		"cikis":
 			if hepsi or t > 26.0:
 				if tur == "giris": faz = "isinma"; fazT = 0.0; kart_sira = [1, -1]; kart_t = 1.0
-				else: _santraya(); return
+				else: bitir(); return
 		"isinma":
 			_kart_adim(dt)
 			if kart_sira.is_empty() and kart_t < 0.0 and fazT > 6.0: faz = "yerlere"; fazT = 0.0
-		"yerlere": if hepsi or fazT > 12.0: _santraya(); return
+		"yerlere": if hepsi or fazT > 12.0: bitir(); return
 		"donus": if hepsi or fazT > 16.0: bitir(); return
 		"son": if fazT > 13.0: bitir(); return
 	var kn := _kamera_hedef()
 	var y0 := _kb - _kp; var y1: Vector3 = kn[1] - kn[0]
-	if y0.x * y1.x + y0.z * y1.z < 0.0:   # kamera arkasını dönecekse savrulmaz: yayın geçişiyle kesilir
-		if not _kes:
-			_kes = true
-			ana.gecisle(func(): if aktif: var h := _kamera_hedef(); _kp = h[0]; _kb = h[1]; ana.kamera.position = _kp; ana.kamera.fov = 44.0; _kes = false)
-		kn = [_kp, _kb]
+	if y0.x * y1.x + y0.z * y1.z < 0.0:   # kamera arkasını dönecekse savrulmaz
+		_kp = kn[0]; _kb = kn[1]; ana.kamera.position = _kp; ana.kamera.fov = 44.0   # düz kesme
 	_kp = _kp.lerp(kn[0], minf(1.0, dt * 1.2)); _kb = _kb.lerp(kn[1], minf(1.0, dt * 1.6))
 	ana.kamera.position = ana.kamera.position.lerp(_kp, minf(1.0, dt * 1.6)); ana.kamera.fov = lerpf(ana.kamera.fov, 44.0, minf(1.0, dt * 2.0)); ana.kamera.look_at(_kb)
 
-# Tünelden santraya: kamera tören yerinden maç yerine yayın geçişiyle atlar
-var _kapanis := false
-func _santraya():
-	if not tur in ["giris", "ikinci"]: bitir(); return
-	if _kapanis: return
-	_kapanis = true; _kes = true; ana.gecisle(func(): if aktif and _kapanis: bitir())
 func bitir():
 	if not aktif: return
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN bitti %s faz=%s t=%.1f" % [tur, faz, t])
-	_kapanis = false; _kes = false; aktif = false; _katman.visible = false; _kart_kapat(); kart_sira = []; kart_t = -1.0
+	_kes = false; aktif = false; _katman.visible = false; _kart_kapat(); kart_sira = []; kart_t = -1.0
 	for k in K:
 		k.o.serbest = false; k.o.position = Vector3(k.o.position.x, 0, k.o.position.z); k.o.kilit = 0.0; k.o.hiz = Vector3.ZERO
 		if tur in ["giris", "ikinci"]: k.o.position = k.hedef; k.o.rotation.y = k.ry; k.o.visible = true
 		elif tur == "devre": k.o.visible = false
 	ana.top.visible = true
 	ana.hud.visible = true; ana.halka.visible = true
-	ana.kamera.position = Vector3(0, 18, 42); ana._kam_hedef = Vector3(0, 0, -2); ana.kamera.fov = 38.0
+	ana._kam_otur = true
 	if tur == "giris": ana.ses.anons_sustur()
 	var b := bitis; bitis = Callable()
 	if b.is_valid(): b.call()
