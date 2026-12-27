@@ -4,10 +4,10 @@ main=open(G+'main.gd').read()
 def dilim(bas,son):   # "func a" .. "func b" arası
     i=main.index(bas); j=main.index(son,i+1) if son else len(main); return main[i:j]
 P={'1-hesap':['giris','veri','hizmet','menu','menu_ek','uyari','bakim'],'2-takim':['menu','menu_ek','veri','renk_motoru','kadro_esitle'],
- '3-ayar-online':['menu','menu_ek','menu_kol','arkadas','arkadas_sayfa','ag_ekran','ag_olay','hizmet','canli','paylas'],'4-mac-ekran':['mac_ekran','hud','klip','mac_veri','kol_menu','baglam','uyari','hizmet','sonuc_kart']}
+ '3-ayar-online':['menu','menu_ek','menu_kol','arkadas','arkadas_sayfa','ag_ekran','ag_olay','hizmet','canli','paylas'],'4-mac-ekran':['mac_ekran','hud','klip','mac_veri','kol_menu','baglam','uyari','hizmet','sonuc_kart','stadyum','paylas']}
 M={'1-hesap':[('func _ekonomi_dongu','func _bildir('),('func _cikis(','func _')],'2-takim':[('func _kaldigi','func _')] if 0 else [],
  '3-ayar-online':[('func cihaz_puani','func oda_olustur'),('func _gol_tekrar_adim','func _kayit_kare'),('func _konuk_adim','func _ag_ara('),('func _ag_kur():','func _y2('),('func _baski_kosulu','func _beceri('),('func _y2(','func _ag_ara('),('var _bag','# ═════════ LİG MAÇI')],
- '4-mac-ekran':[('const EGT_ADIM','func _egt_basla'),('func _egt_metin','func _egt_kart_ciz'),('func _mac_bitti():','func _moral'),('func sonuc_verisi','# Maç içinden kadro'),('func _kontrol_duzen_bitti','# ═════════ KONTROL SETİ'),('# TÖRENLER','func sonuc_gorsel'),('# ═════════ LİG MAÇI','')]}
+ '4-mac-ekran':[('func _ofs_cal(','# Her karede topa son'),('func _tekrar_dugme','func _gol_tekrar_adim'),('const EGT_ADIM','func _egt_basla'),('func _egt_metin','func _egt_kart_ciz'),('func _mac_bitti():','func _moral'),('func sonuc_verisi','# Maç içinden kadro'),('func _kontrol_duzen_bitti','# ═════════ KONTROL SETİ'),('# TÖRENLER','func sonuc_gorsel'),('# ═════════ LİG MAÇI','')]}
 K=json.load(open('/tmp/gt/aciklama.json'))
 for ad in P:
     if len(sys.argv)>2 and ad not in sys.argv[2:]: continue

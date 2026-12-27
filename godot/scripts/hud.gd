@@ -61,6 +61,7 @@ var _duzen_tmp := {}
 var _surukle := ""
 signal duzen_bitti(kaydet: bool, veri: Dictionary)
 const DUZEN_OGELER := ["stick", "sut", "pas", "kos", "mud", "kay"]      # maç içi kamera düğmesi (saha.html kamBtn / V tuşu)
+var var_kutu := "VAR"
 var var_bant := ""          # adım 8d: VAR bandı (skorun altında)
 var var_alt := ""
 var var_renk := Color("#8b5cf6")
@@ -394,7 +395,7 @@ func _draw():
 		var br := Rect2(Vector2((size.x - bw) * 0.5, 62 * o), Vector2(bw, 52 * o))
 		draw_rect(br, Color(0.04, 0.05, 0.08, 0.9))
 		draw_rect(Rect2(br.position, Vector2(56 * o, br.size.y)), var_renk)
-		draw_string(_font, br.position + Vector2(8 * o, 33 * o), "VAR", HORIZONTAL_ALIGNMENT_CENTER, 40 * o, int(17 * o), Color.WHITE)
+		draw_string(_font, br.position + Vector2(8 * o, 33 * o), var_kutu, HORIZONTAL_ALIGNMENT_CENTER, 40 * o, int(17 * o), Color.WHITE)
 		draw_string(_font, br.position + Vector2(68 * o, 23 * o), var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color.WHITE)
 		draw_string(_font, br.position + Vector2(68 * o, 42 * o), var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_, Color(1, 1, 1, 0.72))
 	# penaltı atışları tablosu (saha.html penTablo): ekranın üstünde ortada

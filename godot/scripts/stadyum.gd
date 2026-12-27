@@ -94,7 +94,7 @@ var _fig := []
 var _fig_mat: ShaderMaterial
 # Grafik kalitesi: düşükte taraftar figürleri ve kulübe yok (yalnız tribün dokusu); ortada uzak dilimlerde seyrek
 func kalite(q: String):
-	var ac := q != "dusuk"
+	var ac := q != "dusuk"; canli_yayin = ac
 	for o in _oturan: o.visible = ac
 	if ac != figur_acik: figur_acik = ac; if ag and ag.mesh: _figurler(ag.mesh); renk(_r[0], _r[1], _r[2], _r[3])
 	for f in _fig: f.multimesh.visible_instance_count = -1 if q == "yuksek" else int(f.multimesh.instance_count * 0.72)
@@ -196,18 +196,37 @@ func _atlas_ciz():
 
 static func T_yazi(z: Color) -> Color: return Color("#10161d") if z.get_luminance() > 0.45 else Color.WHITE
 
+# DEV EKRANLAR (saha.html _stadEkran): üst şerit takım kodları, skor ve süre; altta maç kamerasının canlı yayını. Yayın KOPYADIR: bir önceki
+# karenin orta bölümü ekrana aktarılır, sahne ikinci kez çizilmez. Düşük kalitede yayın yerine büyük skor yazar.
+var _e_yayin: TextureRect
+var _e_atlas: AtlasTexture
+var _e_buyuk: Label
+var _e_kare := 0
+var canli_yayin := true
 func _ekran_kur():
 	var z := ColorRect.new(); z.color = Color("#0a1220"); z.size = Vector2(512, 320); ekran_vp.add_child(z)
+	_e_yayin = TextureRect.new(); _e_yayin.position = Vector2(0, 64); _e_yayin.size = Vector2(512, 256); _e_yayin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _e_yayin.stretch_mode = TextureRect.STRETCH_SCALE; _e_yayin.visible = false; ekran_vp.add_child(_e_yayin)
 	var u := ColorRect.new(); u.color = Color("#12304a"); u.size = Vector2(512, 64); ekran_vp.add_child(u)
-	var b := T.yazi("CANLI · SAHA", 34, Color.WHITE, T.Y9); b.size = Vector2(512, 64); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(b)
 	for i in 2:
-		var k := T.yazi(_kod[i], 52, Color.WHITE, T.Y9); k.position = Vector2(20 + i * 312, 86); k.size = Vector2(160, 70); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(k); _e_kod.append(k)
-	_e_skor = T.yazi("0 - 0", 96, Color("#ffd76a"), T.Y9); _e_skor.position = Vector2(0, 140); _e_skor.size = Vector2(512, 110); _e_skor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_skor)
-	_e_sure = T.yazi("00:00", 40, Color("#9be15d"), T.Y8); _e_sure.position = Vector2(0, 254); _e_sure.size = Vector2(512, 54); _e_sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_sure)
+		var k := T.yazi(_kod[i], 38, Color.WHITE, T.Y9); k.position = Vector2(8 + i * 246, 0); k.size = Vector2(120, 64); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(k); _e_kod.append(k)
+	_e_skor = T.yazi("0 - 0", 42, Color("#ffd76a"), T.Y9); _e_skor.position = Vector2(126, 0); _e_skor.size = Vector2(130, 64); _e_skor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_skor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_skor)
+	_e_sure = T.yazi("00:00", 36, Color("#9be15d"), T.Y8); _e_sure.position = Vector2(380, 0); _e_sure.size = Vector2(126, 64); _e_sure.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_sure.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_sure)
+	_e_buyuk = T.yazi("0 - 0", 130, Color("#ffd76a"), T.Y9); _e_buyuk.position = Vector2(0, 64); _e_buyuk.size = Vector2(512, 256); _e_buyuk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _e_buyuk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ekran_vp.add_child(_e_buyuk)
 
 func ekran_yaz(skor: String, sure: String):
 	if _e_skor == null or (_e_skor.text == skor and _e_sure.text == sure): return
-	_e_skor.text = skor; _e_sure.text = sure; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_e_skor.text = skor; _e_buyuk.text = skor; _e_sure.text = sure; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _yayin_adim():
+	if _e_yayin == null or ag == null: return
+	var ana := get_parent(); var ac: bool = canli_yayin and "oyun_acik" in ana and (ana.oyun_acik or ana.demo) and not get_viewport().disable_3d
+	if _e_yayin.visible != ac:
+		_e_yayin.visible = ac; _e_buyuk.visible = not ac; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if ac and _e_atlas == null: _e_atlas = AtlasTexture.new(); _e_atlas.atlas = get_viewport().get_texture(); _e_yayin.texture = _e_atlas
+	if not ac: return
+	_e_kare += 1; if _e_kare % 3 != 0: return
+	var b := Vector2(_e_atlas.atlas.get_size()); var g := minf(b.x * 0.52, b.y * 0.62 * 2.0); _e_atlas.region = Rect2((b.x - g) / 2.0, b.y * 0.13, g, g / 2.0)   # göstergelerin dışında kalan orta bölüm
+	ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 # Köşe bayrakları ve ön sıradaki sallanan dev bayraklar
 func _bayraklar():
@@ -265,6 +284,7 @@ func _led_adim(dt: float):
 
 func _process(dt):
 	if not led_dur: _led_adim(dt)
+	_yayin_adim()
 	if _cosku_t > 0.0:
 		_cosku_t -= dt
 		if _cosku_t <= 0.0: _cosku = 0.15; for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)

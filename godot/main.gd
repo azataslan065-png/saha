@@ -1508,6 +1508,7 @@ func _senaryo(ad: String):
 			print("SENARYO serbest tur=%s baraj=%d olay=%s" % [duran_tur, get_meta("baraj", []).size(), olaylar])
 		"ofsayt":    # ev[9] son ikinci savunmacının 4 m önünde; orta saha ona pas verir
 			durum = "oyun"
+			if OS.get_cmdline_user_args().has("--ofs-tekrar"): top.sahip = ev[6]; await get_tree().create_timer(1.8).timeout; durum = "oyun"
 			for i in 11:
 				var q = dep[i]
 				if q.mevki != "K": q.position = Vector3(18.0 - (0.0 if q.mevki == "D" else 6.0), 0, -15.0 + i * 3.0)
@@ -1581,6 +1582,7 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			get_tree().create_timer(9.0).timeout.connect(func(): _olay("yellow", dep[4]); skor[0] += 1; _klip_ekle(1, "Ateş"); _olay("goal", ev[9], {"player2": String(ev[6].ad)}); await get_tree().create_timer(5.5).timeout; devre = 2; sure = 2.0 * HALF - 2.0; durum = "oyun")
 		if a == "--kart-test": get_tree().create_timer(3.0).timeout.connect(func(): skor = [2, 1]; _olay("goal", ev[9]); _olay("pen_goal", ev[8]); _olay("goal", dep[9]); var g: Image = await preload("res://scripts/sonuc_kart.gd").uret(self, sonuc_verisi()); g.save_png("/tmp/sonuc_kart.png"); print("SONUC ", sonuc_verisi()))
 		if a == "--bakim-test": bakim_ek.girdi = true
+		if a == "--ag-ofs-test": get_tree().create_timer(9.0).timeout.connect(func(): if ag_rol == "host": durum = "oyun"; _senaryo("ofsayt"))
 		if a == "--ag-gol-test":   # iki cihaz: değişiklik, kart, gol → konukta bant / ses / kart
 			get_tree().create_timer(13.0).timeout.connect(func():
 				if ag_rol != "host": return
@@ -1965,6 +1967,7 @@ func sure_ayarla(dk: float):
 	dk = clampf(dk, 1.0, 90.0); HALF = dk * 30.0; MAC_DAKIKA_SN = HALF / 45.0
 
 func _mac_sifirla():
+	_ofs_no += 1; if TEK.has("ofs"): TEK = {}; _ofs_cizgi_sil(); hud.var_kutu = "VAR"; hud.var_ekran = false; hud.tekrar_gizle = false; halka.visible = true
 	if mv: mv.sifirla()
 	en_kotu = {1: 0, -1: 0}; gec_gol = false
 	_yon_ayarla(1)
@@ -2238,9 +2241,76 @@ func _ofs_cal(p):
 	_olay("offside", p)
 	ses.duduk(false); ses.olay("ofsayt", p.takim == 1); _s("ofsayt", p)
 	if has_meta("test_ofs"): print("SENARYO OFSAYT CALINDI no=%d" % p.no)
-	var rakip: int = -p.takim
+	var rakip: int = -p.takim; var tk := _ofs_tekrar_hazirla(p)
 	_ofs_temizle()
 	_duran_baslat("serbest", rakip, Vector3(clamp(p.position.x, -SAHA_X + 3, SAHA_X - 3), 0, clamp(p.position.z, -SAHA_Z + 2, SAHA_Z - 2)), true)
+	if not tk.is_empty():
+		_ofs_no += 1; var no := _ofs_no
+		get_tree().create_timer(1.7, false).timeout.connect(func(): if no == _ofs_no and oyun_acik and durum == "duran" and duran_tur == "serbest" and TEK.is_empty() and VAR.is_empty(): _ofs_tekrar_basla(tk))
+
+# OFSAYT POZİSYON TEKRARI (saha.html ofsaytTekrarBasla / tekrarOynat): bayraktan sonra pozisyon yavaş oynar; pasın çıktığı karede her şey
+# 4,6 sn donar, mavi (son ikinci savunmacı) ve kırmızı (hücumcu) çizgi çekilir, fark metre olarak yazılır; kamera önce yan hakem açısı, sonra yakın.
+const OFS_DONDUR := 4.6
+var _ofs_no := 0
+func _ofs_tekrar_hazirla(p) -> Dictionary:
+	if not bool(ayarlar.al("tekrar", true)) or ant_tur != "" or demo or _kayit.size() < 30: return {}
+	var sn = null
+	for i in range(_ofs_anlar.size() - 1, -1, -1): if _ofs_anlar[i].takim == p.takim: sn = _ofs_anlar[i]; break
+	if sn == null: return {}
+	var e = null; var sz := 0.0
+	for x in sn.poz:
+		if x[0] == p: e = x
+		if x[0] == sn.savunan: sz = x[2]
+	if e == null: return {}
+	var pi: int = oyuncular.find(p); var en := -1; var ed := 1e9
+	for k in _kayit.size():
+		var f: Dictionary = _kayit[k]; var m: float = Vector2(f.t.x - sn.top.x, f.t.z - sn.top.z).length() + Vector2(f.p[pi * 3] - e[1], f.p[pi * 3 + 1] - e[2]).length()
+		if m < ed: ed = m; en = k
+	if en < 0 or ed > 3.0: en = maxi(0, _kayit.size() - 40)
+	var bas := maxi(0, en - 50)
+	return {"veri": _kayit.slice(bas), "dur_kare": float(en - bas), "sav_x": sn.cizgi * sn.d, "atk_x": e[1], "atk_z": e[2], "sav_z": sz, "d": sn.d, "fark": e[1] * sn.d - sn.cizgi, "ad": String(p.ad).split(" ")[-1] if String(p.ad) != "" else "hücumcu", "takim": p.takim}
+func _ofs_tekrar_basla(T: Dictionary):
+	var geri := oyuncular.map(func(q): return [q.position, q.rotation.y, q.hiz]); var hk := ([hakem] + yan_hakemler).filter(func(x): return x != null)
+	TEK = {"kf": 0.0, "bas": 0.0, "bekle": true, "kam": [kamera.position, top.position], "ofs": T, "dur": 0.0, "geri": geri, "top": [top.position, top.hiz, top.sahip], "sure": durum_sure, "kayit": _kayit, "hk": hk.map(func(x): return [x, x.position, x.rotation.y])}
+	set_meta("gol_yiyen", T.takim)   # tekrarı serbest vuruşu kazanan taraf geçebilir
+	_kayit = T.veri; durum = "tekrar"; hud.tekrar_gizle = true; hud.pas_bas = false; hud.sut_birakti = -1.0
+	if has_meta("test_ofs"): print("SENARYO OFSAYT TEKRARI kare=%d dur=%d fark=%.2f" % [T.veri.size(), T.dur_kare, T.fark])
+	var r: Array = _boya_renk[-T.takim]
+	gecis().oynat(r[0], r[1], func():
+		if durum == "tekrar" and TEK.has("ofs"): TEK.bekle = false; hud.ekran_etiket = "TEKRAR"; hud.var_ekran = true; halka.visible = false; _tekrar_dugme(true))
+func _ofs_kamera(T: Dictionary, dur: float, dt: float) -> Array:
+	var lx: float = (T.sav_x + T.atk_x) / 2.0; var sz: float = signf(T.atk_z) if T.atk_z != 0.0 else 1.0; var yakin := dur > 2.0 and dur < OFS_DONDUR + 0.4
+	var hp := Vector3(lx, 3.4, T.atk_z - sz * 9.0) if yakin else Vector3(lx - T.d * 1.5, 11.0, -sz * (SAHA_Z + 9.0)); var hl := Vector3(lx, 0.7, T.atk_z) if yakin else Vector3(lx, 0.5, T.atk_z * 0.4)
+	if not TEK.has("ok"): TEK["ok"] = [hp, hl]
+	var k := minf(1.0, dt * 2.6); TEK.ok = [TEK.ok[0].lerp(hp, k), TEK.ok[1].lerp(hl, k)]
+	return [TEK.ok[0], TEK.ok[1], 42.0]
+func _ofs_cizgiler(T: Dictionary):
+	for c in _var_cizgi: c.queue_free()
+	_var_cizgi = [_cizgi(T.sav_x, Color("#2ec4ff")), _cizgi(T.atk_x, Color("#ff3b3b"))]
+	for x in [[T.atk_x, T.atk_z, Color("#ff3b3b")], [T.sav_x, T.sav_z, Color("#2ec4ff")]]:
+		var m := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.55; tm.outer_radius = 0.72; tm.rings = 28; m.mesh = tm; m.scale.y = 0.05; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = x[2]; m.material_override = mt
+		m.position = Vector3(x[0], 0.05, x[1]); add_child(m); _var_cizgi.append(m)
+func _ofs_cizgi_sil():
+	for c in _var_cizgi: c.queue_free()
+	_var_cizgi = []
+func _ofs_tekrar_adim(dt: float):
+	var T: Dictionary = TEK.ofs; var onceki := int(TEK.kf) if TEK.has("bir") else -1; TEK["bir"] = true; var gec: bool = TEK.get("gec", false)
+	if ag_rol == "host" and int(T.takim) == 1 and _uzak.get("c") is Dictionary and _uzak_yeni(_uzak.c, "tgec") > 0: gec = true
+	if TEK.kf >= T.dur_kare and TEK.dur < OFS_DONDUR:
+		if TEK.dur == 0.0: _ofs_cizgiler(T); hud.var_kutu = ""; hud.var_bant = "OFSAYT"; hud.var_alt = ("Fark %.2f m · %s önde" % [maxf(0.05, T.fark), T.ad]).replace(".", ","); hud.var_renk = Color("#d8443a")
+		TEK.dur += dt; TEK.kf = T.dur_kare; if onceki != int(TEK.kf) or TEK.dur <= dt: _kayit_kare(TEK.kf, onceki, 0.0)
+	else: TEK.kf = minf(TEK.kf + dt * KAYIT_HZ * 0.55, _kayit.size() - 1.0); _kayit_kare(TEK.kf, onceki, 0.55)
+	TEK.kam = _ofs_kamera(T, TEK.dur, dt)
+	if TEK.kf >= _kayit.size() - 1 or gec:
+		TEK["bitiyor"] = true; _tekrar_dugme(false); var r: Array = _boya_renk[-T.takim]
+		gecis().oynat(r[0], r[1], func(): if durum == "tekrar" and TEK.has("ofs"): _ofs_tekrar_bitir())
+func _ofs_tekrar_bitir():   # oyuncular serbest vuruş düzenine döner
+	var E := TEK; _ofs_cizgi_sil(); _kayit = E.kayit; TEK = {}; hud.var_kutu = "VAR"; hud.var_bant = ""; hud.var_alt = ""; hud.var_ekran = false; hud.tekrar_gizle = false; hud.ekran_etiket = "VAR · TEKRAR"; hud.pas_bas = false; hud.sut_birakti = -1.0; halka.visible = true
+	for i in mini(oyuncular.size(), E.geri.size()): var q = oyuncular[i]; q.an_birak(); q.visible = not q.dis; q.position = E.geri[i][0]; q.rotation.y = E.geri[i][1]; q.hiz = E.geri[i][2]
+	for x in E.hk: x[0].position = x[1]; x[0].rotation.y = x[2]
+	top.position = E.top[0]; top.hiz = E.top[1]; top.sahip = E.top[2]; durum = "duran"; durum_sure = E.sure
+	kamera.position = Vector3(clampf(top.position.x, -46, 46), 14.5, 39.0); _kam_hedef = Vector3(kamera.position.x, 0, -2); kamera.fov = 29.0
+	if has_meta("test_ofs"): print("SENARYO OFSAYT TEKRARI BITTI durum=%s atici=%s" % [durum, duran_oyuncu != null])
 
 # Her karede topa son dokunanı izler: ofsayt, dolaylı serbest vuruş ve asist için (saha.html topaDokundu)
 func _dokunus_izle():
@@ -4066,7 +4136,7 @@ func _tekrar_dugme(goster: bool):
 	var atan: int = _konuk_golcu if ag_rol == "konuk" else -int(get_meta("gol_yiyen", -1))
 	var gecer: bool = ag_rol == "" or (atan == 1) == (ag_rol == "host")
 	_tek_gec.visible = gecer; _tek_kart.get_parent().visible = ag_rol != ""
-	_tek_kart.text = ("Tekrarı geçebilirsin" if gecer else "Rakip izliyor · tekrarı golü atan taraf geçebilir")
+	_tek_kart.text = ("Tekrarı geçebilirsin" if gecer else ("Rakip izliyor · tekrarı serbest vuruşu kazanan taraf geçebilir" if TEK.has("ofs") else "Rakip izliyor · tekrarı golü atan taraf geçebilir"))
 	_tek_kat.visible = true
 
 func _gol_tekrar_basla() -> bool:
@@ -4101,6 +4171,7 @@ func _tekrar_aci(u: float, xs: float, zs: float, b: Vector3) -> Array:
 
 func _gol_tekrar_adim(dt: float):
 	if TEK.get("bekle", false) or TEK.get("bitiyor", false): return
+	if TEK.has("ofs"): _ofs_tekrar_adim(dt); return
 	var onceki := int(TEK.kf) if TEK.has("bir") else -1
 	TEK["bir"] = true
 	TEK.kf = minf(TEK.kf + dt * KAYIT_HZ * 0.4, _kayit.size() - 1.0)
@@ -4773,10 +4844,11 @@ func _ag_host_adim(dt: float):
 		"gk": gk,
 		"lb": [1 if _baski_kosulu(kontrol2) else 0, 1 if (kontrol2 and top.sahip == kontrol2) else 0, 1 if _kaleci_cik_kosulu(-1) else 0, 1 if (top.sahip != null and top.sahip.takim == -1) else 0, int(round(kontrol2.kond)) if kontrol2 else 100, 1 if kontrol2 and kontrol2.kond < 20.0 else 0],
 		"vg": 1 if VAR.get("faz", "") == "gecis" else 0,
-		"vb": {"b": hud.var_bant, "a": hud.var_alt, "c": "#" + hud.var_renk.to_html(false), "e": "VAR"} if hud.var_bant != "" else 0,
+		"vb": {"b": hud.var_bant, "a": hud.var_alt, "c": "#" + hud.var_renk.to_html(false), "e": hud.var_kutu} if hud.var_bant != "" else 0,
 		"hv": _hava_aktif(),
 		"msj": hud.mesaj if hud.mesaj_sure > 0.0 else "",
 	}
+	if durum == "tekrar" and TEK.has("ofs"): var oT: Dictionary = TEK.ofs; p["of"] = [_y2(oT.sav_x), _y2(oT.atk_x), _y2(oT.atk_z), _y2(oT.sav_z), oT.d, 1 if TEK.dur > 0.0 else 0, _y2(TEK.dur)]
 	if tr:   # tören: konuk aynı kamerayı ve kadro kartını görür
 		var kb: Vector3 = -kamera.global_transform.basis.z; var kp: Vector3 = kamera.position
 		p["tr"] = {"k": [_y2(kp.x), _y2(kp.y), _y2(kp.z), snappedf(kb.x, 0.001), snappedf(kb.y, 0.001), snappedf(kb.z, 0.001), _y2(kamera.fov)], "ka": toren.kart_takim, "ks": 1 if toren._kes else 0}
@@ -4916,10 +4988,17 @@ func _konuk_adim(dt: float):
 			halka.visible = not tk; _tekrar_dugme(tk); hud.var_ekran = tk; hud.tekrar_gizle = tk; hud.ekran_etiket = "TEKRAR" if tk else "VAR · TEKRAR"
 			TEK = {"kam": [kamera.position, top.position], "xs": sign(top.position.x) if absf(top.position.x) > 0.01 else 1.0, "zs": sign(top.position.z) if absf(top.position.z) > 0.01 else 1.0} if tk else {}
 			if not tk: kamera.position = Vector3(0, 14.5, 39.0); _kam_hedef = Vector3(0, 0, -2); kamera.fov = 29.0)
-	if tk and TEK.has("xs"): TEK.kam = _tekrar_aci(float(S.get("tu", 0.0)), TEK.xs, TEK.zs, top.position)
+	var of = S.get("of")
+	if tk and TEK.has("xs") and of is Array and of.size() >= 7:   # ofsayt tekrarı: aynı çizgiler ve açılar
+		var oT := {"sav_x": float(of[0]), "atk_x": float(of[1]), "atk_z": float(of[2]), "sav_z": float(of[3]), "d": float(of[4])}
+		if int(of[5]) == 1 and not TEK.has("ciz"): TEK["ciz"] = true; _ofs_cizgiler(oT); set_meta("konuk_ofs", true)
+		TEK.kam = _ofs_kamera(oT, float(of[6]), dt)
+	elif has_meta("konuk_ofs"): remove_meta("konuk_ofs"); _ofs_cizgi_sil()
+	if tk and TEK.has("xs") and not (of is Array): TEK.kam = _tekrar_aci(float(S.get("tu", 0.0)), TEK.xs, TEK.zs, top.position)
 	_konuk_hava(String(S.get("hv", "")))
 	var vb = S.get("vb")
 	hud.var_bant = String(vb.get("b", "")) if vb is Dictionary else ""; hud.var_alt = String(vb.get("a", "")) if vb is Dictionary else ""
+	hud.var_kutu = String(vb.get("e", "VAR")) if vb is Dictionary else "VAR"
 	if vb is Dictionary and String(vb.get("c", "")) != "": hud.var_renk = Color(String(vb.c))
 	var msj := String(S.get("msj", ""))
 	if msj != "" and msj != _ag_duran_imza: _ag_duran_imza = msj; hud.goster(msj, 1.4)
