@@ -904,7 +904,9 @@ func _satir(metin: String, alt: String, rozet: String, dugme: String, f: Callabl
 		p.mouse_filter = MOUSE_FILTER_PASS
 		p.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-				if e.pressed: p.set_meta("bas", e.global_position)
+				if e.pressed:   # satırdaki düğmeye basılınca oyuncu bilgisi de açılmasın (iki pencere üst üste geliyordu)
+					p.remove_meta("bas") if p.has_meta("bas") else null
+					if not p.find_children("*", "Button", true, false).any(func(d): return d.get_global_rect().grow(4).has_point(e.global_position)): p.set_meta("bas", e.global_position)
 				elif p.has_meta("bas") and e.global_position.distance_to(p.get_meta("bas")) < 12.0: p.remove_meta("bas"); get_tree().call_group("ses", "tus"); _oyuncu_detay(ekst.id))
 	if ars:
 		var ap := PanelContainer.new(); ap.add_theme_stylebox_override("panel", T.kutu(Color("#ffd84a", 0.16), 7, Color(0, 0, 0, 0), 9, 1)); var ai := HBoxContainer.new(); ai.add_theme_constant_override("separation", 5); ap.add_child(ai); ai.add_child(T.ikon("terazi", 15, Color("#f2c230"))); ai.add_child(T.yazi("Açık artırma", 16, Color("#f2c230"), T.Y8)); uh.add_child(ap)
@@ -1008,7 +1010,7 @@ func _al_sor(id: String):
 		["Takıma katılınca değeri", "%s SL (-%d)" % [_binlik(int(max(0.0, fiyat - kayip))), int(min(kayip, fiyat))]], ["Bakiyen (imzadan sonra)", "%s SL" % _binlik(int(para - fiyat))],
 		["Oynadığı maç", ("%d maç" % int(o.macSayisi)) if float(o.get("macSayisi", 0)) > 0 else "henüz yok"]],
 		"Değeri, takımında oynadıkça performansına göre yükselir ya da düşer. Bu oyuncuyla sözleşme imzalansın mı?", "Evet")
-	if ok: await _islem(veri.satin_al(id))
+	if ok: await _islem(veri.satin_al.bind(id))
 
 func _tr_sat(l: VBoxContainer):
 	var H: Dictionary = veri.havuz; var P: String = veri.profil
@@ -1055,7 +1057,7 @@ func _teklif_sor(id: String):
 	sp.custom_minimum_size = Vector2(0, 42); ek.add_child(sp)
 	var ok: bool = await _onay("⚖ Açık artırma · " + String(o.get("ad", "")), [["En az teklif", "%s SL" % _binlik(int(mn))], ["Kalan süre", veri.artirma_kalan(o)], ["Bakiyen", "%s SL" % _binlik(int(para))]],
 		"Süre bitince en yüksek teklifi veren oyuncuyu alır; bedel o an bakiyesinden düşer.", "Teklif ver", false, ek)
-	if ok: await _islem(veri.artirma_teklif(id, sp.value))
+	if ok: await _islem(veri.artirma_teklif.bind(id, sp.value))
 
 func _sure_bicim(ms: float) -> String:
 	var sn := int(max(0.0, ms) / 1000.0)
@@ -1068,22 +1070,23 @@ func _sat_sor(id: String):
 		var ilk: bool = veri.kadro_ham().ilk11.has(id)
 		if await _onay("Kadrodan çıkar · " + String(o.get("ad", "")), [["Değer", "0 SL (başlangıç kadrosu)"]],
 			"Başlangıç kadrosundan geldiği için SL kazandırmaz. İşlem anında yapılır, geri alınamaz." + (" Oyuncu ilk 11'inde: yeri boş kalır." if ilk else ""), "Çıkar", true):
-			await _islem(veri.baslangic_cikar(id))
+			await _islem(veri.baslangic_cikar.bind(id))
 		return
 	var f: int = veri.satis_degeri(o)
 	if await _onay("Satışa çıkar · " + String(o.get("ad", "")), [["Kadrodaki yeri", _kadro_yeri(id)[0]], ["Satış değeri", "%s SL" % _binlik(f)], ["Alış fiyatı", "%s SL" % _binlik(int(o.get("alisFiyat", 0)))],
 		["Oynadığı maç", ("%d maç" % int(o.macSayisi)) if float(o.get("macSayisi", 0)) > 0 else "hiç oynamadı"]], "1 saat içinde satılır; o süre içinde iptal edebilirsin.%s Bu oyuncu satışa çıkarılsın mı?" % (("\n%s: %s\n" % [_kadro_yeri(id)[0], _kadro_yeri(id)[2]]) if _kadro_yeri(id)[2] != "" else ""), "Satışa çıkar"):
-		await _islem(veri.satisa_cikar(id))
+		await _islem(veri.satisa_cikar.bind(id))
 
-func _iptal(id: String): await _islem(veri.satis_iptal(id))
+func _iptal(id: String): await _islem(veri.satis_iptal.bind(id))
 
-func _islem(s) -> void:
+func _islem(s: Callable) -> void:   # işlev bağlanarak verilir: çağrılmış hâli verilince Godot sonucu beklemeden keser, liste yenilenmezdi
 	_mesgul = true
 	if _bilgi: _bilgi.text = "İşleniyor…"
-	var r: Dictionary = await s
+	var r: Dictionary = await s.call()
 	_mesgul = false
 	tazele()
 	if _bilgi: _bilgi.text = r.mesaj
+	_bildir(String(r.mesaj))   # sonuç listenin altında kalıp görünmüyordu
 
 func _tr_piyasa(l: VBoxContainer):
 	if Time.get_unix_time_from_system() - _piyasa_ts > 20.0:

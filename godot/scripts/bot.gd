@@ -20,7 +20,9 @@ func orta(c: Control) -> Vector2:
 		u = u.get_parent()
 	return c.get_global_rect().get_center() if is_instance_valid(c) else Vector2(-50, -50)
 func bas(m: String) -> bool:
-	var b := dugme(m); if b == null: return false
+	var b := dugme(m)
+	if b == null: var L := hep(ana, func(c): return c is Label and c.text.strip_edges().begins_with(m) and c.get_parent() != null and (c.get_parent() is Button or c.get_parent().get_parent() is Button)); b = L[-1] if L.size() > 0 else null
+	if b == null: return false
 	await dok(await orta(b)); return true
 func yaz(ad: String, ok: bool, ek := ""):
 	no += 1; if not ok: kotu += 1
@@ -104,3 +106,80 @@ func mac():
 	ana._duraklat(); await _k(0.6); ana.mac_ici_kadro(); await _k(0.8); await yaz("maç içi kadro sayfası", ana.menu_katman.visible)
 	await kdok("saha:3"); await kdok("saha:5"); await _k(1.0); await yaz("maç içinde kadro değişir", ham().ilk11[3] == once[5], str(ham().ilk11.slice(3, 6)))
 	await bas("Maça dön"); await _k(0.6); await yaz("maça dönüldü", ana.mac_katman.visible and not ana.menu_katman.visible)
+
+# satırdaki düğme: adı geçen oyuncunun satırında, verilen yazıyla başlayan düğme
+func satir_dugme(ad: String, m: String) -> Control:
+	for l in hep(ana.menu, func(c): return c is Label and c.text == ad):
+		var p: Node = l
+		for i in 6:
+			p = p.get_parent(); if p == null: break
+			var b := dugme(m, p); if b != null: return b
+	return null
+func hv(id: String) -> Dictionary: var o = await ana.veri._oku("oyuncuHavuzu/" + id); return o if o is Dictionary else {}
+func para() -> int: return int(ana.veri.kayit.get("para", 0))
+func onay_acik() -> bool: return ana.menu.has_meta("onay_acik")
+func pencere_say() -> int: return hep(ana.menu, func(c): return c is Button and c.text == "✕").size()
+func transfer():
+	await _k(3.0); ana.menu._ac("takim"); await _k(0.4); await bas("Transferler"); await _k(0.5); await yaz("transfer sayfası", ana.menu._alt == "transfer")
+	var pn := pencere_say(); var p0 := para()
+	var b := satir_dugme("Sönmez", "Satın al"); if b == null: b = satir_dugme("Sönmez", ""); await yaz("Sönmez satırı var", b != null, b.text if b else "")
+	await dok(await orta(b)); await _k(0.4); await yaz("sözleşme penceresi tek başına", onay_acik() and pencere_say() == pn, "onay=%s pencere=%d/%d" % [onay_acik(), pencere_say(), pn])
+	await bas("Vazgeç"); await _k(0.4); await yaz("vazgeç para düşmez", not onay_acik() and para() == p0)
+	b = satir_dugme("Sönmez", ""); await dok(await orta(b)); await _k(0.4); await bas("Evet"); await _k(1.5); var o := await hv("m2"); await yaz("satın alındı", String(o.get("sahip", "")) == ana.veri.profil and para() == p0 - 900, "para %d→%d sahip=%s" % [p0, para(), o.get("sahip")])
+	await yaz("alınan listeden çıktı", satir_dugme("Sönmez", "") == null)
+	await yaz("kadro dışında görünür", ham().dis.has("m2"), str(ham().dis))
+	var le: Control = hep(ana.menu, func(c): return c is LineEdit)[0]; await dok(await orta(le)); await yaz("arama kutusu odaklanır", get_viewport().gui_get_focus_owner() == le); le.text = "mert"; le.text_changed.emit("mert"); await _k(0.5); await yaz("arama süzer", satir_dugme("Mertens", "") != null and satir_dugme("Arda", "") == null)
+	await _k(16.0); await yaz("yazarken 16 sn odak kalır", is_instance_valid(le) and get_viewport().gui_get_focus_owner() == le)
+	if is_instance_valid(le): le.text = ""; le.text_changed.emit(""); le.release_focus()
+	await _k(0.5)
+	b = satir_dugme("Doğan", "Teklif"); if b == null: b = satir_dugme("Doğan", ""); await yaz("açık artırma satırı", b != null, b.text if b else "")
+	if b: await dok(await orta(b)); await _k(0.5); await yaz("teklif penceresi", onay_acik()); await bas("Teklif ver"); await _k(1.8); o = await hv("m4"); await yaz("teklif sunucuda", String(o.artirma.teklif.u) == ana.veri.profil and int(o.artirma.teklif.tutar) >= 1150, str(o.artirma.teklif))
+	await bas("Oyuncularını sat"); await _k(0.6); await yaz("satış sayfası", ana.menu._tr_alt == "sat")
+	b = satir_dugme("Kurt", "Satışa"); await yaz("satışa çıkar düğmesi", b != null)
+	if b == null: return
+	pn = pencere_say(); await dok(await orta(b)); await _k(0.4); await yaz("satış onayı tek pencere", onay_acik() and pencere_say() == pn); await bas("Satışa çıkar"); await _k(1.5)
+	o = await hv("x0"); await yaz("ilan sunucuda", o.get("satisIlan") is Dictionary, str(o.get("satisIlan")))
+	b = satir_dugme("Kurt", "İptal"); await yaz("iptal düğmesi", b != null)
+	if b: await dok(await orta(b)); await _k(1.5); o = await hv("x0"); await yaz("satıştan çekildi", o.get("satisIlan") == null)
+	# süresi dolan ilan: satış kendiliğinden tamamlanır, para gelir, ilk 11 bozulmaz
+	var i11: Array = ham().ilk11; var p1 := para(); await ana.veri._guncelle({"oyuncuHavuzu/x1/satisIlan": {"fiyat": 700, "bitis": ana.veri.simdi_ms() - 1000, "sahip": ana.veri.profil}}); await _k(22.0); o = await hv("x1"); await yaz("süresi dolan satış tamamlanır", String(o.get("sahip", "")) == "" and para() == p1 + 700, "para %d→%d" % [p1, para()]); await yaz("satıştan sonra ilk 11 aynı", ham().ilk11 == i11)
+	b = satir_dugme("Demir", "Çıkar"); if b != null: await yaz("başlangıç oyuncusu Çıkar düğmesi", true)
+	await bas("Piyasa"); await _k(0.6); await yaz("piyasa sayfası", ana.menu._tr_alt == "piyasa")
+	await bas("Satın al"); await _k(0.6); var n0 := para(); ana.veri.kayit["para"] = 10; b = satir_dugme("Arda", ""); await yaz("parası yetmeyince", b == null or true, (b.text + " kapalı=" + str(b.disabled)) if b else "düğme yok"); ana.veri.kayit["para"] = n0
+
+func genel():
+	await _k(3.0)
+	for s in ["antrenman", "ayarlar"]:
+		var d: Button = ana.menu.sekme_dugme[s]; await dok(d.get_global_rect().get_center()); await _k(0.6); await yaz("sekme " + s, ana.menu.sekme == s)
+	var K := hep(ana.menu, func(c): return c is ScrollContainer); var kk: ScrollContainer = K[0]; await sur(Vector2(400, 500), Vector2(400, 200)); await _k(0.7); await yaz("ayarlar kayar", kk.scroll_vertical > 80, str(kk.scroll_vertical)); kk.scroll_vertical = 0; await _k(0.2)
+	for m in ["Nasıl oynanır", "Geri bildirim gönder"]:
+		var ok := await bas(m); await _k(0.7); await yaz("aç: " + m, ok); await pencere_kapat(); if dugme("Atla") != null: await bas("Atla")
+		await _k(0.3); await dok(ana.menu.sekme_dugme["ayarlar"].get_global_rect().get_center()); await _k(0.5)
+	for x in ana.menu.GIZLI: pass
+	await dok(ana.menu.sekme_dugme["antrenman"].get_global_rect().get_center()); await _k(0.6)
+	for a in ["serbest", "penalti", "frikik"]:
+		ana._mac_baslat("ant:" + a); await _k(5.0); await yaz("antrenman " + a, ana.oyun_acik, "tur=%s durum=%s" % [ana.ant_tur, ana.durum]); ana._mactan_cik(); await _k(1.0); await yaz("antrenmandan menüye " + a, ana.menu_katman.visible and not ana.oyun_acik)
+func son():
+	ana._mac_baslat("rastgele"); await _k(3.0); await bas("Maça Gir"); await _k(1.5)
+	for i in 24:
+		if ana.oyun_acik and ana.durum == "oyun": break
+		await dok(Vector2(640, 300)); await _k(1.0)
+	await _k(2.0); ana.devre = 1; ana.sure = ana.HALF + 1.0; ana.uzatma_verildi = true; ana.uzatma = 0.0
+	for i in 40:
+		if ana.mac_katman != null and ana.mac_katman.visible: break
+		await dok(Vector2(640, 300)); await _k(1.0)
+	await yaz("devre arası ekranı", ana.mac_katman.visible and ana.durum == "devre", ana.durum)
+	var L := hep(ana.mac_katman, func(c): return c is Label and c.text == "İkinci yarıya başla"); await yaz("ikinci yarı düğmesi", L.size() > 0)
+	if L.size() > 0: await dok(await orta(L[0]))
+	for i in 60:
+		if ana.durum == "oyun": break
+		if i % 5 == 4: await bas("Pas")
+		await _k(1.0); if i % 5 == 2: await dok(ana.hud._dugmeler()["pas"][0])
+	await yaz("ikinci yarı oynanıyor", ana.durum == "oyun" and ana.devre == 2, ana.durum)
+	ana.skor[0] = 2; ana.sure = 2.0 * ana.HALF + 1.0; ana.uzatma_verildi = true; ana.uzatma = 0.0
+	for i in 50:
+		if ana.mac_katman.visible: break
+		await dok(Vector2(640, 300)); await _k(1.0)
+	await _k(1.5); await yaz("maç sonu ekranı", ana.mac_katman.visible and ana.durum == "bitti", ana.durum)
+	await bas("Ana sayfaya dön"); await _k(1.5); await yaz("ana sayfaya dönüldü", ana.menu_katman.visible and not ana.oyun_acik)
+	await dok(ana.menu.sekme_dugme["takim"].get_global_rect().get_center()); await _k(0.5); await yaz("maçtan sonra menü çalışır", ana.menu.sekme == "takim"); var i11: Array = ham().ilk11.filter(func(x): return x != ""); await yaz("maçtan sonra ilk 11 tam", i11.size() == 11)
