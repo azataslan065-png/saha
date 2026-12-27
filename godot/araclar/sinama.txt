@@ -1,1 +1,2 @@
 3
+2026-12-27 adım 21: pil/ağ uyarısı, dosya seçici, geri tuşu
