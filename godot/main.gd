@@ -113,7 +113,7 @@ func _ready():
 	hud = Hud.new(); hud.ana = self; cl.add_child(hud)
 	_mac_sifirla()
 	_baslama_vurusu(-1)
-	veri = Veri.new(); veri.name = "Veri"; add_child(veri)
+	veri = Veri.new(); veri.name = "Veri"; veri.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(veri)
 	ses = Ses.new(); ses.name = "Ses"; add_child(ses); ses.kur(veri, ayarlar)
 	ayarlar.degisti.connect(func(_k, _v): ses.ayar_uygula(); ses.muzik_denetle())
 	if demo: ses.mac_ortami(true)
@@ -1585,7 +1585,7 @@ func _klip_test():
 		if a.begins_with("--klip-ses="):   # yerel ses sunucusu: kayıt listesi + ogg kopyalar
 			ses.kayit_liste = JSON.parse_string(FileAccess.get_file_as_string(a.substr(11))).klipler
 			for k in ses.kayit_liste: ses.ogg[("kayit/" + String(k.d)).sha1_text().substr(0, 20)] = {"u": "http://127.0.0.1:8899/" + String(k.d).get_basename() + ".ogg"}
-	await get_tree().create_timer(7.0).timeout; skor[0] += 1; hud_tabela(); _klip_ekle(1, "Azat Aslan"); _olay("goal", ev[9]); var gt := Time.get_ticks_msec(); await get_tree().create_timer(6.0).timeout; mv.bekleyen = []; mv._ozet_al("gol", "Ateş", 1, gt)   # ağır çizimde gerçek zaman kayar: kayıt elle alınır
+	set_meta("klip_ses_dok", true); await get_tree().create_timer(5.5).timeout; _s("sut", ev[9]); await get_tree().create_timer(1.5).timeout; _s("gol", ev[9], {"fark": 1}); skor[0] += 1; hud_tabela(); _klip_ekle(1, "Azat Aslan"); _olay("goal", ev[9]); var gt := Time.get_ticks_msec(); await get_tree().create_timer(6.0).timeout; mv.bekleyen = []; mv._ozet_al("gol", "Ateş", 1, gt)   # ağır çizimde gerçek zaman kayar: kayıt elle alınır
 	var ad: String = await klip().kaydet(klipler[-1], func(_x): pass); print("KLIPTEST ", ad); await _medya_test(ad); get_tree().quit()
 func _medya_test(ad: String):   # kaydedilen klip geri çözülür: çözücü ve kodlayıcı birlikte sınanır
 	for d in [OS.get_system_dir(OS.SYSTEM_DIR_MOVIES), OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS), OS.get_user_data_dir()]:
@@ -5302,7 +5302,7 @@ var _kayit_yapildi := false
 
 func _mac_sonu_kayit():
 	_aktif_oda_sil()
-	if _kayit_yapildi or demo or ant_tur != "" or String(get_meta("kur_ant", "")) != "": return
+	if _kayit_yapildi or demo or ant_tur != "" or String(get_meta("mac_tur", "")) == "serbest" or String(get_meta("kur_ant", "")) != "": return
 	_kayit_yapildi = true
 	var ag := ag_rol != ""
 	var benim_ev: bool = oda_sahibim if ag else true          # ev = oda sahibinin takımı (yerelde her zaman ben)

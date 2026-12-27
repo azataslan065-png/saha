@@ -42,7 +42,8 @@ EKSİKLER (27 Ara denetimi): giriş, modeller, menü ve maç eksikleri TAŞINDI.
 - Sınama: --lig-gir + --mv-test (iki cihaz), --kol-test, --no-test, --ek=<ekran>, --son-test, --ag-ekran-test, --klip-test.
 - KÖKTE BİLEREK OLMAYAN: leagues/{lig}/maintenance (yok sayılır), sw-* gizli düğmeler, mod 'iki' (yalnız online).
 - İzleyici sayfaları (?izle=1, ?ozet=1, ?var=) Puan Tablosu çerçevesinde açılır; canlı Godot'ya geçse de web'de saha.html kalmalı.
-- Gemini denetimi: 1. tur RET (4 bölüm), 2. tur saha/cevap/*-tur2.md; paket: araclar/gemini/. ONAY gelmeden "tamam" denmez.
+- Gemini denetimi: 1. ve 2. tur RET (4 bölüm); 2. turun maddeleri adım 21a-21f ile yapıldı, 3. tur saha/cevap/*-tur3.md; paket: araclar/gemini/. ONAY gelmeden "tamam" denmez.
+- Tartışma odası: ortak-oyun deposu issue #2 "Tartışma: SAHA"; araclar/gemini/gem_sor.sh "<metin>" ile Gemini 30 sn'de cevaplar. AZAT'ın "[KARAR]" mesajları iş listesidir.
 - Yönetici özel görünümü olan oyuncular eski modelle kalır (ayarlar o ağ üzerinde hesaplanıyor).
 Adım 16: özel oyuncu görünümü (ozel.gd, ozel_deform.gd), video okuma/yazma (medya.gd: Android'de MediaMetadataRetriever/MediaCodec, bilgisayarda ffmpeg), gol klibi (klip.gd), bant gol animasyonu (led_gol.gd), Arkadaş (arkadas.gd, arkadas_sayfa.gd), rövanş. Sanal Android sınaması: godot-sinama.yml (araclar/sinama.txt sayısını artırıp gönder), sonuç release godot-sinama/sinama.tgz.
 Adım 15 (25 Ara): açılış videosu (acilis.tscn), SAHA simgesi, giriş→menü parlaması, kaydırma (--kaydir-test), tünel/kulübe +z (kamera tarafı), tekrar geçişi (scripts/gecis.gd, 6 tasarım, --gecis=N; AZAT 5'i seçti: PES 2019 havasında altıgen süpürme, TIP=5; logo ve yazı YOK), Tekrarı Geç, top toplayıcılar, üç bölmeli VAR yayını, çevrimiçi maç öncesi + törenler, maça geri dönüş (--geri-don; iki örnekte XDG_DATA_HOME ayrı olmalı).

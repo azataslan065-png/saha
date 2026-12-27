@@ -168,6 +168,7 @@ var yazici: Yazici
 var _veri: Node
 
 func kur(veri_dugumu: Node):
+	process_mode = Node.PROCESS_MODE_ALWAYS   # duraklatılmış maçta da dinler (bakım, zorunlu güncelleme)
 	_veri = veri_dugumu
 	yazici = Yazici.new(); add_child(yazici)
 	yazici.baslat(_veri.DB)

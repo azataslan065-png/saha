@@ -165,10 +165,10 @@ func _pencere(takim: int, ts: int) -> Array:   # _ozetPencere: pozisyonun başı
 		if _sicrama(tampon[q], tampon[q - 1]): son = q - 1; break
 	return [bas, son] if son - bas >= 8 else []
 func ozet(tur: String, metin: String, gecikme: float, takim: int):
-	var ts := Time.get_ticks_msec(); var al := func(): _ozet_al(tur, metin, takim, ts)
+	var ts := Time.get_ticks_msec(); var dk0: int = ana.mac_dakika(); var al := func(): _ozet_al(tur, metin, takim, ts, dk0)
 	if gecikme > 0.0: bekleyen.append([ts + int(gecikme * 1000.0), al]); bekleyen.sort_custom(func(a, b): return a[0] < b[0])
 	else: al.call()
-func _ozet_al(tur: String, metin: String, takim: int, ts: int):
+func _ozet_al(tur: String, metin: String, takim: int, ts: int, dk0 := -1):
 	var p := _pencere(takim, ts); if p.is_empty(): return
 	var s := Time.get_ticks_msec(); if tur == "firsat" and anlar.any(func(x): return s - x.ts < 2600): return
 	if tur != "firsat":
@@ -183,7 +183,7 @@ func _ozet_al(tur: String, metin: String, takim: int, ts: int):
 		return k / 10.0
 	var sz: Array = ana.ses.soz_gunluk.filter(func(c): return c.ts >= t0 - 200 and c.ts <= t1 + 600).map(func(c): return {"t": idx.call(c.ts), "r": c.r, "m": c.m}); sz.sort_custom(func(a, b): return a.t < b.t)
 	var ss: Array = ana.ses.ses_gunluk.filter(func(c): return c.ts >= t0 - 100 and c.ts <= t1 + 100).slice(-160).map(func(c): return [idx.call(c.ts), c.k, c.a, c.b])
-	var bh: bool = ana.lig_fk == null or bool(ana.lig_fk.benTarafHome); var a := {"tur": tur, "metin": metin, "dk": ana.mac_dakika(), "veri": V, "ts": s, "ots": ts, "soz": sz, "ses": ss, "xs": 1 if V[-1].t.x >= 0 else -1, "zs": 1 if V[-1].t.z >= 0 else -1, "sk": [ana.skor[0], ana.skor[1]] if bh else [ana.skor[1], ana.skor[0]]}
+	var bh: bool = ana.lig_fk == null or bool(ana.lig_fk.benTarafHome); var a := {"tur": tur, "metin": metin, "dk": dk0 if dk0 >= 0 else ana.mac_dakika(), "veri": V, "ts": s, "ots": ts, "soz": sz, "ses": ss, "xs": 1 if V[-1].t.x >= 0 else -1, "zs": 1 if V[-1].t.z >= 0 else -1, "sk": [ana.skor[0], ana.skor[1]] if bh else [ana.skor[1], ana.skor[0]]}
 	if takim != 0: a["gt"] = 0 if (takim == 1) == bh else 1
 	anlar.append(a)
 	if anlar.size() > 24:
