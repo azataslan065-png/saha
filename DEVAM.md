@@ -64,3 +64,7 @@ Görüntü testi: mesa-vulkan-drivers (lavapipe) ile `--rendering-method mobile`
 - Transfer (7c-1): satın al = tek PATCH (sahip, alisTs, alisFiyat, katilimKaybi, satista:false, maclar:null, macSayisi:0, puanToplam:0, para {.sv increment -fiyat}, harcamaKayit/<push>); satış ilanı satisIlan{fiyat,bitis(+1sa),sahip}; tamamlama sahibi yapar (para +, paraKanit{tur:satis,ref,tutar,ts:.sv}, kadrodan çıkar); en az 18 oyuncu kilidi; sahaTransferAkis push. Fiyat/katılım kaybı JS ile aynı (araclar/ekonomi_testi.gd).
 - Forma (7b): sahaFormalar/<tid> = {ic:{a,b,desen,sort}, dep:{...}, sort, uid, ad, ts} (PUT), sıfırla = DELETE. Renk Arama Motoru (ortak.js sözlüğü) henüz yok: 14 hazır renk + serbest seçici.
 - Hızlar: koşu 5,0, depar 7,0, topla 4,5 / 6,3 m/s.
+
+27 Ara akşam (adım 23): AZAT'ın bildirdiği hatalar GERÇEK DOKUNUŞLU botla (scripts/bot.gd, --bot=kadro | --bot=mac, --giris-bot) bulundu, düzeldi. Doğrudan fonksiyon çağırarak sınama yetmez; menü/kadro değişince bot çalıştırılır.
+Tartışma: "SAHA Grubu" https://claude.ai/artifact/4bAZLaiojyoWAq35pmri9U (koleksiyonlar: mesaj, aksiyon). Link her cevapta sohbete bırakılır.
+Gemini 4. tur: online ONAY; hesap, takım, maç RET. Kalan (maç): stadyum dev ekranında canlı kamera, maç özeti video indirme, ofsayt tekrarında donma + mesafe bandı.
