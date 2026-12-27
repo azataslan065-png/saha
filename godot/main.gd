@@ -331,7 +331,7 @@ func _stadyum():
 # Maçın stadı (saha.html stadyumTemaBelirle): lig maçında ev sahibinin stadı, rastgele maçta seçilen, arkadaş maçında tarafsız
 func _stat_uygula(tema: String, konuk_ev := false):
 	if stadyum == null: return
-	stadyum.kur(tema); hizmet.reklam_uygula(); hizmet.gol_hazirla()
+	stadyum.kur(tema); hizmet.reklam_uygula(); hizmet.gol_hazirla(); if gorunum: gorunum._son = ["", "", -1.0]; _hava_su = ""
 	var a: Array = _boya_renk[1]; var b: Array = _boya_renk[-1]
 	if tema != "notr" and konuk_ev: stadyum.renk(b[0], b[1], a[0], a[1], kisa_kod(dep_tam) if hud else "", kisa_kod(ev_tam) if hud else "")
 	if String(ayarlar.al("kalite", "orta")) != "dusuk": stadyum.kulube(load("res://assets/oyuncu.glb"), _mat, {1: yedekler[1].size(), -1: yedekler[-1].size() if yedekler[-1].size() > 0 else 5})

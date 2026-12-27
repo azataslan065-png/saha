@@ -5,7 +5,7 @@ const HV := {   # gok, parl: gökyüzü çarpanı, ort: çevre ışığı, gun: 
 	"gunduz": {"gok": "gunduz", "az_g": 214.0, "parl": Color(1.0, 1.0, 1.0), "ort": 1.0, "gun": 2.0, "renk": Color(1.0, 0.945, 0.86), "yuk": 48.0, "az": 55.0, "sis": 0.0009, "proj": 0.0, "poz": 0.98, "dolgu": 0.0, "trb": 0.85},
 	"aksam": {"gok": "aksam", "az_g": 219.0, "parl": Color(0.20, 0.165, 0.17), "ort": 1.0, "gun": 1.45, "renk": Color(1.0, 0.80, 0.60), "yuk": 33.0, "az": 40.0, "sis": 0.0016, "proj": 0.7, "poz": 1.05, "dolgu": 0.55, "trb": 0.62},
 	"gece": {"gok": "gece", "az_g": 216.0, "parl": Color(0.030, 0.036, 0.055), "ort": 1.0, "gun": 1.55, "renk": Color(0.93, 0.97, 1.0), "yuk": 52.0, "az": 60.0, "sis": 0.0010, "proj": 1.0, "poz": 1.05, "dolgu": 0.85, "trb": 0.68},
-	"sisli": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.55, 0.56, 0.55), "ort": 1.15, "gun": 0.55, "renk": Color(1.0, 0.98, 0.95), "yuk": 50.0, "az": 55.0, "sis": 0.011, "proj": 0.45, "poz": 1.0, "dolgu": 0.25, "trb": 0.8},
+	"sisli": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.55, 0.56, 0.55), "ort": 1.15, "gun": 0.55, "renk": Color(1.0, 0.98, 0.95), "yuk": 50.0, "az": 55.0, "sis": 0.0072, "proj": 0.45, "poz": 1.0, "dolgu": 0.25, "trb": 0.8},
 	"yagmur": {"gok": "yagmur", "az_g": 169.0, "parl": Color(0.26, 0.28, 0.32), "ort": 1.2, "gun": 0.75, "renk": Color(0.90, 0.95, 1.0), "yuk": 55.0, "az": 60.0, "sis": 0.0022, "proj": 0.9, "poz": 1.12, "dolgu": 0.55, "trb": 0.62},
 	"kar": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.48, 0.51, 0.56), "ort": 1.0, "gun": 0.70, "renk": Color(0.96, 0.98, 1.0), "yuk": 48.0, "az": 55.0, "sis": 0.0040, "proj": 0.6, "poz": 0.85, "dolgu": 0.35, "trb": 0.8},
 }
@@ -46,9 +46,9 @@ func hava(e: String, y: String, s: float):
 	proj = f.call("proj"); env.ambient_light_energy = f.call("ort"); env.tonemap_exposure = f.call("poz") * 1.25
 	# projektörlü havada saha ve tribünden dönen ışık: gökyüzü tek başına yetmez
 	env.ambient_light_color = Color(0.62, 0.70, 0.74); env.ambient_light_sky_contribution = 1.0 - 0.72 * proj
-	env.fog_enabled = true; env.fog_density = f.call("sis"); var pc: Color = E.parl.lerp(Y.parl, s); env.fog_light_color = Color(0.62, 0.70, 0.80) * (0.25 + pc.get_luminance() * 0.9); env.fog_light_energy = 0.9
+	env.fog_enabled = true; env.fog_density = f.call("sis"); var pc: Color = E.parl.lerp(Y.parl, s); var sy := clampf(env.fog_density / 0.0072, 0.0, 1.0); env.fog_light_color = Color(0.62, 0.70, 0.80).lerp(Color(0.80, 0.83, 0.85), sy) * (0.25 + pc.get_luminance() * (0.9 + 0.35 * sy)); env.fog_light_energy = 0.9
 	golge_mat.set_shader_parameter("projektor", proj); golge_mat.set_shader_parameter("ana_yon", Vector2(gy.x, gy.z).normalized()); gunes.shadow_opacity = 1.0 - 0.25 * proj
-	if ana.stadyum: ana.stadyum.isik_guc(lerpf(0.55, 1.9, proj), lerpf(E.trb, Y.trb, s))
+	if ana.stadyum: ana.stadyum.isik_guc(lerpf(0.55, 1.9, proj), lerpf(E.trb, Y.trb, s) * (1.0 if ana.stadyum.tema == "notr" else lerpf(0.66, 1.0, proj)))   # takım statlarında tribün gündüz güneşi doğrudan alıyor: soluk pembeye yanmasın
 
 func kalite(k: String):
 	q = k; var u := k == "ultra" and RenderingServer.get_current_rendering_method() == "forward_plus"

@@ -163,7 +163,7 @@ static func ark_sigdir(a: TextureRect):
 		b = TextureRect.new(); b.name = "bulanik"; b.show_behind_parent = true; b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.stretch_mode = TextureRect.STRETCH_SCALE
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.modulate = Color(0.62, 0.62, 0.62); a.add_child(b); a.move_child(b, 0)
 	b.visible = not tam
-	if not tam and b.get_meta("kay", null) != a.texture:
+	if not tam and (not b.has_meta("kay") or b.get_meta("kay") != a.texture):
 		b.set_meta("kay", a.texture); var g: Image = a.texture.get_image(); if g.is_compressed(): g.decompress()
 		g.resize(16, 8, Image.INTERPOLATE_LANCZOS); g.resize(256, 128, Image.INTERPOLATE_CUBIC); b.texture = ImageTexture.create_from_image(g)
 static func ark_bagla(a: TextureRect): a.resized.connect(func(): ark_sigdir(a))
