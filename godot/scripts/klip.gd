@@ -116,14 +116,35 @@ func _golcu(S: Array, an: Dictionary) -> int:
 	var b := 9 if an.gi == 0 else 20
 	for i in ana.oyuncular.size(): if String(ana.oyuncular[i].ad).ends_with(an.ad) and an.ad != "" and (i < 11) == (an.gi == 0): return i
 	return mini(b, ana.oyuncular.size() - 1)
-# Akışın sesi tek kanala: golde spiker, ev sahibi golünde gol müziği, tekrarda yorumcu (kayıtlı sesler)
+# Akışın sesi tek kanala (_klipAnlatimHazirla): maçta o an GERÇEKTEN söylenen cümle, ad ve anonslar aynı anda; golde anonsçunun çağrısı + tribünün
+# soyadı bağırışı + stadın gol müziği; tekrarda yorumcu. Cümleler sıraya girer, üst üste binmez.
 func _ses_hazirla(kare: int, gol: int, tek: int, an: Dictionary) -> PackedByteArray:
-	var L := []; var s = ana.ses
-	for x in [["spiker", "gol", float(gol) / FPS + 0.1, 1.0], ["yorumcu", "golY", float(tek) / FPS + 0.4, 1.0]]:
-		var k: Dictionary = s.kayit_sec(x[0], x[1], an.dk, [], 1); if k.is_empty(): continue
-		var a = await s.akis_al("", "kayit/" + String(k.get("d", ""))); if a: L.append([x[2], _coz(a, 9.0), x[3]])
-	if an.gi == 0:
-		var mz: Array = s.taraftar.get("golMuzik", []).map(func(x): return x.url); if mz.size() > 0: var a = await s.akis_al(mz[randi() % mz.size()]); if a: L.append([float(gol) / FPS + 2.6, _coz(a, float(kare - gol) / FPS), 0.45])
+	var L := []; var s = ana.ses; var gt := float(gol) / FPS; var tt := float(tek) / FPS; var uzun := float(kare) / FPS; var bit := 0.0; var spk_gol := false; var gor := {}
+	for c in s.calinan:
+		var t: float = gt + float(int(c.ts) - int(an.get("ts", 0))) / 1000.0; if t < 0.0 or t > tt - 0.5 or c.kd: continue
+		var P := []; var kl = c.get("klip"); var ky := String(kl.get("id", "")) if kl is Dictionary else "|".join(c.u); if gor.has(ky): continue
+		if c.an and c.u.any(func(u): return u == s._anons_url("_golBagir") or u == s._anons_url("_gol")): continue   # gol anonsu aşağıda eklenir
+		if kl is Dictionary: P = [await s.akis_al("", "kayit/" + String(kl.get("d", "")))]
+		else: for u in c.u: P.append(await s.akis_al(u))
+		P = P.filter(func(a): return a != null); if P.is_empty(): continue
+		gor[ky] = 1; if kl is Dictionary and c.r == "spiker" and (kl.get("tur", []) as Array).any(func(x): return String(x).begins_with("gol")): spk_gol = true
+		var b := maxf(t, bit); if b > tt - 0.3: break
+		for a in P: var o := _coz(a, 9.0); L.append([b, o, 1.0]); b += o.size() / float(s.HZ)
+		bit = b + 0.12
+	if not spk_gol:
+		var k: Dictionary = s.kayit_sec("spiker", "gol", an.dk, [], 1); var a = await s.akis_al("", "kayit/" + String(k.get("d", ""))) if not k.is_empty() else null
+		if a: var o := _coz(a, 9.0); var b := maxf(gt + 0.1, bit); L.append([b, o, 1.0]); bit = b + o.size() / float(s.HZ) + 0.12
+	var G := {}; for x in s.gol_cagri: if absi(int(x.ts) - int(an.get("ts", 0))) < 25000 and (G.is_empty() or absi(int(x.ts) - int(an.ts)) < absi(int(G.ts) - int(an.ts))): G = x
+	var muz := String(G.get("muzik", "")); var gb := maxf(gt + 0.6, bit)
+	for u in G.get("a1", []) + ([G.soy] if String(G.get("soy", "")) != "" else []):
+		var a = await s.akis_al(u); if a == null: continue
+		var o := _coz(a, 6.0); if gb + o.size() / float(s.HZ) > uzun - 0.5: break
+		L.append([gb, o, 1.1 if u != G.get("soy", "") else 0.9]); gb += o.size() / float(s.HZ); bit = gb + 0.12
+	if muz == "" and an.gi == 0: var mz: Array = s.taraftar.get("golMuzik", []).map(func(x): return x.url); if mz.size() > 0: muz = mz[randi() % mz.size()]
+	if muz != "": var a = await s.akis_al(muz); if a: L.append([maxf(gt + 2.6, gb + 0.2), _coz(a, maxf(1.0, uzun - gb)), 0.45])
+	var ky2: Dictionary = s.kayit_sec("yorumcu", "golY", an.dk, [], 1)
+	if not ky2.is_empty(): var a = await s.akis_al("", "kayit/" + String(ky2.get("d", ""))); if a: L.append([maxf(tt + 0.4, bit), _coz(a, 9.0), 1.0])
+	if ana.has_meta("klip_ses_dok"): print("KLIP SES ", L.map(func(x): return [snappedf(x[0], 0.1), snappedf(x[1].size() / float(s.HZ), 0.1), x[2]]))
 	return _ses_karistir(kare, gol, tek, L)
 func _coz(a: AudioStream, sn: float) -> PackedFloat32Array:   # akışı tek kanal örneklere açar, cümleyi eşit yüksekliğe getirir
 	var hz: float = ana.ses.HZ; var mh := AudioServer.get_mix_rate(); var p := a.instantiate_playback(); p.start(0.0); var uz := minf(a.get_length() if a.get_length() > 0.0 else sn, sn); var F := p.mix_audio(1.0, int(uz * mh)); var n := int(F.size() * hz / mh); var o := PackedFloat32Array(); o.resize(n); var t := 0.0; var tp := 0.001

@@ -1182,7 +1182,7 @@ func _ayarlar() -> Control:
 	ses_k.add_child(_kayan("Oyun efektleri", "Düdük, vuruş, tribün, tezahürat", "sesEfekt", 0, 100, 5, 100))
 	ses_k.add_child(_ac_kapa("Spiker ve yorumcu", "Maçı sesli anlatır ve yorumlar", "spiker", true))
 	if _main and _main.ses:
-		var sd: Array = _main.ses.kayit_durum(); var hz: bool = sd[1] > 0 and sd[0] >= sd[1]; var sb := _hap("%%%d" % int(_main.ses.indirme * 100) if _main.ses.indirme >= 0.0 else ("Hazır" if hz else "İndir"), hz, func(): if not hz and sd[1] > 0: _main.ses.kayit_indir(); _ac("ayarlar"))
+		var sd: Array = _main.ses.kayit_durum(); var hz: bool = sd[1] > 0 and sd[0] >= sd[1]; var sb := _hap("%%%d" % int(_main.ses.indirme * 100) if _main.ses.indirme >= 0.0 else ("Hazır" if hz else ("Yeniden dene" if _main.ses.indirme_hata else "İndir")), hz, func(): if not hz and sd[1] > 0: _main.ses.kayit_indir(); _ac("ayarlar"))
 		ses_k.add_child(_ayar_satir("Spiker sesi", ("%d / %d kayıt cihazda" % sd) if sd[1] > 0 else "Kayıtlar internet bağlantısıyla gelir", sb))
 		if _main.ses.indirme >= 0.0: _indirme_izle(sb)
 	ses_k.add_child(_dongu("Anlatım sıklığı", "Ne kadar sık konuşsunlar", "spkSiklik", SIKLIK, "normal"))
@@ -1200,12 +1200,15 @@ func _ayarlar() -> Control:
 	mac_k.add_child(_dongu("Rakip dizilişi", "Yapay zekâ rakibin", "dizB", [["", "Takımın kendi"], ["4-4-2", "4-4-2"], ["5-3-2", "5-3-2"], ["4-3-3", "4-3-3"], ["4-2-3-1", "4-2-3-1"], ["4-3-2-1", "4-3-2-1"]], ""))
 	mac_k.add_child(_dongu("Takım ağırlığı", "Takımın saha üzerindeki yeri", "agirlik", AGIRLIK, 0))
 	mac_k.add_child(_dongu("Başlangıç baskısı", "Maçta sağ üstteki düğmeyle değişir", "baski", BASKI, 7))
-	mac_k.add_child(_dug("Formalar", func(): ek.forma_sec(), true))
+	var fad := func(k: String) -> String: return {"ev": "İç saha", "dep": "Deplasman"}.get(String(ayarlar.al(k, "")), "Otomatik")
+	mac_k.add_child(_ayar_satir("Forma renkleri", "Yalnızca senin ekranında: kendi ve rakip forman", _hap("%s / %s" % [fad.call("formaBen"), fad.call("formaRakip")], true, func(): ek.forma_sec())))
 	var dk := ""
 	if ayarlar.al("dinamikZor", false) and _main and _main.has_method("dinamik_kat"):
 		var k: float = _main.dinamik_kat()
 		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
 	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
+	mac_k.add_child(_dongu("Hava", "Görüntü ve oynanış: yağmurda top kayar, karda yavaşlar, siste uzun pas zorlaşır", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
+	mac_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))
 	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı ve kırmızı kartta video kontrolü (tek kişilik maç)", "var", true))
 	var tl = ayarlar.al("talimat", {})
 	var tn: int = tl.size() if tl is Dictionary else 0
@@ -1222,13 +1225,9 @@ func _ayarlar() -> Control:
 	_dugme(yb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yb.pressed.connect(func(): if _main: _main.kontrol_duzen_ac())
 	dok_k.add_child(yb)
 	var dya := _e("Joystick ve Şut, Pas, Koş, Müdahale, Kay düğmelerini ekranda istediğin yere sürükle.", 14, SOLUK); dya.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dok_k.add_child(dya)
-	var kb := Button.new(); kb.text = "Konsol kolu ayarları"; kb.custom_minimum_size = Vector2(0, 42)
-	_dugme(kb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); kb.pressed.connect(func(): _ac("kol"))
-	dok_k.add_child(kb)
 	if not OS.has_feature("mobile"): ek.klavye(sol)   # telefonda gösterilmez (kökte de yalnız fare/klavyeli cihazda)
+	if _main: preload("res://scripts/menu_kol.gd").ozet(self, _ayar_kart("Konsol kolu", sol))
 	var gor_k := _ayar_kart("Görüntü", sag)
-	gor_k.add_child(_dongu("Hava", "Görüntü ve oynanış: yağmurda top kayar, karda yavaşlar, siste uzun pas zorlaşır", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
-	gor_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))
 	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
 	gor_k.add_child(_ac_kapa("Otomatik kalite", "Kare hızı düşerse grafik kalitesi kendiliğinden iner", "otoKalite", true))
 	gor_k.add_child(_dongu("Yazı boyutu", "Menülerdeki yazıların büyüklüğü (maç ekranı etkilenmez)", "yaziOlcek", YAZI_OLCEK, 1.0))
@@ -1240,8 +1239,6 @@ func _ayarlar() -> Control:
 	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
 	var gbb := Button.new(); gbb.text = "Geri bildirim gönder" + ("  ·  %d yeni yanıt" % ek.gb_yeni() if ek.gb_yeni() > 0 else ""); gbb.custom_minimum_size = Vector2(0, 42)
 	_dugme(gbb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); gbb.pressed.connect(func(): _ac("geribildirim")); hes_k.add_child(gbb)
-	var yeb := Button.new(); yeb.text = "Yenilikler" + ("  ·  YENİ" if _main and _main.hizmet.surumler.size() > 0 and String(ayarlar.al("yenilikGor", "")) != String(_main.hizmet.surumler[0].get("v", "")) else ""); yeb.custom_minimum_size = Vector2(0, 42)
-	_dugme(yeb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yeb.pressed.connect(yenilikler); hes_k.add_child(yeb)
 	return kay
 
 # YENİLİKLER (ortak.js SahaDestek.yenilikler): sahaSurumNotlari {v, date, notes}

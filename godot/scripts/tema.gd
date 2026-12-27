@@ -129,6 +129,7 @@ static func yazi(m: String, b: int, r: Color, font: Font = Y6) -> Label:
 	return l
 
 # Oyuncu avatarı (_oyuncuAvatarHtml): renkli halka, içinde adın baş harfi
+static func gen(f: Font, m: String, b: int) -> float: return f.get_string_size(m, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
 class Avatar extends Control:
 	static func foto_daire(c: CanvasItem, m: Vector2, r: float, d: Texture2D):
 		var p := PackedVector2Array(); var u := PackedVector2Array(); var g := d.get_size(); var o := minf(g.x, g.y)

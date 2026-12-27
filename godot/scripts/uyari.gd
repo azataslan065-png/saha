@@ -40,6 +40,7 @@ func magaza_ac():   # Uygulama Merkezi'nde bu uygulamanın sayfası; kurulu değ
 func _process(dt):
 	_t += dt; if _t < 3.0: return
 	_t = 0.0; if ana.veri == null: return
+	_cihaz_karti()
 	_guncelle_bak(); if not ana.oyun_acik: return
 	var online: bool = ana.ag_rol != ""; var f := Engine.get_frames_per_second(); _yavas = _yavas + 3 if f > 0 and f < 20 and not get_tree().paused else 0
 	if _yavas >= 10 and not _dedi.has("kasma"): _dedi["kasma"] = 1; ana.hizmet.kayit("saha_grafik", "kasma", "Kasma: %d fps" % f, {"fps": f, "kalite": ana.ayarlar.al("kalite", "orta"), "gpu": RenderingServer.get_video_adapter_name(), "anlami": "Oyun 10 sn boyunca saniyede 20 karenin altında kaldı."})
@@ -47,9 +48,16 @@ func _process(dt):
 		if not _dedi.has("yok"): _dedi["yok"] = 1; ana._bildir("İnternet bağlantısı yok")
 	else: _dedi.erase("yok")
 	if online and not _dedi.has("tasarruf") and _tasarruf(): _dedi["tasarruf"] = 1; ana._bildir("Veri tasarrufu açık: online maçta gecikme olabilir.")
+	if online and ana.ag_ol.rtt > 350.0 and not _dedi.has("rtt"): _dedi["rtt"] = 1; ana.hizmet.kayit("saha_ag", "ag", "Online gecikme %d ms" % roundi(ana.ag_ol.rtt), {"rtt": "%dms" % roundi(ana.ag_ol.rtt), "anlami": "İki cihaz arasındaki gidiş-dönüş süresi yüksek.", "oneri": "Daha güçlü bağlantıdaki cihazın odayı kurması gecikmeyi azaltır."}); ana._bildir("Bağlantı zayıf: online maçta gecikme var. Wi-Fi ya da 4G önerilir.")
 	if not _dedi.has("pil"):
 		var p := pil()
 		if p[0] >= 0 and p[0] < 15 and not p[1]: _dedi["pil"] = 1; ana._bildir("Pil %%%d: telefon tasarruf modunda oyunu yavaşlatabilir." % p[0]); ana.hizmet.kayit("saha_oyun", "bilgi", "Düşük pil %%%d" % p[0], {"anlami": "Pil tasarrufu kare hızını düşürebilir."})
+var _kart_t := -1e9
+func _cihaz_karti():   # diagnostics/devices/<kimlik>: yönetici panelindeki cihaz bilgisi (5 dk'da bir)
+	if ana.veri.durum != "hazir" or ana.veri.profil == "" or Time.get_ticks_msec() - _kart_t < 300000.0: return
+	_kart_t = Time.get_ticks_msec(); var p := pil(); var m := OS.get_memory_info(); var e := DisplayServer.screen_get_size(); var md := OS.get_model_name()
+	ana.veri._yaz("diagnostics/devices/" + ana.hizmet.cihaz_id(), {"marka": md.get_slice(" ", 0), "model": md, "platform": OS.get_name(), "platformSurum": OS.get_version(), "tarayici": "Godot " + Engine.get_version_info().string, "giris": "Uygulama (Godot)", "ram": roundi(float(m.get("physical", 0)) / 1073741824.0), "cekirdek": OS.get_processor_count(),
+		"gpu": RenderingServer.get_video_adapter_name(), "ekran": "%dx%d" % [e.x, e.y], "ag": "bağlı" if _ag_var() else "çevrimdışı", "pil": ("%d%%%s" % [p[0], " şarjda" if p[1] else ""]) if p[0] >= 0 else null, "sonGorulme": int(ana.veri.simdi_ms())}, HTTPClient.METHOD_PATCH)
 func _ag_var() -> bool:
 	for a in IP.get_local_addresses(): if not (a.begins_with("127.") or a.begins_with("0:0:0:0:0:0:0:1") or a == "::1" or a.to_lower().begins_with("fe80")): return true
 	return false

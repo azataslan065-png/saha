@@ -135,7 +135,7 @@ func agirlik_seviye() -> int:
 	return 3 if a > 0 else (1 if a < 0 else 2)
 
 func agirlik_sec(i: int):
-	ana.ayarlar.yaz("agirlik", AGIRLIK_SV[i][2]); ana.ayarlar.yaz("baski", AGIRLIK_SV[i][3]); agirlik_acik = 1.4
+	ana.ayarlar.yaz("agirlik", AGIRLIK_SV[i][2]); ana.ayarlar.yaz("baski", AGIRLIK_SV[i][3]); agirlik_acik = 1.4; goster("Takım ağırlığı: " + String(AGIRLIK_SV[i][0]), 0.9)
 
 func _ust_dokun(p: Vector2) -> bool:
 	if agirlik_acik > 0.0:
@@ -483,7 +483,8 @@ func kol_no() -> int:   # seçilen kol, yoksa ilk bağlı kol
 	var L := Input.get_connected_joypads()
 	if L.is_empty(): return 0 if has_meta("kol_test") else -1
 	for i in L: if String(kol_hrk.kolSec) != "" and Input.get_joy_name(i) == String(kol_hrk.kolSec): return i
-	return L[0]
+	return kol_son if L.has(kol_son) else L[0]
+var kol_son := -1          # en son tuşuna basılan / çubuğu oynatılan kol
 func kol_hareket() -> Vector2:   # hareket çubuğu: seçim, ters yön, ölü bölge ve tepki uygulanmış
 	var no := kol_no(); if no < 0: return Vector2.ZERO
 	var al := func(a: int, b: int): return Vector2(Input.get_joy_axis(no, a), Input.get_joy_axis(no, b))
@@ -544,6 +545,7 @@ static func kol_tus_adi(i) -> String:
 func duzen_ac():
 	_duzen_tmp = duzen.duplicate(true); duzen_modu = true; _surukle = ""; queue_redraw()
 
+func duzen_vazgec(): duzen_modu = false; emit_signal("duzen_bitti", false, {})
 func _duzen_alt() -> Array:
 	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
 	var w := 150.0 * o; var h := 44.0 * o; var y := size.y * 0.5 - h * 0.5
@@ -565,8 +567,8 @@ func _duzen_input(e):
 					match b[1]:
 						"par-", "par+": ana.ayarlar.yaz("dokSaydam", clampf(saydam + (0.05 if b[1] == "par+" else -0.05), 0.15, 1.0))
 						"boy-", "boy+": ana.ayarlar.yaz("dokBoyut", clampf(boyut + (0.05 if b[1] == "boy+" else -0.05), 0.7, 1.5))
-						"sifirla": _duzen_tmp = {}
-						"vazgec": duzen_modu = false; emit_signal("duzen_bitti", false, {})
+						"sifirla": _duzen_tmp = {}; ana.ayarlar.yaz("dokSaydam", 1.0); ana.ayarlar.yaz("dokBoyut", 1.0)
+						"vazgec": duzen_vazgec()
 						"kaydet": duzen_modu = false; duzen = _duzen_tmp.duplicate(true); emit_signal("duzen_bitti", true, duzen)
 					queue_redraw(); return
 			var D := _dugmeler()

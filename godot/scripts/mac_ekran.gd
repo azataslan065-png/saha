@@ -18,6 +18,7 @@ var _govde: VBoxContainer
 var _sec_saha = null
 var _sec_yedek := -1
 var _geri: Callable
+var degisimde := false      # oyuncu değişikliği paneli açık (klavyede R kapatır)
 
 func kur(a):
 	ana = a
@@ -26,6 +27,7 @@ func kur(a):
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _cerceve(baslik: String, genislik := 620.0) -> VBoxContainer:
+	degisimde = false
 	for c in get_children(): c.queue_free()
 	var arka := ColorRect.new(); arka.color = ZEMIN; arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(arka)
 	var m := CenterContainer.new(); m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(m)
@@ -51,6 +53,7 @@ func _skor_satiri() -> Control:
 
 # Orta kart (saha.html .panel .card): koyu perde + yuvarlak kart; dönen: içerik kutusu
 func _kart(gen: float, z := Color("#111a23"), perde := Color(0.012, 0.03, 0.02, 0.8)) -> VBoxContainer:
+	degisimde = false
 	for c in get_children(): c.queue_free()
 	var arka := ColorRect.new(); arka.color = perde; arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(arka)
 	var m := CenterContainer.new(); m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(m)
@@ -155,6 +158,7 @@ func _degisim_ciz(mesaj: String):
 		sr.add_child(_buton("%s  %s  · %s" % [p.get("no", ""), p.get("ad", ""), p.get("mevki", "")], i == _sec_yedek, func(): _sec_yedek = ii; _degisim_ciz(""), 15))
 	if mesaj != "": v.add_child(_e(mesaj, 15, KIRMIZI))
 	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 10); v.add_child(alt)
+	degisimde = true
 	var b1 := _buton("← Geri", false, func(): _geri.call()); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(b1)
 	var b2 := _buton("Değiştir", true, func(): _degistir()); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b2.disabled = _sec_saha == null or _sec_yedek < 0 or kalan <= 0
@@ -196,6 +200,7 @@ func _genis(im: String, ik: int, m: String, alt: String, f: Callable, ana_: bool
 var _pay: Button
 func mac_sonu():
 	ana.hud.visible = false
+	degisimde = false
 	for c in get_children(): c.queue_free()
 	var arka := ColorRect.new(); arka.color = Color(0.016, 0.03, 0.024, 0.32); arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(arka)
 	var kok := VBoxContainer.new(); kok.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); kok.offset_top = 16; kok.offset_bottom = -12; kok.alignment = BoxContainer.ALIGNMENT_CENTER; kok.add_theme_constant_override("separation", 11); add_child(kok)
@@ -269,7 +274,7 @@ func mac_sonu():
 	if not ana.klipler.is_empty() and preload("res://scripts/medya.gd").kayit_var():   # golleri video olarak kaydet (#msKlipler)
 		var ks := HFlowContainer.new(); ks.alignment = FlowContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("h_separation", 8); ks.add_theme_constant_override("v_separation", 8); ks.custom_minimum_size.x = 560; ic.add_child(ks)
 		for an in ana.klipler:
-			var et: String = "%s %d'" % [an.ad if an.ad != "" else "Gol", an.dk]; var kb := _alt("Golü kaydet · " + et, 0, false); kb.add_theme_font_size_override("font_size", 15); kb.custom_minimum_size.y = 40; ks.add_child(kb)
+			var et: String = "%d' %s · %s" % [an.dk, an.ad if an.ad != "" else "Gol", ana.ev_tam if an.gi == 0 else ana.dep_tam]; var kb := _alt("Golü kaydet · " + et, 0, false); kb.add_theme_font_size_override("font_size", 15); kb.custom_minimum_size.y = 40; ks.add_child(kb)
 			kb.pressed.connect(func():
 				if ana.klip().suruyor: return
 				kb.disabled = true; kb.text = et + " · %0"

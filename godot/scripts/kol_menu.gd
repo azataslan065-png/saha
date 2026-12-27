@@ -8,14 +8,23 @@ var _tekrar := 0.0
 var _once := {}
 var _ciz: Control
 func _ready():
-	layer = 90; process_mode = Node.PROCESS_MODE_ALWAYS; _ciz = Control.new(); _ciz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ciz.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_ciz)
+	Input.joy_connection_changed.connect(_kol_degisti); layer = 90; process_mode = Node.PROCESS_MODE_ALWAYS; _ciz = Control.new(); _ciz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ciz.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_ciz)
 	_ciz.draw.connect(func():
 		if aktif and is_instance_valid(odak) and odak.is_visible_in_tree(): _ciz.draw_style_box(_kutu(), odak.get_global_rect().grow(4)))
 static func _kutu() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = Color(1, 0.85, 0.2, 0.08); s.border_color = Color("#ffd84a"); s.set_border_width_all(3); s.set_corner_radius_all(16); return s
+func _kol_degisti(no: int, bagli: bool):   # kol bağlandı / ayrıldı
+	if not bagli: aktif = false; odak = null; return
+	ana._bildir("Kol bağlandı")
+	if ana.ayarlar.al("kolAtamaGoruldu", false) or ana.oyun_acik or ana.menu == null or not ana.menu.is_visible_in_tree(): return
+	ana.ayarlar.yaz("kolAtamaGoruldu", true); ana.menu._ac("kol")   # bu cihazda ilk bağlantı: tuş atama ekranı
 func _input(e):
+	if (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5 and e.axis < 4): ana.hud.kol_son = e.device
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_R, KEY_P] and ana.mac_katman != null and ana.mac_katman.visible and ana._mac_panel != null and ana._mac_panel.degisimde: ana._mac_panel._geri.call(); get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_P, KEY_ESCAPE] and ana.oyun_acik and not (get_viewport().gui_get_focus_owner() is LineEdit) and not ana.hud.tus_dinle.is_valid():
-		if get_tree().paused: ana._devam()
+		var k0 := _kapsam() if _panelde() else null
+		if k0 != null and e.physical_keycode == KEY_ESCAPE and _geri(k0): get_viewport().set_input_as_handled(); return
+		if _panelde(): ana._devam()
 		else: ana.hud.yeniden_bas = true
 	if e is InputEventKey and e.pressed and ana.hud and not ana.hud.tus_dinle.is_valid() and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):   # klavye: oklar gezer, Enter seçer, Esc geri
 		var y: Vector2i = {KEY_UP: Vector2i(0, -1), KEY_DOWN: Vector2i(0, 1), KEY_LEFT: Vector2i(-1, 0), KEY_RIGHT: Vector2i(1, 0)}.get(e.physical_keycode, Vector2i.ZERO); var tm: String = {KEY_ENTER: "menuSec", KEY_KP_ENTER: "menuSec", KEY_ESCAPE: "menuGeri"}.get(e.physical_keycode, "")
@@ -25,16 +34,26 @@ func _input(e):
 			else: _bas(k, tm)
 			get_viewport().set_input_as_handled()
 	if aktif and (e is InputEventScreenTouch or (e is InputEventMouseButton and e.pressed)): aktif = false; odak = null; _ciz.queue_redraw()
-func _notification(n):   # Android geri tuşu: pencereyi kapatır, maçı duraklatır / sürdürür, ana menüde çıkışı sorar
+func _notification(n):   # Android geri tuşu (__appGeri): açık pencere kapanır → maç duraklar / sürer → "Maça dön" → ana sekme → çıkış sorusu
 	if n != NOTIFICATION_WM_GO_BACK_REQUEST or ana == null: return
-	if get_tree().paused and ana.oyun_acik: ana._devam(); return
-	if ana.oyun_acik: ana.hud.yeniden_bas = true; return
+	if ana.bakim_ek and ana.bakim_ek.acik(): return
+	if ana.hud and ana.hud.duzen_modu: ana.hud.duzen_vazgec(); return
 	var k := _kapsam(); if k and _geri(k): return
+	if ana.oyun_acik:
+		if _panelde(): ana._devam()
+		else: ana.hud.yeniden_bas = true
+		return
 	if ana.menu and ana.menu.is_visible_in_tree():
+		var S: Array = ana.menu.sekme_dugme.keys().filter(func(x): return ana.menu.sekme_dugme[x].visible)
+		if S.size() > 0 and ana.menu.sekme != S[0]: ana.menu._ac(S[0]); return
 		if await ana.menu._onay("Çıkış", [], "SAHA kapatılsın mı?", "Kapat"): get_tree().quit()
 	else: get_tree().quit()
-func _geri(k: Node) -> bool:
-	for b in _ogeler(k): if b is Button and (b.text.begins_with("✕") or b.text.begins_with("‹") or b.text in ["Vazgeç", "Kapat", "Devam et", "Hayır"]): b.pressed.emit(); return true
+func _panelde() -> bool: return get_tree().paused or (ana.mac_katman != null and ana.mac_katman.visible)
+const GERI := ["✕", "×", "‹", "Hayır", "Kapat", "İptal", "Vazgeç", "Geri", "← ", "Tamam", "Maça dön", "Devam et", "Ana sayfaya dön"]
+func _geri(k: Node) -> bool:   # önce kapat / geri, sonra "Devam et" gibi asıl düğmeler
+	var L := _ogeler(k).filter(func(b): return b is Button)
+	for g in GERI:
+		for b in L: if b.text.strip_edges().begins_with(g) or (g == "Hayır" and b.text == "Sonra seç"): b.pressed.emit(); return true
 	return false
 func _kapsam() -> Node:   # en üstteki açık katman, onun da en üstteki penceresi
 	var en: CanvasLayer = null

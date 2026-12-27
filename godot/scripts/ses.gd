@@ -236,6 +236,8 @@ func gecis():   # yayın geçişi: kısa hava sesi
 		_b["gecis"] = _wav(a)
 	_cal(_b.gecis, 0.5)
 var ses_gunluk := []   # özet için çalınan sesler (saha.html SES_LOG kodları)
+var calinan := []      # gol klibi için: söylenen cümle, ad ve anons kayıtlarının kendisi
+var gol_cagri := []    # gol anonsları: {ts, a1, soy, muzik} (saha.html _golCagriL)
 var soz_gunluk := []   # özet için söylenen cümleler (SPK.log)
 var yayin := Callable()    # çevrimiçi maçı yöneten: ses ve sözler konuğa da gider (ag_olay.gd)
 var uzak := false          # konuk: kendi kendine tezahürat yapmaz, sesler yönetenden gelir
@@ -693,6 +695,7 @@ func _spk_adim(_t: float):
 func _soyle(x: Dictionary):
 	_konusuyor = true
 	var mt := String(x.klip.get("metin", x.klip.get("m", ""))) if x.has("klip") else ""
+	if macta: calinan.append({"ts": Time.get_ticks_msec(), "r": x.rol, "klip": x.get("klip"), "u": (x.get("parca", []) as Array).map(func(p): return String(p.get("u", ""))), "an": bool(x.get("anons", false)), "kd": x.has("kadro")}); if calinan.size() > 200: calinan = calinan.slice(-160)
 	if mt != "" and macta: soz_gunluk.append({"ts": Time.get_ticks_msec(), "r": x.rol, "m": mt}); if soz_gunluk.size() > 60: soz_gunluk.pop_front()
 	if x.has("kadro"): _ka["suan"] = x.kadro
 	elif not _ka.is_empty() and not _spk.sira.any(func(y): return y.has("kadro")): _ka["suan"] = 0
@@ -805,6 +808,8 @@ func _gol_anonsu(ad: String, ek: Dictionary):
 		var u := _gol_mz; get_tree().create_timer(4.6).timeout.connect(func():
 			while _konusuyor or _spk.sira.any(func(y): return y.get("anons", false)): await get_tree().create_timer(0.25).timeout
 			if _gol_mz == u and macta: gol_muzik(u))
+	var gno := int(ek.get("no", 0)); var bg: bool = ek.get("ev", true) and _anons_url("_golBagir") != ""
+	gol_cagri.append({"ts": Time.get_ticks_msec(), "a1": (["_golBagir"] + (["n_%d" % gno] if gno > 0 else []) + ["oi_" + s] if bg else ["_gol", "o_" + s]).map(_anons_url).filter(func(u): return u != ""), "soy": _anons_url("os_" + s) if bg else "", "muzik": _gol_mz}); if gol_cagri.size() > 20: gol_cagri.pop_front()
 	if not ek.get("ev", true) or _anons_url("_golBagir") == "":
 		stat_anons(["_gol", "o_" + s], true, 3.8); return
 	var no := int(ek.get("no", 0))

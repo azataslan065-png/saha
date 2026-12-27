@@ -348,11 +348,18 @@ func _ozet_yaz(fk: Dictionary):   # ozetYukle
 
 # ── MAÇ SONU: istatistiklerin arkasında önemli anlar sırayla oynar (saha.html OZET.aktif) ──
 var oynat := {}
+const T_ = preload("res://scripts/tema.gd")
+const AN_AD := {"gol": "GOL", "kart": "SARI KART", "kirmizi": "KIRMIZI KART", "penalti": "PENALTI", "firsat": "POZİSYON", "kurtaris": "KURTARIŞ", "serbest": "SERBEST VURUŞ", "direk": "DİREK", "var": "VAR"}
+var _et_kat: CanvasLayer
+var ses_kopya := []
+var _et: Label             # #msEtiket: arkada dönen an (dakika · tür · oyuncu)
 func oynat_basla():
 	bekleyenler(); if anlar.is_empty(): return
+	ses_kopya = ana.ses.ses_gunluk.duplicate(); _et_kat = CanvasLayer.new(); _et_kat.layer = 7; add_child(_et_kat); _et = Label.new(); _et.position = Vector2(20, 17); _et.add_theme_font_override("font", T_.Y8); _et.add_theme_font_size_override("font_size", 17); _et.add_theme_stylebox_override("normal", T_.kutu(Color(0, 0, 0, 0.45), 16, Color(0, 0, 0, 0), 14, 8)); _et.visible = false; _et_kat.add_child(_et)
 	oynat = {"i": -1, "k": 0.0, "kam": null, "hl": ana.halka.visible}; ana.halka.visible = false; var c := Camera3D.new(); c.keep_aspect = Camera3D.KEEP_WIDTH; c.far = 600.0; add_child(c); c.current = true; oynat.kam = c; _sonraki()
 func oynat_dur():
 	if oynat.is_empty(): return
+	if is_instance_valid(_et_kat): _et_kat.queue_free()
 	if oynat.kam: oynat.kam.queue_free()
 	ana.halka.visible = oynat.get("hl", true); oynat = {}; ana.kamera.current = true
 	for q in ana.oyuncular: q.an_birak(); q.visible = not q.dis
@@ -360,7 +367,11 @@ func _sonraki(): oynat.i = (oynat.i + 1) % anlar.size(); oynat.k = 0.0
 func _oynat_adim(dt):
 	var a: Dictionary = anlar[oynat.i]; var V: Array = a.veri; oynat.k += dt * 10.0 * (0.55 if a.tur == "gol" and oynat.k > V.size() - 22 else 0.9)
 	if oynat.k >= V.size() - 1: _sonraki(); return
-	var i := int(oynat.k); var u: float = oynat.k - i; kare_uygula(V, oynat.k); var f: Dictionary = V[i]; var g: Dictionary = V[i + 1]
+	if is_instance_valid(_et): _et.visible = true; _et.text = "%d' %s%s" % [int(a.get("dk", 0)), AN_AD.get(a.tur, ""), (" · " + String(a.metin)) if String(a.get("metin", "")) != "" else ""]
+	var i := int(oynat.k); var u: float = oynat.k - i; kare_uygula(V, oynat.k)
+	if i != int(oynat.get("ses", -1)):   # maçta o an çalan sesler (an.ses)
+		oynat["ses"] = i; for s in ses_kopya: if int(s.ts) > int(V[maxi(0, i - 1)].ts) and int(s.ts) <= int(V[i].ts): ana.ses.uzak_ses(s.k, s.a, s.b)
+	var f: Dictionary = V[i]; var g: Dictionary = V[i + 1]
 	var c: Camera3D = oynat.kam; var p := Vector3(f.k[0], f.k[1], f.k[2]).lerp(Vector3(g.k[0], g.k[1], g.k[2]), u); var b := Vector3(f.k[3], f.k[4], f.k[5]).lerp(Vector3(g.k[3], g.k[4], g.k[5]), u)
 	if p.distance_to(b) > 0.1: c.look_at_from_position(p, b)
 	c.fov = clampf(lerpf(f.k[6], g.k[6], u), 5.0, 120.0)

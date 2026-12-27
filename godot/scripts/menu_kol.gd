@@ -81,3 +81,17 @@ static func _ata(m, hud, e: String, t: int):   # aynı gruptaki başka işte ola
 	var K: Dictionary = hud.kol_harita.duplicate(); var gr: bool = e in hud.KOL_MENU; var eski: int = K.get(e, -1)
 	for x in K: if x != e and (x in hud.KOL_MENU) == gr and int(K[x]) == t: K[x] = eski
 	K[e] = t; m.ayarlar.yaz("kolTus", K); if m.sekme == "kol": m._ac("kol")
+
+static func ozet(m, k: VBoxContainer):   # Ayarlar > Konsol kolu kartı: bağlı kol, tuş özeti, hareket (sayAyarCiz)
+	var hud = m._main.hud; var H: Dictionary = hud.kol_hrk; var no: int = hud.kol_no(); var y := func(t: String, b: int, r: Color, f = T.Y6): var l := T.yazi(t, b, r, f); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; k.add_child(l)
+	y.call(("Bağlı: " + Input.get_joy_name(no)) if no >= 0 and not Input.get_connected_joypads().is_empty() else "Kol görünmüyor. Kolu bağla ve herhangi bir tuşuna bas.", 16, T.AC if no >= 0 else Color(T.TX, 0.7))
+	for G in GRUP.slice(0, 3):
+		y.call(G[0], 14, Color(T.TX, 0.55), T.Y8); var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 6); k.add_child(f)
+		for a in G[1]:
+			if not hud.kol_harita.has(a) or int(hud.kol_harita[a]) < 0: continue
+			var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", T.kutu(Color(1, 1, 1, 0.05), 11, T.BR, 11, 5)); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 7); p.add_child(h); h.add_child(T.yazi(String(AD.get(a, a)).get_slice(" (", 0), 14, Color(T.TX, 0.7), T.Y5)); h.add_child(T.yazi(hud.kol_tus_adi(int(hud.kol_harita[a])), 15, T.AC, T.Y9)); f.add_child(p)
+	y.call("HAREKET", 14, Color(T.TX, 0.55), T.Y8)
+	y.call("%s · ölü bölge %%%d · tepki %s%s · titreşim %s" % [{"oto": "Otomatik çubuk", "sol": "Sol çubuk", "sag": "Sağ çubuk", "ozel": "Özel çubuk (eksen %d / %d)" % [int(H.ax[0]), int(H.ax[1])]}.get(String(H.cubuk), "Otomatik çubuk"), roundi(float(H.olu) * 100), "hassas" if String(H.get("egri", "")) == "hassas" else "doğrusal",
+		(" · ters: " + "+".join((["yatay"] if H.get("tersX", false) else []) + (["dikey"] if H.get("tersY", false) else []))) if H.get("tersX", false) or H.get("tersY", false) else "", ("%%%d" % roundi(float(H.get("titGuc", 1.0)) * 100)) if H.get("titresim", true) else "kapalı"], 15, Color(T.TX, 0.8), T.Y5)
+	k.add_child(m._dug("Kol ayarları ve tuş ataması", func(): m._ac("kol"), true))
+	y.call("Kol bağlıyken dokunmatik kontroller gizlenir. Oyuncu çubukla hareket etmiyorsa ayarlarda \"Canlı test\" ile çubuğu kontrol et, gerekirse \"Çubuğu algıla\".", 14, Color(T.TX, 0.55), T.Y5)
