@@ -826,7 +826,7 @@ var _muzik_liste := []
 var _muzik_i := 0
 var bakimda := false
 func muzik_denetle():
-	if bakimda or macta or (ayarlar != null and not ayarlar.al("muzik", true)) or _ana <= 0.0: muzik_dur(); return
+	if bakimda or _kapali or macta or (ayarlar != null and not ayarlar.al("muzik", true)) or _ana <= 0.0: muzik_dur(); return
 	if _muzik.playing: return
 	var m = ses_ayar.get("muzikler", {})
 	if not (m is Dictionary) or m.is_empty(): return
@@ -837,13 +837,15 @@ func muzik_denetle():
 	if _muzik_liste.is_empty(): return
 	var x: Dictionary = _muzik_liste[_muzik_i % _muzik_liste.size()]
 	var a: AudioStream = await akis_al(String(x.url))
-	if a == null or macta or _muzik.playing: return
+	if a == null or macta or _kapali or bakimda or _muzik.playing: return
 	_muzik.stream = a; _muzik.volume_db = linear_to_db(max(0.00001, _ana * _muzik_d * float(ses_ayar.get("muzikSeviye", 45)) / 100.0)); _muzik.play()
 
 func _muzik_sonraki():
 	_muzik_i += 1
 	muzik_denetle()
 
+var _kapali := false   # çıkış yapıldı: indirilmekte olan müzik de başlamaz
+func kapan(): _kapali = true; mac_ortami(false); yagmur(false); _tribun_seviye = 0.0; muzik_dur()
 func muzik_dur():
 	if _muzik.playing: _muzik.stop()
 

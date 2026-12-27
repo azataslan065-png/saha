@@ -87,3 +87,8 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - 31: AAA görüntü hattı (scripts/gorunum.gd; ayrıntı orada). 32: çıkış: `_mactan_cik` her şeyi sıfırlar (mac_no, `_macta_sonra`, ses `_sonra`/`_ort`), `kapat()`, `veri.hemen_yaz` (ana döngüden bağımsız çevrimdışı yazımı), arka planda duraklatma. Test: `--cikis-test`, `--cikis-kapat=kapat|cikis|arka`. Maç akışına bekleyen zamanlayıcı eklerken `_macta_sonra` kullan.
 - Fotoğraf: panel kırpmaz (futbol-ligi/test/admin.html), `T.ark_sigdir`. KARAR: ikon/logo hep orijinal kapak (saha-icon), sahaGorunum/logo kullanılmaz.
 - Kalan: gerçek telefonda hız ölçümü (Yüksek, eskisinin ~2 katı iş; otoKalite çözünürlüğü düşürür), Ultra Android'de denenmedi, kamera deliği tarafındaki siyah şerit, Gemini'nin tam görüntü+oynanış turu, antrenman gölge yarışı.
+
+## (28 Ara 01:00) Adım 33: tam kapanış, kademeli grafik, kamera kilidi
+- Üst çubuk güç düğmesi = uygulamayı kapatır (`kapat()`), hesaptan çıkış Ayarlar > Hesap. `ses.kapan()` müzik dahil susturur; arka planda ana ses kısılır.
+- Mobilde 60 fps sınırı. `gorunum.KAD` basamakları (çözünürlük + MSAA) — ışık/doku/tribün değişmez; `--kad=N` test. Yük ölçümü `--hiz-olc` (GPU süresi, taban dönüşümlü), işlemci `--cpu-olc`. Oranlar: msaa2 %72, 0,85 çözünürlük %80, FSR yalnız Forward+.
+- KARAR: maçta kamera seçilen açıdan çıkmaz; atıcı arkası yalnız penaltı ve antrenman. Ölçüm `--kam-olc`. Kamera düğmesi kısa dokunuş ister.

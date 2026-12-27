@@ -6,6 +6,7 @@ const Nitelik = preload("res://scripts/nitelik.gd")
 
 signal mac_baslat(tur: String)     # "serbest" | "rastgele"
 signal cikis_istendi
+signal kapat_istendi   # üst çubuktaki güç düğmesi: uygulama gerçekten kapanır (hesaptan çıkış Ayarlar > Hesap'ta)
 
 const GIZLI := {"lig": true, "arkadas": true}
 const T := preload("res://scripts/tema.gd")
@@ -68,7 +69,7 @@ func kur(v, a):
 	pk.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: get_tree().call_group("ses", "tus"); ek.para_ac())
 	var ck := Button.new(); ck.custom_minimum_size = Vector2(48, 54); ck.size_flags_vertical = Control.SIZE_SHRINK_CENTER; T.dugme_zemin(ck, T.kutu(Color(1, 1, 1, 0.04), 15, T.BR, 8, 8), METIN, 16)
 	var ci := T.ikon_svg("cikis", 20, Color(METIN, 0.85)); ci.set_anchors_and_offsets_preset(Control.PRESET_CENTER); ci.offset_left = -10; ci.offset_right = 10; ci.offset_top = -10; ci.offset_bottom = 10; ck.add_child(ci)
-	ck.pressed.connect(func(): if await _onay("Çıkış yap", [], "Hesabından çıkış yapılsın mı?", "Çıkış yap", true): emit_signal("cikis_istendi")); sag.add_child(ck)
+	ck.pressed.connect(func(): if await _onay("Çıkış", [], "SAHA kapatılsın mı?", "Kapat", true): emit_signal("kapat_istendi")); sag.add_child(ck)
 	# maç hazır şeridi (saha.html macHazirKontrol)
 	_durum_k = VBoxContainer.new(); _durum_k.add_theme_constant_override("separation", 0); ana.add_child(_durum_k)
 	_serit = PanelContainer.new(); _serit.visible = false; ana.add_child(_serit)

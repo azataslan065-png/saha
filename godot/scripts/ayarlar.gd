@@ -7,6 +7,7 @@ func _ready(): _c.load(DOSYA)
 func al(k: String, v = null): return _c.get_value("a", k, v)
 func yaz(k: String, v):
 	_c.set_value("a", k, v); guvenli_kaydet(_c, DOSYA); emit_signal("degisti", k, v)
+func yaz_sessiz(k: String, v): _c.set_value("a", k, v); guvenli_kaydet(_c, DOSYA)   # ayar ekranını ve ses/grafik kurulumunu tetiklemez
 func gecici(k: String, v): _c.set_value("a", k, v); emit_signal("degisti", k, v)   # kaydırırken anında uygulanır, bırakınca dosyaya yazılır
 
 # Yarıda kapanan yazma dosyayı bozmasın: önce yanına yazılır, tamamlanınca eskisinin yerine geçer

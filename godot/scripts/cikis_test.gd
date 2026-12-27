@@ -59,6 +59,20 @@ func _kapat(k: String):   # sunucudaki çevrimiçi kaydı: maçta → çıkışt
 	await _bek(1.0); ana.hizmet._aktif_yaz(true); await _bek(6.0)
 	print("CIKIS once ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " cevrimici=", await ana.veri._oku("sahaCevrimici/" + ana.veri.profil) != null)
 	match k:
+		"muzik":   # menü müziği çalarken hesaptan çıkış ve üst çubuktaki güç düğmesine gerçek dokunuş
+			ana._mactan_cik(); await _bek(2.0); var A = ana.ses; A.ses_ayar["muzikler"] = {"a": {"url": "x", "sira": 1}}
+			A._muzik.stream = A._b.tribun; A._muzik.play(); await _bek(0.5); print("CIKIS menüde müzik=", A._muzik.playing)
+			var g = ana.gorunum; g.q = "yuksek"; g.kad_kur(); g.kad = 1; g._kad_uygula()   # kademe benzetimi
+			var K := []; for d in [[45, 6, false], [60, 40, false], [60, 40, true], [45, 3, false], [60, 60, true], [30, 3, false]]:
+				for i in int(d[0] * d[1]): g.olcek_adim(1.0 / d[0], d[2])
+				K.append("%d fps %d sn %s → basamak %d (%.2f, msaa %d)" % [d[0], d[1], "durakta" if d[2] else "oyunda", g.kad, get_viewport().scaling_3d_scale, get_viewport().msaa_3d])
+			for x in K: print("CIKIS kademe ", x)
+			AudioServer.set_bus_mute(0, false); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); print("CIKIS arkada ses kapalı=", AudioServer.is_bus_mute(0)); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); print("CIKIS dönünce ses kapalı=", AudioServer.is_bus_mute(0))
+			ana._cikis(); await _bek(4.0); print("CIKIS hesaptan çıkınca müzik=", A._muzik.playing, " çalan ses=", _sesler(), " giriş=", ana.giris_katman != null)
+			ana.giris_katman.queue_free(); ana.giris_katman = null; ana._menu_goster(); A._muzik.stream = A._b.tribun; A._muzik.play(); await _bek(1.5)
+			for b in ana.menu.find_children("*", "Button", true, false): if b.custom_minimum_size == Vector2(48, 54) and b.is_visible_in_tree(): await _dokun(b.get_global_rect().get_center()); break
+			await _bek(0.8); var on = ana.menu.find_children("*", "Button", true, false).filter(func(b): return b.text == "Kapat" and b.is_visible_in_tree()); print("CIKIS pencere=", on.size()); if on.size() > 0: await _dokun(on[-1].get_global_rect().get_center())
+			await _bek(6.0); print("CIKIS HATA: uygulama hâlâ açık, müzik=", A._muzik.playing); get_tree().quit()
 		"bellek":   # üst üste 10 maç: düğüm, nesne ve bellek artıyor mu
 			ana._mactan_cik(); await _bek(2.0)
 			for i in 10:
@@ -71,3 +85,6 @@ func _kapat(k: String):   # sunucudaki çevrimiçi kaydı: maçta → çıkışt
 		"kapat": ana.kapat()
 		"cikis": ana._mactan_cik(); await _bek(5.0); print("CIKIS menüde ", await ana.veri._oku("sahaAktif/" + ana.veri.profil)); var p: String = ana.veri.profil; ana._cikis(); await _bek(9.0); await ana.veri._oturum(); print("CIKIS hesaptan sonra ", await ana.veri._oku("sahaAktif/" + p), " cevrimici=", await ana.veri._oku("sahaCevrimici/" + p) != null, " giriş ekranı=", ana.giris_katman != null, " menü=", ana.menu_katman != null, " oyun=", ana.oyun_acik); get_tree().quit()
 		"arka": get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); ana.veri.hemen_bekle(3000); print("CIKIS arkada cevap=", ana.veri.kap_sonuc, " ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " duraklı=", get_tree().paused); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); await _bek(1.5); print("CIKIS dönünce ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " duraklatma ekranı=", ana.mac_katman.visible); get_tree().quit()
+
+func _dokun(p: Vector2):
+	for y in [true, false]: var e := InputEventScreenTouch.new(); e.position = get_viewport().get_screen_transform() * p; e.pressed = y; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame

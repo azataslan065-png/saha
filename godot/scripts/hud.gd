@@ -139,7 +139,10 @@ func agirlik_seviye() -> int:
 func agirlik_sec(i: int):
 	ana.ayarlar.yaz("agirlik", AGIRLIK_SV[i][2]); ana.ayarlar.yaz("baski", AGIRLIK_SV[i][3]); agirlik_acik = 1.4; goster("Takım ağırlığı: " + String(AGIRLIK_SV[i][0]), 0.9)
 
-func _ust_dokun(p: Vector2) -> bool:
+# KAMERA DÜĞMESİ yalnız bilerek: kısa dokunuş, parmak düğmede kalkarsa ve o sırada pas/şut düğmesi basılı değilse (oyunda parmak kenarı
+# değince açı değişip kaydoluyordu)
+var _kam_dok := []
+func _ust_dokun(p: Vector2, parmak := 0) -> bool:
 	if agirlik_acik > 0.0:
 		var pr := _agr_panel()
 		if pr.has_point(p): agirlik_sec(clampi(int((p.x - pr.position.x) / (pr.size.x / 5.0)), 0, 4)); return true
@@ -148,6 +151,7 @@ func _ust_dokun(p: Vector2) -> bool:
 		if Y[a].has_point(p):
 			get_tree().call_group("ses", "tus")
 			if a == "agr": agirlik_acik = 0.0 if agirlik_acik > 0.0 else 6.0
+			elif a == "kam": agirlik_acik = 0.0; _kam_dok = [parmak, Time.get_ticks_msec(), p]
 			else: agirlik_acik = 0.0; _bas(a, true)
 			return true
 	agirlik_acik = 0.0
@@ -159,7 +163,7 @@ func _input(e):
 	if e is InputEventScreenTouch:
 		if e.pressed: kol_modu = false
 		if e.pressed:
-			if _ust_dokun(e.position): queue_redraw(); return
+			if _ust_dokun(e.position, e.index): queue_redraw(); return
 			var hangi := _dugme_bul(e.position)
 			if hangi != "":
 				_dugme_id[e.index] = hangi
@@ -168,6 +172,9 @@ func _input(e):
 			elif _stick_bolgesi(e.position) and _joy_id == -1:
 				_joy_id = e.index; _joy_merkez = e.position; _joy_uc = e.position; joy = Vector2.ZERO
 		else:
+			if _kam_dok.size() > 0 and _kam_dok[0] == e.index:
+				if Time.get_ticks_msec() - _kam_dok[1] < 450 and e.position.distance_to(_kam_dok[2]) < size.y * 0.06 and _dugme_id.is_empty(): kamera_bas = true
+				_kam_dok = []
 			if e.index == _joy_id:
 				_joy_id = -1; joy = Vector2.ZERO
 			if _dugme_id.has(e.index):

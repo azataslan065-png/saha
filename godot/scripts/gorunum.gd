@@ -100,14 +100,36 @@ func isleyici_ac(ayar):
 		if ayar.al("kalite", "orta") == "ultra": isleyici_yaz("ultra")
 	elif not FileAccess.file_exists(ISL) and OS.has_feature("mobile"): ayar.yaz("kalite", "yuksek")
 
-# UYARLANAN ÇÖZÜNÜRLÜK: kare hızı düşünce önce 3B çözünürlük azalır (yazılar keskin kalır), rahatlayınca geri çıkar
-var _uz := 0.0; var _un := 0; var _taban := 1.0
-func olcek_taban(t: float): _taban = t; _uz = 0.0; _un = 0
-func olcek_adim(dt: float):
-	_uz += dt; _un += 1
+# UYARLANAN GÖRÜNTÜ (28 Ara, S24 FE): renk, ışık, doku, gölge ve tribün hiçbir basamakta değişmez; yalnız kenar yumuşatma ve 3B çözünürlük oynar.
+# Basamak: [3B çözünürlük, MSAA]. İnmek kare kaçınca hemen; çıkmak yalnız top oyunda değilken (hedef yeniden kurulurken kare kaçar) ve uzun
+# rahatlıktan sonra. Çıktığı basamak tutmazsa o maçta bir daha denenmez. Bulunan basamak saklanır: sonraki maç doğru yerden başlar.
+const KAD := {"dusuk": [[0.62, 0], [0.55, 0], [0.48, 0]], "orta": [[0.82, 1], [0.76, 1], [0.70, 1], [0.62, 1], [0.55, 1]],
+	"yuksek": [[1.0, 2], [1.0, 1], [0.92, 1], [0.85, 1], [0.78, 1], [0.70, 1], [0.62, 1]], "ultra": [[0.85, 0], [0.77, 0], [0.70, 0], [0.62, 0], [0.55, 0]]}
+var kad := 0; var _uz := 0.0; var _un := 0; var _iyi := 0.0; var _kotu := 0; var _tavan := 0; var _cikis_t := 1e9
+func kad_kur():
+	_uz = 0.0; _un = 0; _iyi = 0.0; _tavan = 0; _cikis_t = 1e9
+	var oto: bool = OS.has_feature("mobile") and ana.ayarlar.al("otoKalite", true)
+	kad = clampi(int(ana.ayarlar.al("kad_" + q, 1 if q == "yuksek" else 0)), 0, KAD[q].size() - 1) if oto else 0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--kad="): kad = clampi(int(a.substr(6)), 0, KAD[q].size() - 1)
+	_kad_uygula()
+func _kad_uygula():
+	var v := get_viewport(); var k: Array = KAD[q][kad]; var u := q == "ultra" and RenderingServer.get_current_rendering_method() == "forward_plus"
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if u else Viewport.SCALING_3D_MODE_BILINEAR
+	if u: v.fsr_sharpness = 0.35
+	if absf(v.scaling_3d_scale - k[0]) > 0.001: v.scaling_3d_scale = k[0]
+	if v.msaa_3d != k[1]: v.msaa_3d = k[1]
+func olcek_adim(dt: float, serbest: bool):   # serbest: top oyunda değil
+	if dt > 0.4: _uz = 0.0; _un = 0; return   # arka plandan dönüş / yükleme
+	_uz += dt; _un += 1; _cikis_t += dt
 	if _uz < 1.5: return
-	var fps := _un / _uz; _uz = 0.0; _un = 0; var v := get_viewport(); var s := v.scaling_3d_scale; var hz: float = clampf(DisplayServer.screen_get_refresh_rate(), 60.0, 60.0)
-	if fps < hz * 0.80: s -= 0.07
-	elif fps > hz * 0.96: s += 0.03
-	s = clampf(s, minf(_taban, 0.55), _taban)
-	if absf(s - v.scaling_3d_scale) > 0.001: v.scaling_3d_scale = s
+	var fps := _un / _uz; _uz = 0.0; _un = 0; var son: int = KAD[q].size() - 1
+	if fps < 53.0:
+		_iyi = 0.0; _kotu += 1
+		if kad >= son or (_kotu < 2 and fps > 40.0): return   # tek anlık takılma basamak düşürmez
+		_kotu = 0
+		if _cikis_t < 20.0: _tavan = kad + 1   # az önce çıkılan basamak tutmadı
+		kad = mini(kad + (2 if fps < 40.0 else 1), son); _kad_uygula(); ana.ayarlar.yaz_sessiz("kad_" + q, kad)
+	elif fps > 58.0:
+		_kotu = 0; _iyi += 1.5
+		if _iyi >= 30.0 and serbest and kad > _tavan: _iyi = 0.0; _cikis_t = 0.0; kad -= 1; _kad_uygula(); ana.ayarlar.yaz_sessiz("kad_" + q, kad)
+	else: _iyi = 0.0

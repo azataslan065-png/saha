@@ -132,6 +132,8 @@ func _ready():
 		if a.begins_with("--kam="): _serbest_kam = a.substr(6).split_floats(",")
 		if a.begins_with("--foto-kam="): var ft = load("res://scripts/foto_test.gd").new(); ft.ana = self; ft.L = Array(FileAccess.get_file_as_string(a.substr(11)).strip_edges().split("\n")); add_child(ft)
 		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
+		if a == "--kam-olc": var ka = load("res://scripts/kam_olc.gd").new(); ka.ana = self; (func(): add_child(ka)).call_deferred()
+		if a == "--cpu-olc": var co = load("res://scripts/cpu_olc.gd").new(); co.ana = self; (func(): add_child(co)).call_deferred()
 		if a == "--cikis-test": var ct = load("res://scripts/cikis_test.gd").new(); ct.ana = self; (func(): add_child(ct)).call_deferred()
 		if a == "--hudsuz": set_meta("hudsuz", true)
 		if a.begins_with("--oyn-olc="): _olc = load("res://scripts/oyn_olc.gd").new(); _olc.m = self; _olc.bitis = float(a.split("=")[1])
@@ -283,6 +285,7 @@ func _ready():
 
 # ───────────────────────── DÜNYA ─────────────────────────
 func _dunya():
+	if OS.has_feature("mobile"): Engine.max_fps = 60   # oyun 60 adımla ilerler: 120 Hz ekranda fazlası aynı kareyi yeniden çizip ısıtıyordu
 	gunes = DirectionalLight3D.new()
 	gunes.shadow_enabled = true
 	# Gölge (adım 1): 4 dilim, yakın dilim kameranın baktığı bölgeye; ince direklerin gölgesi kopmasın diye düşük bias.
@@ -707,7 +710,7 @@ func _kol_test():   # kolla menü gezinme, tuş atama, maçta hareket ve durakla
 
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
 func _process(_dt):
-	if gorunum and oyun_acik and OS.has_feature("mobile") and ayarlar.al("otoKalite", true): gorunum.olcek_adim(_dt)
+	if gorunum and oyun_acik and OS.has_feature("mobile") and ayarlar.al("otoKalite", true): gorunum.olcek_adim(_dt, durum != "oyun")
 	_3b_guncelle()
 	if ses and ses.yagmur_izin != oyun_acik: ses.yagmur_izin = oyun_acik; ses.yagmur(ses.yagmur_istek)   # hava sesi yalnız sahadayken: maç ayarları ekranında çalmaz
 func _3b_guncelle():   # frame_pre_draw'da da çağrılır: maç açılırken tek kare boş (gri) sahne görünmesin
@@ -1400,6 +1403,7 @@ func _kamera(dt: float):
 	var tp: Vector3 = top.position
 	if ant_tur == "egitim" and kontrol != null and not EGT.is_empty() and EGT.get("hedef") != null: tp = (kontrol.position + EGT.hedef) * 0.5   # eğitimde hareket/koşu: oyuncu ve hedef halkası kadrajda
 	elif top.sahip != null and not top.sahip.has_meta("elde_t"): tp = top.sahip.position   # süren oyuncu izlenir: dokunuş salınımı görüntüyü titretmez
+	if _kam_korner(): tp = tp.lerp(Vector3(signf(tp.x) * (SAHA_X - 11.0), 0, 0), 0.45)   # korner: kadraj top ile ceza sahasının arasına
 	if otur or _duran_bekliyor() or absf(tp.x - _kam_top.x) > 14.0 or absf(tp.z - _kam_top.z) > 14.0: _kam_top = tp
 	else: _kam_top = _kam_top.lerp(tp, 1.0 - exp(-dt * 9.0))
 	_kam_on = 0.0 if otur else _kam_on + (clampf(top.hiz.x * 0.2, -3.5, 3.5) - _kam_on) * minf(1.0, dt * 0.8)
@@ -1433,7 +1437,9 @@ var _kam_acil := false
 var _kam_dg := 0.0           # duran top kamerasının ağırlığı
 var _kam_dson := []
 func _duran_kamera() -> Array:
-	if duran_oyuncu == null or not (duran_tur in ["korner", "penalti", "serbest"]): return []
+	# (28 Ara, kullanıcı: "Kamera açısı hâlâ kendiliğinden değişiyor") Maçta her faulde ve kornerde atıcının arkasına geçiyordu. Artık maçta seçilen
+	# açı korunur; atıcının arkası yalnız penaltıda ve nişan çalışılan duran top antrenmanlarında kullanılır.
+	if duran_oyuncu == null or not (duran_tur in ["korner", "penalti", "serbest"]) or (duran_tur != "penalti" and ant_tur == ""): return []
 	var tp := Vector3(top.position.x, 0, top.position.z); var u := Vector3(hy(duran_oyuncu.takim) * (SAHA_X - (5.5 if duran_tur == "korner" else 0.0)), 0, 0) - tp; u = u.normalized()
 	var k := tp - u * (12.5 if duran_tur == "penalti" else 12.0)
 	return [Vector3(clampf(k.x, -SAHA_X - 7.0, SAHA_X + 7.0), 5.0 if duran_tur == "penalti" else 6.2, clampf(k.z, -SAHA_Z - 7.0, SAHA_Z + 7.0)), tp + u * 14.0 + Vector3(0, 1.4, 0), 42.0]
@@ -1705,7 +1711,7 @@ func _menu_goster():
 	oyun_acik = false
 	hud.visible = false
 	if ses:
-		ses.mac_ortami(false)
+		ses._kapali = false; ses.mac_ortami(false)
 		if not ses._yuklendi: ses.veri_yukle(); veri.gelisim_ayar_oku()
 		else: ses.muzik_denetle()
 	if menu_katman == null:
@@ -1715,7 +1721,7 @@ func _menu_goster():
 		if not has_meta("ekonomi_dongu"):   # yeniden girişte ikinci zamanlayıcı kurulmasın
 			set_meta("ekonomi_dongu", true); var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
 			dongu.timeout.connect(_ekonomi_dongu)
-		menu.cikis_istendi.connect(_cikis)
+		menu.cikis_istendi.connect(_cikis); menu.kapat_istendi.connect(kapat)
 		veri.hazir.connect(func(_t, _l): if menu: menu.tazele())
 	else:
 		menu_katman.visible = true; menu.tazele()
@@ -1783,6 +1789,7 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	else: _macta_sonra(2.6, func(): _s("basla"))
 
 func _cikis(unut := true):
+	ses.kapan()   # giriş ekranında menü müziği sürmesin; girişten sonra menü yeniden başlatır
 	hizmet._basladi = false
 	if oyun_acik: _mactan_cik()
 	elif ag_rol != "" or oda_kod != "": oda_cik()
@@ -1793,6 +1800,7 @@ func _cikis(unut := true):
 	var g = Giris.new(); giris_katman.add_child(g); g.bakim_ek = bakim_ek; g.kur(veri)
 	g.girildi.connect(_giristen_sonra)
 
+var _kalite_kurulu := ""
 func _ayar_uygula():
 	if hud: hud.fps_goster = ayarlar.al("fps", true)
 	if hud:
@@ -1811,13 +1819,11 @@ func _ayar_uygula():
 		gunes.shadow_enabled = true
 		gunes.directional_shadow_max_distance = {"dusuk": 55.0, "orta": 95.0, "yuksek": 120.0}[qg]
 		gunes.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == "dusuk" else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == "dusuk" else (Viewport.MSAA_4X if qg == "yuksek" and not ul else Viewport.MSAA_2X)
 	RenderingServer.directional_shadow_atlas_set_size({"dusuk": 1024, "orta": 2048, "yuksek": 4096}[qg], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if ul else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "dusuk" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
-	get_viewport().scaling_3d_scale = {"dusuk": 0.62, "orta": 0.82, "yuksek": 1.0}[qg]   # 3B görüntü çözünürlüğü; menü ve yazılar tam çözünürlükte kalır
 	if stadyum: stadyum.kalite(q)
 	if cim_mat: cim_mat.set_shader_parameter("ayrinti", 0.0 if q == "dusuk" else 1.0)
-	if gorunum: gorunum.kalite(q); gorunum.olcek_taban(get_viewport().scaling_3d_scale)
+	if gorunum: gorunum.kalite(q); if _kalite_kurulu != q: _kalite_kurulu = q; gorunum.kad_kur()
 	_hava_uygula()
 
 # PERFORMANS (adım 13): maçta gerçek kare hızı ölçülür; 8 sn ortalaması 26'nın altındaysa grafik kalitesi bir basamak iner (saha.html
@@ -1832,7 +1838,7 @@ func _perf_adim(_dt: float):
 	if g > 0.1: _perf.uzun += 1
 	if _perf.t < 8.0: return
 	var fps: float = (_perf.n - _perf.f0) / _perf.t; _perf.topn += _perf.n - _perf.f0; _perf.topt += _perf.t; _perf.en = minf(_perf.en, fps); _perf["f0"] = _perf.n; _perf.t = 0.0
-	if fps < 26.0 and fps > 1.0 and OS.has_feature("mobile") and ayarlar.al("otoKalite", true):
+	if fps < 26.0 and fps > 1.0 and gorunum.kad >= gorunum.KAD[ayarlar.al("kalite", "orta")].size() - 1 and OS.has_feature("mobile") and ayarlar.al("otoKalite", true):
 		var q: String = ayarlar.al("kalite", "orta")
 		if q != "dusuk": ayarlar.yaz("kalite", "yuksek" if q == "ultra" else ("orta" if q == "yuksek" else "dusuk")); gorunum.isleyici_yaz(ayarlar.al("kalite")); _perf.indi += 1; hud.goster("Akıcılık için grafik kalitesi düşürüldü", 1.8, true)
 
@@ -1840,7 +1846,7 @@ func _perf_yaz():
 	if _perf.topt < 20.0 or not OS.has_feature("mobile"): return
 	ayarlar.yaz("sonFps", int(_perf.topn / _perf.topt))
 	hizmet.kayit("saha_perf", "kasma" if _perf.topn / _perf.topt < 26.0 else "bilgi", "macPerformans: %d FPS (en düşük %d)" % [int(_perf.topn / _perf.topt), int(_perf.en)], {"fps": snappedf(_perf.topn / _perf.topt, 0.1), "enDusuk": snappedf(_perf.en, 0.1), "uzunKare": _perf.uzun, "sure": int(_perf.topt),
-		"kalite": ayarlar.al("kalite", "orta"), "indi": _perf.indi, "gpu": RenderingServer.get_video_adapter_name(), "ekran": str(DisplayServer.screen_get_size()), "bellekMB": int(OS.get_static_memory_usage() / 1048576)})
+		"kalite": ayarlar.al("kalite", "orta"), "basamak": gorunum.kad, "indi": _perf.indi, "gpu": RenderingServer.get_video_adapter_name(), "ekran": str(DisplayServer.screen_get_size()), "bellekMB": int(OS.get_static_memory_usage() / 1048576)})
 	_perf = {"n": 0, "t": 0.0, "son": 0, "uzun": 0, "topn": 0, "topt": 0.0, "en": 999.0, "indi": 0}
 
 func _dizilis_uygula(takim: Array, ad: String):
@@ -2637,7 +2643,7 @@ func _macta_sonra(sn: float, f: Callable):   # yalnız aynı maç sürerken çal
 var _kapaniyor := false
 func kapat():
 	if _kapaniyor: return
-	_kapaniyor = true; AudioServer.set_bus_mute(0, true)
+	_kapaniyor = true; AudioServer.set_bus_mute(0, true); ses.kapan()
 	var aktifti: bool = hizmet._basladi; hizmet._basladi = false   # maçtan çıkış "çevrimiçi" yazmasın: yavaş ağda "çevrimdışı"nın üstüne biniyordu
 	if oyun_acik: _mactan_cik()
 	elif ag_rol != "" or oda_kod != "": oda_cik()
@@ -2646,9 +2652,14 @@ func kapat():
 	var t := Time.get_ticks_msec()
 	while not veri.hemen_bitti() and Time.get_ticks_msec() - t < 2000: await get_tree().process_frame
 	print("KAPAT cevap=%s oyun=%s" % [veri.kap_sonuc, oyun_acik])
-	if OS.has_feature("android"): get_tree().create_timer(1.5, true).timeout.connect(func(): OS.kill(OS.get_process_id()))
+	if OS.has_feature("android"): _bekci = Thread.new(); _bekci.start(_bekci_is)   # ana döngü bitince zamanlayıcı çalışmaz: yedek ayrı iş parçacığında
 	get_tree().quit()
-func _notification(w):   # yapay zekâ maçı arka planda kendi kendine sürmez: dönünce duraklatma ekranı
+static var _bekci: Thread
+static func _bekci_is(): OS.delay_msec(1200); OS.kill(OS.get_process_id())
+func _notification(w):
+	if w == NOTIFICATION_APPLICATION_PAUSED: AudioServer.set_bus_mute(0, true)   # arka planda hiçbir ses kalmaz
+	elif w == NOTIFICATION_APPLICATION_RESUMED and not _kapaniyor: AudioServer.set_bus_mute(0, false)
+	# yapay zekâ maçı arka planda kendi kendine sürmez: dönünce duraklatma ekranı
 	if w == NOTIFICATION_APPLICATION_PAUSED and oyun_acik and ag_rol == "" and not get_tree().paused and not (durum in ["bitti", "devre"]) and not (toren != null and toren.aktif) and ant_tur != "egitim" and mac_katman_hazir(): _duraklat()
 func mac_katman_hazir() -> bool: return not demo and (mac_katman == null or not mac_katman.visible)
 func _mactan_cik():
@@ -3443,12 +3454,18 @@ func _pas_manuel(o, yon: Vector3):
 	_sv = {"p": o, "al": al, "t": _zaman()}; top.vur(v2, Vector3.ZERO, o)
 	if not demo: kontrol = al
 
+func _kam_korner() -> bool: return ant_tur == "" and duran_tur == "korner" and _duran_bekliyor()
 # KAMERA MODLARI (saha.html kameraModUygula): Yayın / Yakın / Arkadan / Kuşbakışı; görüş açısı kameranın gerçek uzaklığına göre
 func _kamera_modu(yer: Vector3, bak: Vector3, fov: float) -> Array:
 	var m: String = ayarlar.al("kamera", "yayin")
 	if m == "yayin": return [yer, bak, fov]
 	var b: Vector3 = top.position; var bz: float = clamp(b.z, -SAHA_Z, SAHA_Z); var s := 1.0
 	var gen := 32.0
+	if m != "kus" and _kam_korner():   # korner: aynı yönden, ceza sahası da görünecek kadar geriden
+		var kx: float = signf(b.x) * SAHA_X; var hu: float = hy(1)
+		if m == "yakin": return [Vector3(kx * 0.88, 13.0, maxf(bz * 0.4, bz) + 13.0), Vector3(kx * 0.88, 0.8, bz * 0.45), 46.0]
+		if signf(kx) == hu: return [Vector3(hu * (SAHA_X - 41.0), 12.5, bz * 0.50), Vector3(hu * (SAHA_X - 4.0), 0.8, bz * 0.62), 48.0]
+		return [Vector3(-hu * (SAHA_X + 8.0), 10.0, bz * 0.62), Vector3(-hu * (SAHA_X - 14.0), 0.8, bz * 0.52), 62.0]
 	match m:
 		"yakin": yer = Vector3(clamp(b.x, -SAHA_X + 6.0, SAHA_X - 6.0), 6.2, bz + s * 15.0); bak = Vector3(b.x, 0.9, bz); gen = 32.0
 		"arkadan":
