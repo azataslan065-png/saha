@@ -121,7 +121,7 @@ func adim(dt: float):
 				if k.has("kutla"):
 					if _yuru(o, k.yer, 5.5, dt) < 0.5:
 						o.rotation.y = lerp_angle(o.rotation.y, atan2(kutlamaX, -o.position.z * 0.3), 0.2)
-						if o.kilit <= 0.0: o.tek(["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_Genis_Durus"][int(fazT + k.sn) % 3], 2.6)
+						if o.kilit <= 0.0: o.tek(["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_Genis_Durus", "Sevinc_2", "Sevinc_3", "Alkis"][int(fazT + k.sn) % (6 if o.tip >= 0 else 3)], 2.6)
 						o.position.y = absf(sin((fazT + k.sn) * 5.0)) * 0.25
 				elif k.has("uzgun"):
 					if _yuru(o, k.yer, 1.4, dt) < 0.5 and o.kilit <= 0.0 and not k.has("hk"): k["hk"] = true; o.tek("Hayal_Kirikligi", 12.0, 0.6)

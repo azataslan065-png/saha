@@ -32,6 +32,7 @@ func _ready():
 	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, 2.42, 34.45); tz.rotation.y = PI; add_child(tz)
 
 # YEDEK KULÜBESİ: iki kulübede oturan yedekler + teknik ekip (saha.html KULUBE). Duruş bir kez verilir, hareket etmez; düşük kalitede çizilmez.
+const _FUT := preload("res://scripts/oyuncu.gd")
 var _oturan := []
 func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 	for o in _oturan: o.queue_free()
@@ -39,13 +40,15 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 	for t in [1, -1]:
 		var n: int = mini(int(sayilar.get(t, 5)), 7)
 		for i in n + 2:
-			var ekip := i == 0 or i == n + 1; var m := sahne.instantiate(); add_child(m); _oturan.append(m)
+			var ekip := i == 0 or i == n + 1; var tp := (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m)
 			m.position = Vector3(-t * 12.0 + (i - (n + 1) / 2.0) * 1.05, -0.42, 38.6); m.rotation.y = PI
 			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if ekip and String(mi.name) in ["Forma", "Sort", "Tozluk"]: var em := StandardMaterial3D.new(); em.albedo_color = Color(0.05, 0.06, 0.08); mi.set_surface_override_material(0, em)
-				elif renkler[t].has(String(mi.name)): mi.set_surface_override_material(0, renkler[t][String(mi.name)])
+				if String(mi.name) == "Forma":
+					var fm: ShaderMaterial = _FUT.forma_malzeme(tp); var kf: ShaderMaterial = renkler[t]["Forma"]; var koyu := Color(0.05, 0.06, 0.08)
+					fm.set_shader_parameter("renk_a", koyu if ekip else kf.get_shader_parameter("renk_a")); fm.set_shader_parameter("renk_b", koyu if ekip else kf.get_shader_parameter("renk_b")); fm.set_shader_parameter("desen", 0 if ekip else kf.get_shader_parameter("desen"))
+					fm.set_shader_parameter("sort_renk", koyu if ekip else renkler[t]["Sort"].albedo_color); fm.set_shader_parameter("tozluk_renk", koyu if ekip else renkler[t]["Tozluk"].albedo_color); mi.set_surface_override_material(0, fm)
 			var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); ap.play("Atak_Bekleme"); ap.seek(0.0, true); ap.stop(true)
 			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
 			for k in ["Left", "Right"]:

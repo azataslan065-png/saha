@@ -524,7 +524,7 @@ func _gol_say(atan: int, son):
 	elif son != null:
 		_olay("og", son); _s("gol", son, {"kk": true, "fark": (skor[0] - skor[1]) * atan}); ses.anons_olay("og", String(son.ad))
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null
-	if son != null and son.takim == atan: son.tek("Sevinc_Kollar_Havada", 3.0)
+	if son != null and son.takim == atan: son.tek(["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_2", "Sevinc_3", "Sevinc_1"][randi() % (5 if son.tip >= 0 else 2)], 3.0)
 
 var toplayici   # scripts/toplayici.gd
 func _out_oldu(p: Vector3, son):
@@ -637,6 +637,7 @@ func _physics_process(dt: float):
 	_lobi_adim(dt)
 	if oncesi != null and oncesi.acik: oncesi.adim(dt)
 	if not oyun_acik or (_klip != null and _klip.suruyor): return
+	if top: Oyuncu.top_yeri = top.position
 	_fps_t += dt
 	_perf_adim(dt)
 	if _fps_t > 0.5:
@@ -997,7 +998,8 @@ func _sut(o, guc: float, yon: Vector3, tam_yardim := false, tur := "normal"):
 	set_meta("sut_k", [o.takim, o.position, Time.get_ticks_msec()])   # gol haritası: golü getiren şutun yeri (saha.html _sutGolK)
 	_ofs_hesapla(o.takim, o)
 	if o == _penalti_vurucu: _pen_bekle = 2.5
-	o.tek("Kosarak_Sut" if o.hiz.length() > 2.0 else "Sut_1", 0.6, 1.25)
+	if randi() % 2 == 0: o.tek("Kosarak_Sut" if o.hiz.length() > 2.0 else "Sut_1", 0.6, 1.25)
+	else: o.vurus("Sut_Yeni" if randi() % 2 == 0 else "Plase_Yeni", "Sut_1", 0.6, 1.25)
 	o.vurus_bekle = 0.4
 	top.position = o.position + o.ileri() * 0.5 + Vector3(0, Top.R, 0)
 	top.vur(v, falso, o)
@@ -1504,6 +1506,12 @@ func _medya_test(ad: String):   # kaydedilen klip geri çözülür: çözücü v
 var _ozel   # scripts/ozel.gd: yöneticinin özel oyuncu görünümü
 func ozel_uygula():
 	if _ozel == null: _ozel = preload("res://scripts/ozel.gd").new(); add_child(_ozel); _ozel.kur(self)
+	for q in oyuncular:   # görünüm oyuncunun kimliğine bağlıdır: aynı futbolcu her maçta aynı yüzle oynar
+		var h = veri.havuz.get(q.havuz_id) if q.havuz_id != "" else null
+		var oz: bool = h is Dictionary and h.get("gorunum") is Dictionary and not h.gorunum.is_empty() and String(ayarlar.al("kalite", "orta")) != "dusuk"
+		if not oz and q.has_meta("ozel"): _ozel._geri(q)
+		q.model_sec(-1 if oz else (Oyuncu.tip_sec(q.havuz_id if q.havuz_id != "" else (q.ad if q.ad != "" else "%d_%d" % [q.takim, q.no]), q.mevki == "K")))
+		q.forma_tazele()
 	_ozel.uygula(oyuncular)
 
 func _ozel_test():   # görünüm testi: dört oyuncu yan yana, yakın kamera
@@ -1558,6 +1566,7 @@ func _boya(t: int, forma: Color, sort: Color, forma2 := Color.WHITE, desen := "d
 		m["Forma"].set_shader_parameter("desen", DESEN_KOD.get(desen, 0))
 	if m.has("Tozluk"): m["Tozluk"].albedo_color = forma
 	if m.has("Sort"): m["Sort"].albedo_color = sort
+	for o in (ev if t == 1 else dep): o.forma_tazele()
 
 # İlk 11 mevkilere göre yerleşir: GK → kaleci, savunma → D, orta saha → O, forvet → F; kalan boşluklar sırayla
 func _isimler(takim: Array, liste: Array):
@@ -3966,7 +3975,7 @@ func _kayit_kare(kf: float, onceki: int, hiz: float):
 		if i != onceki:
 			q.visible = not k.dis[j]
 			var h := Vector2(p[j * 3] - pp[j * 3], p[j * 3 + 1] - pp[j * 3 + 1]).length() * KAYIT_HZ
-			if k.has("an") and k.an[j][0] != "": q.kilit = 0.0; q.kosu_egil(String(k.an[j][0]).begins_with("Kosu"), h)
+			if k.has("an") and k.an[j][0] != "": q.kilit = 0.0; q.kosu_egil(String(k.an[j][0]) in ["Kosu", "Top_Surme"], h)
 			else: q.tekrar_poz(Vector3(p[j * 3], 0, p[j * 3 + 1]), p[j * 3 + 2], h, hiz)
 		if k.has("an") and gk.has("an"): q.an_uygula(k.an[j], gk.an[j], u, i != onceki)
 		q.position = Vector3(lerpf(p[j * 3], gp[j * 3], u), q.position.y, lerpf(p[j * 3 + 1], gp[j * 3 + 1], u)); q.rotation.y = lerp_angle(p[j * 3 + 2], gp[j * 3 + 2], u)

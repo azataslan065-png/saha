@@ -6,7 +6,7 @@ const SPRINT := 7.0      # depar
 const SURME := 4.5       # topla koşu
 const SURME_SPRINT := 6.3
 # Animasyonların ölçülen doğal hızı (araclar/anim_olc.gd): yere basan ayağın gövdeye göre geri kayma hızı.
-const DOGAL := {"Kosu": 2.08, "Top_Surme": 1.80}
+const DOGAL := {"Kosu": 2.08, "Top_Surme": 1.80}   # eski model; yeni modelinki açılışta ölçülür (temas_olc)
 const Adim = preload("res://scripts/adim.gd")
 const IVME := 9.0
 const FREN := 14.0
@@ -52,7 +52,48 @@ var halka: MeshInstance3D
 var adim: SkeletonModifier3D
 var ik: TwoBoneIK3D
 
+# ── GÖRÜNÜM ── yeni futbolcular (Model Üretme: assets/futbolcu/f0..f7, araclar/futbolcu_yap.gd) ve eski SAHA modeli (-1; yöneticinin
+# özel görünümü o modelin ağına göre hesaplanır). İki modelin kemik ve hareket adları aynıdır.
+const YENI := 8
+var tip := -2
+var _eski_sahne: PackedScene
+var _renkler := {}
+var _forma: ShaderMaterial
+static func tip_sec(kimlik: String, kaleci: bool) -> int: return 7 if kaleci else absi(kimlik.hash()) % 7
+
 func kur(sahne: PackedScene, renkler: Dictionary):
+	_eski_sahne = sahne; _renkler = renkler; tip = -2
+	model_sec(7 if mevki == "K" else ((no * 3 + (0 if takim > 0 else 2)) % 7 if mevki != "H" else 5))
+
+# Oyuncunun modeli: aynıysa dokunulmaz, değilse yerinde değişir (hareket kaldığı yerden sürer)
+func model_sec(t: int):
+	if t == tip: return
+	var a := simdiki; var tb := _bant != null and _bant.visible; var by := _bayrak != null
+	tip = t; simdiki = ""
+	if model:
+		for ad in ["HedefSol", "HedefSag", "KutupSol", "KutupSag"]: if has_node(ad): var h := get_node(ad); remove_child(h); h.queue_free()
+		remove_child(model); model.queue_free()
+	_bant = null; _kol = null; _bayrak = null; _kart = null; adim = null; ik = null; _forma = null
+	_model_kur(_eski_sahne if t < 0 else load("res://assets/futbolcu/f%d.scn" % t), _renkler)
+	if a != "" and ap.has_animation(a): oynat(a, 0.0)
+	if tb: kaptan_bant(true)
+	if by: bayrak_tak()
+
+# Forma rengi, deseni ve numarası takımın ortak malzemesinden okunur
+func forma_tazele():
+	if _forma == null: return
+	var f: ShaderMaterial = _renkler.get("Forma"); if f == null: return
+	var ra: Color = f.get_shader_parameter("renk_a"); var rb: Color = f.get_shader_parameter("renk_b"); var so: Color = _renkler["Sort"].albedo_color
+	_forma.set_shader_parameter("renk_a", ra); _forma.set_shader_parameter("renk_b", rb if absf(ra.get_luminance() - rb.get_luminance()) > 0.08 or int(f.get_shader_parameter("desen")) > 0 else (Color.WHITE if ra.get_luminance() < 0.5 else Color(0.1, 0.1, 0.12)))
+	_forma.set_shader_parameter("desen", f.get_shader_parameter("desen")); _forma.set_shader_parameter("sort_renk", so); _forma.set_shader_parameter("tozluk_renk", _renkler["Tozluk"].albedo_color)
+	_forma.set_shader_parameter("yazi", Color.WHITE if ra.get_luminance() < 0.55 else Color(0.07, 0.08, 0.1))
+	_forma.set_shader_parameter("numara", 0 if mevki == "H" else (int(forma_no) if forma_no.is_valid_int() and int(forma_no) in range(1, 100) else no))
+
+static func forma_malzeme(t: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/futbolcu.gdshader"); var k := "7" if t == 7 else ""
+	m.set_shader_parameter("doku", load("res://assets/futbolcu/forma%s.png" % k)); m.set_shader_parameter("kabarti", load("res://assets/futbolcu/forma_n%s.png" % k)); m.set_shader_parameter("rakam", preload("res://assets/futbolcu/rakam.png")); return m
+
+func _model_kur(sahne: PackedScene, renkler: Dictionary):
 	model = sahne.instantiate()
 	add_child(model)
 	for b in model.find_children("*", "BoneAttachment3D", true, false):
@@ -60,10 +101,13 @@ func kur(sahne: PackedScene, renkler: Dictionary):
 	ap = model.find_child("AnimationPlayer", true, false)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var ad: String = mi.name
-		if renkler.has(ad):
+		if tip >= 0 and ad == "Forma": _forma = forma_malzeme(tip); mi.set_surface_override_material(0, _forma)
+		elif tip >= 0 and ad == "Eldiven": mi.visible = mevki == "K"
+		elif renkler.has(ad):
 			mi.set_surface_override_material(0, renkler[ad])
+	forma_tazele()
 	_ik_kur()
-	if _temas.is_empty(): temas_olc(ap, model.find_children("*", "Skeleton3D", true, false)[0])
+	if not _temas.has(_an("Kosu")): temas_olc(ap, model.find_children("*", "Skeleton3D", true, false)[0], "" if tip < 0 else "y:")
 	oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme")
 
 func _ik_kur():
@@ -88,13 +132,18 @@ func _ik_kur():
 # Yere basan ayağın gövdeye göre geri kayma hızı = DOGAL × oynatma hızı. Bu, oyuncunun hızına EŞİT olmalı (kayma yok).
 # Bu yüzden bir ayak yerdeyken oynatma hızı = hız / DOGAL; iki ayak havadayken (uçuş) tempo ayrı ayarlanır ki
 # saniyedeki adım sayısı gerçekçi kalsın (hızlandıkça yere basma kısalır, uçuş uzar — gerçek koşudaki gibi).
-static var _temas := {}      # animasyon adı → PackedByteArray (evre başına: 1 = en az bir ayak yerde)
+static var _temas := {}      # (yeni modelde "y:" önekli) animasyon adı → PackedByteArray (evre başına: 1 = en az bir ayak yerde)
+static var _dogal := {}      # doğal hız (m/sn): yerdeki ayağın gövdeye göre geri kayması
+static var _vurus := {}      # şut/pas hareketinde ayağın topa değdiği an (sn)
+const KOSULAR := ["Kosu", "Top_Surme", "Kosu_Hafif", "Kosu_Hizli", "Depar", "Yuruyus", "Geri", "Yan_Sol", "Yan_Sag"]
+func _an(ad: String) -> String: return ad if tip < 0 else "y:" + ad
 
-static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D):
-	for ad in DOGAL:
+static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D, onek := ""):
+	var ayak := [sk.find_bone("LeftToeBase"), sk.find_bone("RightToeBase")]
+	for ad in KOSULAR:
+		if not ap.has_animation(ad): continue
 		var a: Animation = ap.get_animation(ad)
 		var N := 96
-		var ayak := [sk.find_bone("LeftToeBase"), sk.find_bone("RightToeBase")]
 		var y := [[], []]
 		var z := [[], []]
 		ap.play(ad, 0.0, 1.0); ap.speed_scale = 1.0
@@ -102,22 +151,54 @@ static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D):
 			ap.seek(a.length * k / N, true)
 			sk.force_update_all_bone_transforms()
 			for i in 2:
-				var p := sk.global_transform * sk.get_bone_global_pose(ayak[i]).origin
-				y[i].append(p.y); z[i].append(p.z)
+				var p := sk.get_bone_global_pose(ayak[i]).origin
+				y[i].append(p.y); z[i].append(p.x * (1.0 if ad == "Yan_Sag" else -1.0) if ad.begins_with("Yan") else (-p.z if ad == "Geri" else p.z))
 		# temas: parmak yere yakın (≤2,5 cm) VE gövdeye göre geriye gidiyor (salınımda yere yakın geçen ayak sayılmaz)
-		var t := PackedByteArray(); t.resize(N)
+		var t := PackedByteArray(); t.resize(N); var hz := []
 		for k in N:
 			var yer := 0
 			for i in 2:
 				var dz: float = z[i][(k + 1) % N] - z[i][(k - 1 + N) % N]
-				if y[i][k] < (y[i] as Array).min() + 0.025 and dz < 0.0: yer = 1
+				if y[i][k] < (y[i] as Array).min() + 0.025 and dz < 0.0: yer = 1; hz.append(-dz / (2.0 * a.length / N))
 			t[k] = yer
-		_temas[ad] = t
+		_temas[onek + ad] = t; hz.sort(); _dogal[onek + ad] = DOGAL[ad] if onek == "" and DOGAL.has(ad) else (hz[hz.size() / 2] if hz.size() > 0 else 2.0)
+	for ad in ["Sut_Yeni", "Plase_Yeni", "Uzun_Top"]:
+		if not ap.has_animation(ad): continue
+		var a2: Animation = ap.get_animation(ad); var once := [Vector3.ZERO, Vector3.ZERO]; var en := 0.0; ap.play(ad, 0.0, 1.0)
+		for k in int(a2.length * 60.0):
+			ap.seek(k / 60.0, true); sk.force_update_all_bone_transforms()
+			for i in 2:
+				var p2 := sk.get_bone_global_pose(ayak[i]).origin; var h: float = (p2 - (once[i] as Vector3)).z if k > 0 else 0.0; once[i] = p2
+				if h > en: en = h; _vurus[ad] = k / 60.0
 	ap.stop()
 
+# Bir hareketi ortasından başlatır (şut ve uzun topta koşu payı atlanır; ayak topa hemen değer)
+func vurus(ad: String, yedek: String, sure: float, hizi: float):
+	if tip < 0 or not _vurus.has(ad): tek(yedek, sure, hizi); return
+	tek(ad, sure, hizi); ap.seek(maxf(0.0, _vurus[ad] - 0.1), true)
+
+# Hıza göre koşu türü: hafif koşu, koşu, depar (yeni model). Tür değişirken adım evresi korunur.
+func _kosu_turu(h: float) -> String:
+	if tip < 0: return "Kosu"
+	if h < (1.5 if simdiki == "Yuruyus" else 1.2): return "Yuruyus"
+	if h < (3.7 if simdiki == "Kosu_Hafif" else 3.3): return "Kosu_Hafif"
+	return "Kosu_Hizli" if h < (6.1 if simdiki == "Kosu_Hizli" else 5.7) else "Depar"
+
+# TOPA BAKARAK HAREKET (yalnız görüntü): topu olmayan oyuncu yavaşken yüzünü topa döner; gövde yan ya da geri adım atar.
+# Oyuncunun kendi yönü (rotation.y) değişmez, bu yüzden oyun kuralları etkilenmez.
+static var top_yeri := Vector3.INF
+func _bakis(h: float, toplu: bool, dt: float) -> String:
+	var tur := ""; var hedef := 0.0
+	if tip >= 0 and not toplu and not kos and not insan and mevki != "H" and not serbest and h > 0.6 and h < (3.0 if simdiki.begins_with("Yan") or simdiki == "Geri" else 2.5) and top_yeri != Vector3.INF:
+		var d := top_yeri - position; var f := wrapf(atan2(d.x, d.z) - rotation.y, -PI, PI)
+		if d.length() > 1.5 and absf(f) > 2.3: tur = "Geri"; hedef = PI * signf(f)
+		elif d.length() > 1.5 and absf(f) > 0.95: tur = "Yan_Sag" if f > 0.0 else "Yan_Sol"; hedef = PI / 2.0 * signf(f)
+	model.rotation.y = rotate_toward(model.rotation.y, hedef, 7.0 * dt)
+	return tur
+
 func _kosu_ayari(ad: String, h: float):
-	var dogal: float = DOGAL[ad]
-	var tablo: PackedByteArray = _temas.get(ad, PackedByteArray())
+	var dogal: float = _dogal.get(_an(ad), 2.0)
+	var tablo: PackedByteArray = _temas.get(_an(ad), PackedByteArray())
 	var a: Animation = ap.get_animation(ad)
 	var r_s: float = h / dogal                          # yerdeyken: kaymasız tempo
 	var oran := 0.5
@@ -135,10 +216,13 @@ func _kosu_ayari(ad: String, h: float):
 	if tablo.size() > 0 and ap.current_animation == ad:
 		var evre := fposmod(ap.current_animation_position / a.length, 1.0)
 		yerde = tablo[int(evre * tablo.size()) % tablo.size()] == 1
+	var evre0 := -1.0
+	if simdiki != ad and simdiki in KOSULAR and ap.current_animation != "": evre0 = ap.current_animation_position / maxf(ap.current_animation_length, 0.01)
 	oynat(ad, 0.2, clamp(r_s if yerde else r_u, 0.3, 4.0))
+	if evre0 >= 0.0: ap.seek(evre0 * a.length)
 	adim.k = 1.0
 	adim.ileri = ileri()
-	var hedef_egim: float = clamp((h - 3.0) * 0.035, 0.0, 0.16)
+	var hedef_egim: float = clamp((h - 3.0) * 0.035, 0.0, 0.16) if tip < 0 or ad in ["Kosu", "Top_Surme"] else 0.0   # yeni koşularda öne eğilme hareketin içinde
 	adim.egilme = lerp(adim.egilme, hedef_egim, 0.15)
 	adim.active = true; ik.active = false
 
@@ -195,13 +279,14 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 	if kilit <= 0.0:
 		var h := hiz.length()
 		if mevki == "K" and h < 1.5:
-			oynat("Kaleci_Bekleme"); _ik_kapat()
+			oynat("Kaleci_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
 		elif h < 0.6:
-			oynat("Atak_Bekleme"); _ik_kapat()
+			oynat("Atak_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
 		else:
-			_kosu_ayari("Top_Surme" if toplu else "Kosu", h)
+			var yb := _bakis(h, toplu, dt)
+			_kosu_ayari(yb if yb != "" else ("Top_Surme" if toplu else _kosu_turu(h)), h)
 	else:
-		_ik_kapat()
+		_ik_kapat(); model.rotation.y = rotate_toward(model.rotation.y, 0.0, 12.0 * dt)
 
 func _ik_kapat():
 	if adim and adim.active:
@@ -307,20 +392,20 @@ func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
 	if h < 0.6:
 		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
 	else:
-		_kosu_ayari("Kosu", h)
+		_kosu_ayari(_kosu_turu(h), h)
 	ap.speed_scale *= yavas
 
 # TEKRAR: animasyon kayıttaki AYNI evrede oynar (şut, plonjon, kayma da görünür)
-func an_kaydi() -> Array: return [ap.current_animation, ap.current_animation_position if ap.current_animation != "" else 0.0, position.y, rotation.x, rotation.z] if ap else ["", 0.0, 0.0, 0.0, 0.0]
+func an_kaydi() -> Array: return [ap.current_animation, ap.current_animation_position if ap.current_animation != "" else 0.0, position.y, rotation.x, rotation.z, model.rotation.y] if ap else ["", 0.0, 0.0, 0.0, 0.0, 0.0]
 func an_uygula(a: Array, b: Array, u: float, _yeni: bool):
-	if ap == null or a[0] == "": return
+	if ap == null or a[0] == "" or not ap.has_animation(a[0]): return
 	if simdiki != a[0] or ap.current_animation != a[0]: ap.play(a[0], 0.0, 1.0); simdiki = a[0]
 	ap.speed_scale = 0.0; ap.seek(lerpf(a[1], b[1], u) if b[0] == a[0] and b[1] >= a[1] else a[1], true)
-	position.y = lerpf(a[2], b[2], u); rotation.x = lerp_angle(a[3], b[3], u); rotation.z = lerp_angle(a[4], b[4], u)
+	position.y = lerpf(a[2], b[2], u); rotation.x = lerp_angle(a[3], b[3], u); rotation.z = lerp_angle(a[4], b[4], u); model.rotation.y = lerp_angle(a[5], b[5], u)
 func kosu_egil(kosu: bool, h: float):
-	if kosu: adim.k = 1.0; adim.ileri = ileri(); adim.egilme = clampf((h - 3.0) * 0.035, 0.0, 0.16); adim.active = true; ik.active = false
+	if kosu and tip < 0: adim.k = 1.0; adim.ileri = ileri(); adim.egilme = clampf((h - 3.0) * 0.035, 0.0, 0.16); adim.active = true; ik.active = false
 	else: _ik_kapat()
-func an_birak(): simdiki = ""; position.y = 0.0; rotation.x = 0.0; rotation.z = 0.0
+func an_birak(): simdiki = ""; position.y = 0.0; rotation.x = 0.0; rotation.z = 0.0; model.rotation.y = 0.0
 
 # Çevrimiçi maçta konuk tarafı: ağdan gelen konum + çizilen hıza uygun koşu/bekleme animasyonu (saha.html odaNetKareAdimla insanAdim)
 func ag_poz(p: Vector3, ry: float, h: float, dt: float):
@@ -330,4 +415,4 @@ func ag_poz(p: Vector3, ry: float, h: float, dt: float):
 	if h < 0.6:
 		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
 	else:
-		_kosu_ayari("Kosu", h)
+		_kosu_ayari(_kosu_turu(h), h)
