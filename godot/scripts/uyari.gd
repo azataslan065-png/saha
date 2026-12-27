@@ -23,20 +23,39 @@ static func karsilastir(a: String, b: String) -> int:   # -1: a eski · harfler 
 	var p := x.get_string(2); var q := y.get_string(2)
 	if p.length() != q.length(): return -1 if p.length() < q.length() else 1
 	return 0 if p == q else (-1 if p < q else 1)
+var _serit: Button
 func _guncelle_bak():
 	var ger: bool = _min is Dictionary and karsilastir(YAPIM, String(_min.get("build", ""))) < 0
 	if not ger and _ekran: _ekran.queue_free(); _ekran = null
+	var giriste: bool = ana.giris_katman != null
+	if _serit and (not ger or not giriste): _serit.queue_free(); _serit = null
+	if ger and giriste:   # giriş ekranı: yalnız üst şerit; tam ekran pencere girişten sonra
+		if _ekran: _ekran.queue_free(); _ekran = null
+		if _serit == null:
+			_serit = Button.new(); _serit.theme = T.yazi_temasi(); _serit.text = "Uygulamanın yeni bir sürümü mevcut · Güncelle"; T.dugme_zemin(_serit, T.kutu(Color("#32d28c"), 18, Color("#5be3a6"), 22, 8), Color("#0b0b14"), 18, T.Y9); add_child(_serit)
+			_serit.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); _serit.offset_top = 10; _serit.grow_horizontal = Control.GROW_DIRECTION_BOTH; _serit.pressed.connect(magaza_ac)
+		return
 	if not ger or _ekran or ana.oyun_acik: return
 	_ekran = Control.new(); _ekran.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ekran.theme = T.yazi_temasi(); add_child(_ekran)
 	var z := ColorRect.new(); z.color = Color(0.03, 0.03, 0.07, 0.96); z.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ekran.add_child(z)
 	var c := CenterContainer.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ekran.add_child(c); var p := PanelContainer.new(); p.custom_minimum_size.x = 620; p.add_theme_stylebox_override("panel", T.kutu(Color("#15152a"), 28, Color("#3a3460"), 34, 26)); c.add_child(p)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 11); p.add_child(v); var y := func(m: String, b: int, r: String, f: Font, orta := true): var l := T.yazi(m, b, Color(r), f); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if orta else HORIZONTAL_ALIGNMENT_LEFT; v.add_child(l)
 	y.call("Uygulamanın Yeni Bir Sürümü Mevcut", 27, "#ffffff", T.Y9); y.call("SAHA", 18, "#a9a6c9", T.Y6); y.call("Yenilikler", 20, "#b36bff", T.Y9, false)
-	y.call(String(_min.get("mesaj", "")) if _min.get("mesaj") else "Yeni sürümün notları Ayarlar > Yenilikler bölümünde.", 17, "#ecebf5", T.Y5, false); y.call("Uygulamayı kullanmaya devam etmek için güncelle.", 15, "#a9a6c9", T.Y5, false)
+	y.call(String(_min.get("mesaj", "")) if _min.get("mesaj") else "Oyunda iyileştirmeler ve düzeltmeler var.", 17, "#ecebf5", T.Y5, false); y.call("Uygulamayı kullanmaya devam etmek için güncelle.", 15, "#a9a6c9", T.Y5, false)
 	var g := Button.new(); g.text = "Güncelle"; g.custom_minimum_size.y = 62; T.dugme_zemin(g, T.kutu(Color("#32d28c"), 24, Color("#5be3a6"), 20, 8), Color("#0b0b14"), 21, T.Y9); g.pressed.connect(magaza_ac); v.add_child(g); y.call("Yüklü: %s · Yeni: %s" % [YAPIM, _min.build], 13, "#6f6c90", T.Y5)
 func magaza_ac():   # Uygulama Merkezi'nde bu uygulamanın sayfası; kurulu değilse mağazanın kendisi iner
 	var pk := "com.azat.sahagodot"
 	if OS.get_name() != "Android" or OS.shell_open("uygulamamerkezi://paket/" + pk) != OK: OS.shell_open(MAGAZA)
+# Canlı tanı (saha.html SahaSensor): bozuk konum, donan saat, takılan duran top, sahadan çıkıp kalan top yöneticiye bildirilir
+var _sz := {"sure": -1.0, "saat": 0, "duran": 0, "dis": 0}
+func _sensor():
+	if ana.ag_rol == "konuk" or ana.ant_tur != "" or ana.demo or get_tree().paused: _sz = {"sure": -1.0, "saat": 0, "duran": 0, "dis": 0}; return
+	var p: Vector3 = ana.top.position; var oyunda: bool = ana.durum == "oyun"
+	_sz.saat = _sz.saat + 3 if oyunda and is_equal_approx(_sz.sure, ana.sure) else 0; _sz.sure = ana.sure
+	_sz.duran = _sz.duran + 3 if ana.durum == "duran" else 0; _sz.dis = _sz.dis + 3 if oyunda and (absf(p.x) > ana.SAHA_X + 6.0 or absf(p.z) > ana.SAHA_Z + 6.0) else 0
+	for x in [["nan", not p.is_finite() or ana.oyuncular.any(func(o): return not o.position.is_finite()), "Bozuk konum (NaN)"], ["saat", _sz.saat >= 12, "Maç saati ilerlemiyor"], ["duran", _sz.duran >= 45, "Duran top takıldı"], ["dis", _sz.dis >= 9, "Top saha dışında kaldı"]]:
+		if x[1] and not _dedi.has("sz_" + x[0]): _dedi["sz_" + x[0]] = 1; ana.hizmet.kayit("saha_oyun", "uyari", x[2], {"durum": ana.durum, "sure": int(ana.sure), "top": str(p)})
+
 func _process(dt):
 	_t += dt; if _t < 3.0: return
 	_t = 0.0; if ana.veri == null: return
@@ -47,6 +66,7 @@ func _process(dt):
 	if not _ag_var():
 		if not _dedi.has("yok"): _dedi["yok"] = 1; ana._bildir("İnternet bağlantısı yok")
 	else: _dedi.erase("yok")
+	_sensor()
 	if online and not _dedi.has("tasarruf") and _tasarruf(): _dedi["tasarruf"] = 1; ana._bildir("Veri tasarrufu açık: online maçta gecikme olabilir.")
 	if online and ana.ag_ol.rtt > 350.0 and not _dedi.has("rtt"): _dedi["rtt"] = 1; ana.hizmet.kayit("saha_ag", "ag", "Online gecikme %d ms" % roundi(ana.ag_ol.rtt), {"rtt": "%dms" % roundi(ana.ag_ol.rtt), "anlami": "İki cihaz arasındaki gidiş-dönüş süresi yüksek.", "oneri": "Daha güçlü bağlantıdaki cihazın odayı kurması gecikmeyi azaltır."}); ana._bildir("Bağlantı zayıf: online maçta gecikme var. Wi-Fi ya da 4G önerilir.")
 	if not _dedi.has("pil"):

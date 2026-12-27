@@ -286,6 +286,7 @@ func _kadro() -> Control:
 		if i > 0: ust = 70.0 - ((yerler[i - 1][0] + 35.0) / 31.0) * 56.0; sol = 50.0 + yerler[i - 1][1] / 30.0 * 42.0
 		var k := _kd_kart(ham.ilk11[i], "saha:%d" % i, slot[i], Vector2(66, 86)); sh.add_child(k)
 		k.position = Vector2(clampf(sol / 100.0 * 412.0 - 33.0, 4.0, 342.0), clampf(ust / 100.0 * 524.0 - 43.0, 4.0, 434.0))
+	_kd_ayir(sh.get_children())
 	var yan := VBoxContainer.new(); yan.size_flags_horizontal = Control.SIZE_EXPAND_FILL; yan.add_theme_constant_override("separation", 9); h.add_child(yan)
 	yan.add_child(_yan_bas("YEDEKLER", "%d/7" % ham.yedek.size()))
 	var g1 := GridContainer.new(); g1.columns = 7; g1.add_theme_constant_override("h_separation", 9); g1.add_theme_constant_override("v_separation", 9); yan.add_child(g1)
@@ -416,10 +417,11 @@ class KdKart extends Control:
 		var ay: float = size.y - alt - (13.0 if uy and kucuk else 0.0) - 2
 		draw_rect(Rect2(2, ay, size.x - 4, alt if not (uy and kucuk) else alt - 2), Color(0, 0, 0, 0.38))
 		var tam := (no + " " if no != "" else "") + ad; var af := 11 if kucuk else 20
-		while af > 8 and T.Y8.get_string_size(tam, HORIZONTAL_ALIGNMENT_LEFT, -1, af).x > size.x - 8: af -= 1
+		while af > 8 and T.Y8.get_string_size(tam, HORIZONTAL_ALIGNMENT_LEFT, -1, af).x + (af * 0.85 + 2.0 if ilan else 0.0) > size.x - 8: af -= 1
 		var ng := T.Y8.get_string_size(no + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, int(af * 0.85)).x if no != "" else 0.0; var adg := T.Y8.get_string_size(ad, HORIZONTAL_ALIGNMENT_LEFT, -1, af).x
-		var ax := (size.x - ng - adg) / 2; if no != "": _yz(T.Y8, no, ax, ay + alt * 0.72, int(af * 0.85), Color(1, 1, 1, 0.75))
+		var ax := (size.x - ng - adg - (af * 0.85 + 2 if ilan else 0.0)) / 2; if no != "": _yz(T.Y8, no, ax, ay + alt * 0.72, int(af * 0.85), Color(1, 1, 1, 0.75))
 		_yz(T.Y8, ad, ax + ng, ay + alt * 0.72, af, Color.WHITE)
+		if ilan: _yz(T.IKON, String.chr(0xe956), ax + ng + adg + 2, ay + alt * 0.72, int(af * 0.85), Color("#f5c26b"))   # satışta simgesi
 		if uy and slot != "":
 			var ut := "yer: " + slot; var ug := T.Y8.get_string_size(ut, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
 			var us := StyleBoxFlat.new(); us.bg_color = Color("#3a2a18"); us.set_corner_radius_all(5); draw_style_box(us, Rect2((size.x - ug) / 2 - 5, size.y - 16, ug + 10, 13)); _yz(T.Y8, ut, (size.x - ug) / 2, size.y - 6, 9, Color("#ffc27a"))
@@ -531,11 +533,28 @@ func _sablon_yukle(x: Dictionary):
 	_bildir(String(x.get("ad", "Şablon")) + " yüklendi" + (" · %d oyuncu artık sende değil" % eksik if eksik > 0 else ""))
 
 var _tum_acik := false
+# Kart çakışması çözücü (saha.html kdYerlesimDuzelt): değen iki kart, aralarında 4 px kalana kadar en kısa yönde itilir
+func _kd_ayir(K: Array):
+	for tur in 60:
+		var kalan := 0
+		for i in K.size():
+			for j in range(i + 1, K.size()):
+				var a: Control = K[i]; var b: Control = K[j]; var d := b.position - a.position; var ox := 70.0 - absf(d.x); var oy := 90.0 - absf(d.y)
+				if ox <= 0.01 or oy <= 0.01: continue
+				kalan += 1
+				if ox < oy: var s := (signf(d.x) if d.x != 0.0 else (1.0 if i % 2 else -1.0)) * ox / 2.0; a.position.x -= s; b.position.x += s
+				else: var s2 := (signf(d.y) if d.y != 0.0 else 1.0) * oy / 2.0; a.position.y -= s2; b.position.y += s2
+				for c in [a, b]: c.position = c.position.clamp(Vector2(2, 2), Vector2(344, 436))
+		if kalan == 0: return
+
 func _tum_oyuncular(ham: Dictionary) -> Control:
 	var H: Dictionary = veri.havuz; var L: Array = H.keys().filter(func(id): return H[id] is Dictionary and String(H[id].get("sahip", "")) == veri.profil)
 	var PV := _baslikli("TÜM OYUNCULAR (%d) · İLK 11: %d/11 · YEDEK: %d/7" % [L.size(), ham.ilk11.filter(func(x): return x != "").size(), ham.yedek.size()], "")
 	PV[0].mouse_filter = Control.MOUSE_FILTER_PASS
-	PV[0].gui_input.connect(func(e): if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed: _tum_acik = not _tum_acik; _ac("takim"))
+	PV[0].gui_input.connect(func(e):   # yalnız başlık açıp kapatır (saha.html <summary>); listedeki dokunuşlar ve kaydırma sayılmaz
+		if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT): return
+		if e.pressed: PV[0].set_meta("bas", e.global_position); return
+		if e.position.y < 64.0 and PV[0].has_meta("bas") and e.global_position.distance_to(PV[0].get_meta("bas")) < 12.0: _tum_acik = not _tum_acik; _ac("takim"))
 	if not _tum_acik: return PV[0]
 	L.sort_custom(func(a, b): return float(H[a].get("guc", 0)) > float(H[b].get("guc", 0)))
 	for id in L:
@@ -979,14 +998,14 @@ func _tr_sat(l: VBoxContainer):
 		for id in bosta:
 			var o: Dictionary = H[id]; var f: int = veri.satis_degeri(o); var mac := int(o.get("macSayisi", 0))
 			var fark := f - int(o.get("alisFiyat", 0))
-			K2[1].add_child(_satir(String(o.get("ad", "")), "%s · güç %d · alış %s SL · %s" % [o.get("mevki", ""), int(o.get("guc", 0)), _binlik(int(o.get("alisFiyat", 0))), ("%d maç, ortalama %.1f" % [mac, float(o.get("puanToplam", 0)) / mac]) if mac > 0 else "hiç maç oynamadı"],
+			K2[1].add_child(_satir(String(o.get("ad", "")), "%s · güç %d · alış %s SL · %s" % [o.get("mevki", ""), int(o.get("guc", 0)) + Nitelik.gelisim_bonus(o, veri.gelisim_ayar), _binlik(int(o.get("alisFiyat", 0))), ("%d maç, ortalama %.1f" % [mac, float(o.get("puanToplam", 0)) / mac]) if mac > 0 else "hiç maç oynamadı"],
 				"%s SL" % _binlik(f), "Satışa çıkar", _sat_sor.bind(id), not kilit, Color("#a8e0b4") if fark > 0 else (Color("#f0a8a2") if fark < 0 else METIN), o, false, [], {"id": id, "yer": id}))
 		K2[1].add_child(_e("Fiyatı sen belirlemezsin: değer, oyuncunun maç performansından hesaplanır.", 13, SOLUK))
 	if bas.size() > 0:
 		var K3 := _baslikli("Başlangıç kadrosu", ""); l.add_child(K3[0])
 		bas.sort_custom(func(a, b): return float(H[a].get("guc", 0)) > float(H[b].get("guc", 0)))
 		for id in bas:
-			K3[1].add_child(_satir(String(H[id].get("ad", "")), "%s · güç %d" % [H[id].get("mevki", ""), int(H[id].get("guc", 0))], "0 SL", "Çıkar", _sat_sor.bind(id), not kilit, METIN, H[id], true, [], {"id": id, "yer": id}))
+			K3[1].add_child(_satir(String(H[id].get("ad", "")), "%s · güç %d" % [H[id].get("mevki", ""), int(H[id].get("guc", 0)) + Nitelik.gelisim_bonus(H[id], veri.gelisim_ayar)], "0 SL", "Çıkar", _sat_sor.bind(id), not kilit, METIN, H[id], true, [], {"id": id, "yer": id}))
 		K3[1].add_child(_e("Başlangıç oyuncuları SL kazandırmaz; çıkarma işlemi anında yapılır, geri sayım yoktur.", 13, SOLUK))
 
 # saha.html artirmaTeklif penceresi
@@ -1006,6 +1025,7 @@ func _sure_bicim(ms: float) -> String:
 	return "%d:%02d:%02d" % [sn / 3600, (sn % 3600) / 60, sn % 60]
 
 func _sat_sor(id: String):
+	if not veri.askida().is_empty(): _bildir("Hesabın SAHA'da askıda"); return
 	var o: Dictionary = veri.havuz[id]
 	if o.get("baslangic", false):
 		var ilk: bool = veri.kadro_ham().ilk11.has(id)
@@ -1236,7 +1256,7 @@ func _ayarlar() -> Control:
 	var hes_k := _ayar_kart("Hesap", sag)
 	var hes := HBoxContainer.new(); hes_k.add_child(hes)
 	var hl := _e("Hesap: " + (String(veri.ad) if veri.ad != "" else "—"), 17, METIN); hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hes.add_child(hl)
-	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
+	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): if await _onay("Çıkış yap", [], "Hesabından çıkış yapılsın mı?", "Çıkış yap", true): emit_signal("cikis_istendi")); hes.add_child(c)
 	var gbb := Button.new(); gbb.text = "Geri bildirim gönder" + ("  ·  %d yeni yanıt" % ek.gb_yeni() if ek.gb_yeni() > 0 else ""); gbb.custom_minimum_size = Vector2(0, 42)
 	_dugme(gbb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); gbb.pressed.connect(func(): _ac("geribildirim")); hes_k.add_child(gbb)
 	return kay
@@ -1619,7 +1639,7 @@ func _mac_kart(id: String, buyuk: bool, sira: Dictionary) -> Control:
 		h.add_child(_logo(rid, 42))
 		var sv := VBoxContainer.new(); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sv.add_theme_constant_override("separation", 0); h.add_child(sv)
 		sv.add_child(_e(veri.takim_adi(rid), 16, METIN))
-		sv.add_child(_e(((String(m.get("date", "")) + " · ") if m.get("date") else "") + ("İç saha" if ben_home else "Deplasman"), 12, SOLUK))
+		sv.add_child(_e( (" · ".join([m.get("date"), m.get("time")].filter(func(x): return x != null and String(x) != "")) if m.get("date") or m.get("time") else "Tarih yok") + " · " + ("İç saha" if ben_home else "Deplasman"), 12, SOLUK))
 		if oyna: oyna.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(oyna)
 		else: h.add_child(_dug("Rakibi incele", ek.analiz.bind(id), true))
 		return p
@@ -1654,7 +1674,7 @@ const REHBER := [
 		["Şut türü", "Şut düğmesinden parmağını yukarı kaydırıp bırak: aşırtma; yana: plase; aşağı: kontrollü (alçak, isabetli) şut"], ["Kafa", "orta gelirken Şut'a bas; top baş hizasına gelince kafa vurulur"], ["Ver-kaç", "pası verdikten hemen sonra Pas'a bir daha bas: pasör depar atar, alıcı topu koşusunun önüne geri verir"], ["Yerden orta", "rakip yarıda kanattayken Ara pas: ceza sahasındaki arkadaşa sert, yerden orta"],
 		["Süper iptal", "Koş'a hızlıca iki kez bas: otomatik koşu ve baskı 1 saniyeliğine durur"], ["Müdahale", "topu almaya çalış; top sendeyken düğme Çalım olur"], ["Kay", "kayarak müdahale (riskli: faul ve kart); top sendeyken Ara pas"], ["Kaleci", "rakip topla kalene yaklaşınca Pas düğmesi Kaleci olur: kaleciyi öne çıkarır"]]],
 	["serbestMac", "Klavye", "Tuşları Ayarlar > Klavye tuşları bölümünden değiştirebilirsin.", [["W A S D / Oklar", "hareket"], ["Shift", "koş"], ["Boşluk", "şut (basılı tut = güç)"], ["E", "pas"], ["R", "ara pas"], ["T", "uzun pas / orta"], ["F", "müdahale"], ["C", "kayarak müdahale"], ["Q", "kontrol edilen oyuncuyu değiştir"], ["X", "çalım hareketi"], ["G / B", "aşırtma / plase şut (basılı tut)"], ["Z", "kaleciyi öne çıkar"], ["V", "kamera açısı"], ["P / Esc", "duraklat (oyuncu değişikliği buradan)"]]],
-	["rastgeleMac", "Konsol kolu", "Kolu bağlayıp herhangi bir tuşa bas; oyun tanır. Atamaları Ayarlar > Konsol kolu ayarları bölümünden değiştirebilirsin.", [["Sol çubuk", "hareket"], ["A / ✕", "pas"], ["B / ○", "şut"], ["X / □", "müdahale"], ["Y / △", "kayarak müdahale"], ["LB / L1", "oyuncu değiştir"], ["RB / R1", "ara pas"], ["LT / L2", "uzun pas"], ["RT / R2", "koş"], ["X (top sende)", "çalım"], ["A (rakip kalene yakın)", "kaleciyi öne çıkar"], ["Start / Options", "duraklat"]]],
+	["rastgeleMac", "Konsol kolu", "Kolu bağlayıp herhangi bir tuşa bas; oyun tanır. Atamaları Ayarlar > Konsol kolu ayarları bölümünden değiştirebilirsin.", [["Sol çubuk", "hareket"], ["A / ✕", "pas"], ["B / ○", "şut"], ["X / □", "müdahale"], ["Y / △", "kayarak müdahale"], ["LB / L1", "oyuncu değiştir"], ["RB / R1", "ara pas"], ["LT / L2", "uzun pas"], ["RT / R2", "koş"], ["LB + B", "top sendeyken aşırtma şut"], ["X (top sende)", "çalım"], ["A (rakip kalene yakın)", "kaleciyi öne çıkar"], ["Start / Options", "duraklat"]]],
 	["kurtaris", "Maç kuralları", "", [["Kartlar", "kırmızı kart gören oyuncu sonraki lig maçında cezalı; sarı kartlar birikir"], ["Sakatlık", "sakatlanan oyuncunun yerine kadrondan uygun yedek girer"], ["Oyuncu değişikliği", "duraklatma ekranından; seçilen değişiklik ilk ölü topta uygulanır"], ["Ofsayt, faul, avantaj", "hakem gerçek kurallarla yönetir; uzatmayı oyunun durduğu süreye göre verir"], ["Güç", "oyuncunun gücü arttıkça hızı, şutu, pası ve top hakimiyeti de artar"]]],
 	["para", "Saha Lirası", "İyi oyunlar! Bu rehbere Ayarlar > Nasıl oynanır? ile her zaman dönebilirsin.", [["Maç kazancı", "lig, arkadaş ve yapay zekâ maçlarında galibiyet/beraberlik/mağlubiyete göre"], ["Başarımlar", "ilk galibiyet, hat-trick, seri gibi hedefler"], ["Günlük giriş", "her gün gir, seri bozulmazsa ödül artar"], ["Transfer", "Takım > Transferler: oyuncu al, değeri performansına göre belirlenen oyuncunu sat"]]],
 ]

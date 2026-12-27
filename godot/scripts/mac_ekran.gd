@@ -270,18 +270,26 @@ func mac_sonu():
 		var rt := func(_v): if is_instance_valid(rv): var d: String = ana.rovans_durum(); rv.text = {"": "Rövanş", "ben": "Rakip bekleniyor…", "rakip": "Rakip rövanş istiyor · Kabul et"}[d]; rv.disabled = d == "ben"
 		ana.oda_degisti.connect(rt); rv.tree_exited.connect(func(): if ana.oda_degisti.is_connected(rt): ana.oda_degisti.disconnect(rt)); rv.pressed.connect(func(): ana.rovans_iste()); rt.call(null)
 	var gr := _alt("Sonucu görsel olarak kaydet", 0xe97b, false); kok.add_child(gr)
-	gr.pressed.connect(func(): var yol: String = await ana.sonuc_gorsel(); if is_instance_valid(gr): gr.text = "✓ Kaydedildi: " + yol if yol != "" else "Kaydedilemedi")
+	gr.pressed.connect(func():
+		var yol: String = await ana.sonuc_gorsel(); if is_instance_valid(gr): gr.text = "✓ Kaydedildi: " + yol if yol != "" else "Kaydedilemedi"
+		if yol != "": Paylas.dosya(ana.son_dosya, "image/png", _paylas_metni()))
 	if not ana.klipler.is_empty() and preload("res://scripts/medya.gd").kayit_var():   # golleri video olarak kaydet (#msKlipler)
 		var ks := HFlowContainer.new(); ks.alignment = FlowContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("h_separation", 8); ks.add_theme_constant_override("v_separation", 8); ks.custom_minimum_size.x = 560; ic.add_child(ks)
 		for an in ana.klipler:
 			var et: String = "%d' %s · %s" % [an.dk, an.ad if an.ad != "" else "Gol", ana.ev_tam if an.gi == 0 else ana.dep_tam]; var kb := _alt("Golü kaydet · " + et, 0, false); kb.add_theme_font_size_override("font_size", 15); kb.custom_minimum_size.y = 40; ks.add_child(kb)
 			kb.pressed.connect(func():
 				if ana.klip().suruyor: return
+				if kb.has_meta("yol"): Paylas.dosya(kb.get_meta("yol"), "video/mp4", _paylas_metni()); return   # kaydedilen klip: yeniden paylaş
 				kb.disabled = true; kb.text = et + " · %0"
 				var dad: String = await ana.klip().kaydet(an, func(o): if is_instance_valid(kb): kb.text = et + " · %%%d" % int(o * 100))
-				if is_instance_valid(kb): kb.disabled = dad != ""; kb.text = "✓ Galeriye kaydedildi · " + et if dad != "" else "Kaydedilemedi · yeniden dene")
+				if is_instance_valid(kb): kb.disabled = false; kb.text = "✓ Galeride · Paylaş · " + et if dad != "" else "Kaydedilemedi · yeniden dene"
+				if dad != "":
+					if is_instance_valid(kb): kb.set_meta("yol", ana.son_dosya)
+					Paylas.dosya(ana.son_dosya, "video/mp4", _paylas_metni()))
 	var dn := _alt("Ana sayfaya dön", 0, false); dn.modulate.a = 0.8; kok.add_child(dn); dn.pressed.connect(func(): ana._mactan_cik())
 
+const Paylas := preload("res://scripts/paylas.gd")
+func _paylas_metni() -> String: return "SAHA · %s %d - %d %s" % [ana.ev_tam if ana.ev_tam != "" else ana.ev_ad, ana.skor[0], ana.skor[1], ana.dep_tam if ana.dep_tam != "" else ana.dep_ad]
 func _soy(a: String) -> String:
 	var p := a.strip_edges().split(" ", false); return p[p.size() - 1] if p.size() > 0 else "Gol"
 

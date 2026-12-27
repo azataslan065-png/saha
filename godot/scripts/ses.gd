@@ -809,7 +809,7 @@ func _gol_anonsu(ad: String, ek: Dictionary):
 			while _konusuyor or _spk.sira.any(func(y): return y.get("anons", false)): await get_tree().create_timer(0.25).timeout
 			if _gol_mz == u and macta: gol_muzik(u))
 	var gno := int(ek.get("no", 0)); var bg: bool = ek.get("ev", true) and _anons_url("_golBagir") != ""
-	gol_cagri.append({"ts": Time.get_ticks_msec(), "a1": (["_golBagir"] + (["n_%d" % gno] if gno > 0 else []) + ["oi_" + s] if bg else ["_gol", "o_" + s]).map(_anons_url).filter(func(u): return u != ""), "soy": _anons_url("os_" + s) if bg else "", "muzik": _gol_mz}); if gol_cagri.size() > 20: gol_cagri.pop_front()
+	gol_cagri.append({"ts": Time.get_ticks_msec(), "a1": (["_golBagir"] + (["n_%d" % gno] if gno > 0 else []) + ["oi_" + s] if bg else ["_gol", "o_" + s]).map(_anons_url).filter(func(u): return u != ""), "a2": [_anons_url("oi_" + s)].filter(func(u): return u != "") if bg else [], "soy": _anons_url("os_" + s) if bg else "", "muzik": _gol_mz}); if gol_cagri.size() > 20: gol_cagri.pop_front()
 	if not ek.get("ev", true) or _anons_url("_golBagir") == "":
 		stat_anons(["_gol", "o_" + s], true, 3.8); return
 	var no := int(ek.get("no", 0))

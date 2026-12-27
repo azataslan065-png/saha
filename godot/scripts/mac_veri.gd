@@ -381,3 +381,8 @@ func kare_uygula(V: Array, k: float):   # kayıttaki kareyi sahneye koyar
 		var q = O[j]; q.visible = not f.dis[j]
 		if f.dis[j]: continue
 		q.position = Vector3(lerpf(f.p[j * 3], g.p[j * 3], u), 0, lerpf(f.p[j * 3 + 1], g.p[j * 3 + 1], u)); q.rotation.y = lerp_angle(f.p[j * 3 + 2], g.p[j * 3 + 2], u); q.an_uygula(f.an[j], g.an[j], u, false)
+	var R: Array = ([ana.hakem] + ana.yan_hakemler).filter(func(x): return x != null); var a: Array = f.get("hk", []); var b: Array = g.get("hk", [])   # hakemler de kayıttaki yerinde
+	for j in R.size():
+		if j * 3 + 2 >= mini(a.size(), b.size()): break
+		var hh = f.get("hhz", []); R[j].ag_poz(Vector3(lerpf(a[j * 3], b[j * 3], u), 0, lerpf(a[j * 3 + 1], b[j * 3 + 1], u)), lerp_angle(a[j * 3 + 2], b[j * 3 + 2], u), float(hh[j]) if j < hh.size() else 0.0, 0.016)
+	var yol: Vector3 = g.t - f.t; yol.y = 0.0; if yol.length() > 0.01 and yol.length() < 6.0: ana.top.rotate(yol.cross(Vector3.DOWN).normalized(), yol.length() / 0.11 * 0.1)   # top yuvarlanır

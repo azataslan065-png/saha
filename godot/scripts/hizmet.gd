@@ -21,7 +21,7 @@ var _duyuru_acik := false
 var _duyuru_k := []
 
 var medya   # scripts/medya.gd
-func kur(a): ana = a; veri = a.veri; ayarlar = a.ayarlar; name = "Hizmet"; medya = preload("res://scripts/medya.gd").new(); add_child(medya)
+func kur(a): ana = a; veri = a.veri; ayarlar = a.ayarlar; name = "Hizmet"; medya = preload("res://scripts/medya.gd").new(); add_child(medya); if yakala == null: yakala = Yakala.new(); OS.add_logger(yakala)
 
 func srv_ms() -> float: return Time.get_unix_time_from_system() * 1000.0 + srv_ofs
 func gun_no() -> int: return int(floor((srv_ms() + 10800000.0) / 86400000.0))
@@ -247,7 +247,7 @@ func takim_secim_ac():
 		var sahip := String(veri.takim_sahipleri.get(t.id, "")); var dolu: bool = sahip != "" and sahip != veri.profil
 		var b := Button.new(); b.custom_minimum_size = Vector2(0, 58); b.disabled = dolu; T.dugme_zemin(b, T.kutu(Color(1, 1, 1, 0.03) if dolu else Color(0.18, 0.68, 0.48, 0.14), 17, Color(1, 1, 1, 0.14), 16, 8), Color.WHITE, 19); v.add_child(b)
 		var h := HBoxContainer.new(); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); h.offset_left = 16; h.offset_right = -16; h.add_theme_constant_override("separation", 14); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h)
-		h.add_child(T.Avatar.new(String(t.ad).substr(0, 1), t.ic, 40)); var l := T.yazi(t.ad, 19, Color(1, 1, 1, 0.5 if dolu else 1.0), T.Y8); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(l)
+		h.add_child(ana.menu._logo(String(t.id), 40)); var l := T.yazi(t.ad, 19, Color(1, 1, 1, 0.5 if dolu else 1.0), T.Y8); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(l)
 		var s := T.yazi("Başka kullanıcıda" if dolu else "Seç", 15, Color("#e4b23c") if dolu else Color("#8fd0b0"), T.Y7); s.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(s)
 		b.pressed.connect(_takim_sec.bind(t, P[2]))
 
@@ -380,9 +380,18 @@ func logo_al(tid: String) -> Texture2D:   # takım logosu; siyah JPEG zemini ken
 # ── TEŞHİS (diagnostics/logs): saha.html SahaTeshis ile aynı biçim; aynı başlık 30 sn'de bir ──
 var _tson := {}
 var son_kayit := []
+# Yakalanmamış betik hataları geri bildirim tanısına girer (saha.html error / unhandledrejection)
+class Yakala extends Logger:
+	var L := []; var kilit := Mutex.new()
+	func _log_error(_f: String, dosya: String, satir: int, kod: String, neden: String, _e: bool, tur: int, _iz: Array[ScriptBacktrace]):
+		if tur == Logger.ERROR_TYPE_WARNING: return
+		kilit.lock(); L.append("%s:%d %s" % [dosya.get_file(), satir, (neden if neden != "" else kod).left(140)]); if L.size() > 12: L.pop_front()
+		kilit.unlock()
+	func al() -> Array: kilit.lock(); var r := L.duplicate(); kilit.unlock(); return r
+static var yakala: Yakala
 func teshis_topla():
 	veri.teshis_eki = {"surum": preload("res://scripts/uyari.gd").YAPIM, "surumNo": String(ProjectSettings.get_setting("application/config/version", "?")), "motor": "godot", "durum": veri.kayit.get("durum"), "sekme": ana.menu.sekme if ana.menu else null, "mac": ana.oyun_acik,
-		"fb": veri.durum, "ag": ana.ag_rol, "kalite": ayarlar.al("kalite", "orta"), "fps": Engine.get_frames_per_second(), "gpu": RenderingServer.get_video_adapter_name(), "teshis": son_kayit.slice(-10)}
+		"fb": veri.durum, "ag": ana.ag_rol, "kalite": ayarlar.al("kalite", "orta"), "fps": Engine.get_frames_per_second(), "gpu": RenderingServer.get_video_adapter_name(), "teshis": son_kayit.slice(-10), "hatalar": yakala.al() if yakala else []}
 func kayit(mod: String, tur: String, baslik: String, ayr := {}):
 	var now := Time.get_unix_time_from_system() * 1000.0; var an := mod + tur + baslik
 	if now - float(_tson.get(an, 0.0)) < 30000.0 or veri.durum != "hazir": return

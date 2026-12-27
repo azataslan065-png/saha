@@ -18,6 +18,7 @@ const AGIRLIK_RENK := ["#5ec8f0", "#7ee0a0", "#f0c14b", "#f39a4a", "#f05a4a"]
 
 var joy := Vector2.ZERO
 var sut_basili := false
+var baski_basili := false      # kolda "topa baskı": şut gücünden ayrı (saha.html OYN.baski)
 var sut_sure := 0.0
 var sut_birakti := -1.0      # bırakıldığı anda güç (0..1), okununca -1
 var pas_bas := false
@@ -202,8 +203,7 @@ func _bas(ad: String, basili: bool):
 			if basili: _bas("sut", true)
 			elif sut_basili: sut_tur = "asirtma" if ad == "asi" else "plase"; _bas("sut", false)
 		"bsk":   # topa baskı: yalnız top rakipteyken; bırakınca şut çekmez
-			if basili and savunma: sut_basili = true; sut_sure = 0.0; set_meta("bsk", true)
-			elif not basili and has_meta("bsk"): remove_meta("bsk"); sut_basili = false
+			baski_basili = basili and savunma
 		"ara": if basili and not savunma: kay_bas = true
 		"bec": if basili and not savunma: mud_bas = true
 		"kal": if basili and savunma: pas_bas = true
@@ -575,7 +575,7 @@ func _duzen_input(e):
 			_surukle = ""
 			for k in D:
 				if k in DUZEN_OGELER and p.distance_to(D[k][0]) < D[k][1] * 1.3: _surukle = k
-			if _surukle == "" and p.distance_to(_stick_yer()) < 80.0: _surukle = "stick"
+			if _surukle == "" and p.distance_to(_stick_yer()) < 61.0 * _olc() * boyut * 1.4: _surukle = "stick"
 		else:
 			_surukle = ""
 	elif (e is InputEventScreenDrag or e is InputEventMouseMotion) and _surukle != "":

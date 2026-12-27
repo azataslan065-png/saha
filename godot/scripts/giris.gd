@@ -294,7 +294,7 @@ func _gui_input(e):
 		if not panel.visible: _dokun()
 
 func _menu_ac():
-	panel.visible = true; perde.visible = true; kutu.visible = false; ad_g.text = veri.hatirlanan_ad(); sifre_g.text = ""; _ayar_ciz(); _oturum_denetle()
+	panel.visible = true; perde.visible = true; kutu.visible = false; ad_g.text = veri.hatirlanan_ad(); sifre_g.text = ""; _onizle(); _ayar_ciz(); _oturum_denetle()
 func _menu_kapat():
 	panel.visible = false; perde.visible = false; kutu.visible = true; ad_g.release_focus(); sifre_g.release_focus(); mesaj.visible = false; _ipucu_tazele()
 	if _mesgul and _google.disabled: veri.google_vazgec()

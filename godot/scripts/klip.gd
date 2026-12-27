@@ -61,11 +61,14 @@ func kaydet(an: Dictionary, ilerleme: Callable) -> String:
 	var tt: Vector3 = an.kayit[int(son)].t; var xs: float = signf(tt.x) if absf(tt.x) > 0.01 else 1.0; var zs: float = signf(tt.z) if absf(tt.z) > 0.01 else 1.0
 	var kp := Vector3(clampf(an.kayit[0].t.x, -46, 46), 14.5, 39.0); var kb := Vector3(kp.x, 0, -2); var once := -1; var t0 := Time.get_ticks_msec()
 	_v1.size = Vector2i(kay.W, kay.H); (_gec.material as ShaderMaterial).set_shader_parameter("r1", an.renk[an.gi]); (_gec.material as ShaderMaterial).set_shader_parameter("r2", an.yazi[an.gi])
-	var once_im = null
+	var once_im = null; var led := false
+	if ana.stadyum: ana.stadyum.gol(false); ana.stadyum.led_dur = true
 	for i in top_:
 		if not ok: break
 		var kf: float; var gi := i - canli - dur
 		_golde = i >= int(gk / K * FPS); _etiket = ""
+		if _golde and not led: led = true; ana.hizmet.gol_goster(an.renk[an.gi], an.yazi[an.gi], String(an.ad), String(an.get("id", "")), String(ana.ev_tam if an.gi == 0 else ana.dep_tam))   # tribün bandı videoda da kutlar
+		if ana.stadyum: ana.stadyum.led_elle(1.0 / FPS)
 		if sv > 0 and i >= oynanan and i < canli + dur + gecis / 2:   # sevinç: golcünün önünden
 			var sk2 := minf(S.size() - 1.01, float(i - oynanan) / FPS * 10.0 / 0.8); ana.mv.kare_uygula(S, sk2); var go = ana.oyuncular[_golcu(S, an)]; var yn := Vector3(sin(go.rotation.y), 0, cos(go.rotation.y)); var hd: Vector3 = go.position + yn * 5.2 + Vector3(0, 1.9, 0)
 			if i == oynanan: _kam.position = hd
@@ -90,12 +93,13 @@ func kaydet(an: Dictionary, ilerleme: Callable) -> String:
 		if i % 6 == 0: ilerleme.call(float(i) / top_)
 		await get_tree().process_frame
 	if ok: ok = kay.bitir()
+	if ana.stadyum: ana.stadyum.led_dur = false; ana.stadyum.gol(false)
 	ana._kayit = eski; suruyor = false; ana.halka.visible = hv; _v1.render_target_update_mode = SubViewport.UPDATE_DISABLED; _v2.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	print("KLIP kare=%d ok=%s hata=%s sure=%.1f sn boyut=%d" % [top_, ok, kay.hata, (Time.get_ticks_msec() - t0) / 1000.0, FileAccess.get_file_as_bytes(yol).size() if FileAccess.file_exists(yol) else 0])
 	if not ok: ana.hizmet.kayit("saha_grafik", "uyari", "golKlibi: " + kay.hata, {}); return ""
 	var ad := "SAHA_gol_%s_%d_%s.mp4" % [_sade(an.ad), an.dk, Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_").substr(4, 9)]
 	for d in [OS.get_system_dir(OS.SYSTEM_DIR_MOVIES), OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS), OS.get_user_data_dir()]:
-		if d != "" and DirAccess.copy_absolute(yol, d.path_join(ad)) == OK: DirAccess.remove_absolute(yol); return ad
+		if d != "" and DirAccess.copy_absolute(yol, d.path_join(ad)) == OK: DirAccess.remove_absolute(yol); ana.son_dosya = d.path_join(ad); return ad
 	return ""
 
 static func _sade(a: String) -> String:
@@ -136,7 +140,8 @@ func _ses_hazirla(kare: int, gol: int, tek: int, an: Dictionary) -> PackedByteAr
 		if a: var o := _coz(a, 9.0); var b := maxf(gt + 0.1, bit); L.append([b, o, 1.0]); bit = b + o.size() / float(s.HZ) + 0.12
 	var G := {}; for x in s.gol_cagri: if absi(int(x.ts) - int(an.get("ts", 0))) < 25000 and (G.is_empty() or absi(int(x.ts) - int(an.ts)) < absi(int(G.ts) - int(an.ts))): G = x
 	var muz := String(G.get("muzik", "")); var gb := maxf(gt + 0.6, bit)
-	for u in G.get("a1", []) + ([G.soy] if String(G.get("soy", "")) != "" else []):
+	var soy: Array = [G.soy] if String(G.get("soy", "")) != "" else []
+	for u in G.get("a1", []) + soy + G.get("a2", []) + (soy if not (G.get("a2", []) as Array).is_empty() else []):
 		var a = await s.akis_al(u); if a == null: continue
 		var o := _coz(a, 6.0); if gb + o.size() / float(s.HZ) > uzun - 0.5: break
 		L.append([gb, o, 1.1 if u != G.get("soy", "") else 0.9]); gb += o.size() / float(s.HZ); bit = gb + 0.12

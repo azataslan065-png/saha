@@ -250,6 +250,8 @@ func gol(ac: bool, renk_ := Color.WHITE, b := {}):   # b: ad, takim, renk2, yazi
 		for m in led_mat: m.set_shader_parameter("gol_doku", gol_vp.get_texture())
 	for m in led_mat: m.set_shader_parameter("gol", 1.0 if ac else 0.0)
 
+var led_dur := false   # gol videosu çekilirken bant videonun saatiyle ilerler
+func led_elle(dt: float): _led_adim(dt)
 func _led_adim(dt: float):
 	if led_gol != null and led_gol.t >= 0.0:
 		led_gol.t += dt; _gol_ciz += dt
@@ -262,7 +264,7 @@ func _led_adim(dt: float):
 		if yeni: atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _process(dt):
-	_led_adim(dt)
+	if not led_dur: _led_adim(dt)
 	if _cosku_t > 0.0:
 		_cosku_t -= dt
 		if _cosku_t <= 0.0: _cosku = 0.15; for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)

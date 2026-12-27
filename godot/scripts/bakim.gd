@@ -54,11 +54,13 @@ func uygula():
 	_mesaj.text = m if m != "" else "SAHA şu an bakımda. Kısa süre içinde tekrar açılacaktır."
 	_zaman.text = _tarih(mt.get("endAt")) if mt is Dictionary else ""; _zaman.visible = _zaman.text != ""
 	if _ekran.visible: return
-	_ekran.visible = true
+	_ekran.visible = true; _tani()
 	if ana.ses: ana.ses.bakimda = true; ana.ses.muzik_dur()
 	if ana.oyun_acik and not get_tree().paused and ana.ag_rol == "": _durdurdum = true; get_tree().paused = true   # yarım maç sonucu yazılmasın
 	elif ana.oyun_acik and ana.ag_rol != "": ana.ag_ek.yaz(true)
 
+func _tani():   # saha.html bakimEkraniGosterildi
+	if not has_meta("tani"): set_meta("tani", true); ana.hizmet.kayit("saha_oyun", "bilgi", "bakimEkraniGosterildi", {"giris": not ana.oyun_acik})
 func _tarih(v) -> String:
 	if v == null or not (v is float or v is int): return ""
 	var d := Time.get_datetime_dict_from_unix_time(int(float(v) / 1000.0) + int(Time.get_time_zone_from_system().bias) * 60)

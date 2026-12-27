@@ -51,7 +51,7 @@ static func _kur_ekrani(M, ana, A, ust):
 
 static func _gir_ekrani(M, ana, ust):
 	var k: VBoxContainer = M._ayar_kart("Oda numarası", ust); var le := _girdi("Saha-1234", 200); k.add_child(le)
-	var f := func(): mesaj = "Oda aranıyor…"; var hata: String = await ana.oda_gir(kod_ayikla(le.text)); mesaj = hata; M._ac("arkadas")
+	var f := func(): mesaj = "Oda aranıyor…"; ana._bildir(mesaj); var hata: String = await ana.oda_gir(kod_ayikla(le.text)); mesaj = hata; M._ac("arkadas")
 	le.text_submitted.connect(func(_t): f.call()); k.add_child(_dug(M, "Odaya gir", true, f, 54.0)); if mesaj != "": k.add_child(M._e(mesaj, 15, Color("#f0a8a2")))
 
 static func kod_ayikla(t: String) -> String:   # numara, "Saha-1234" ya da yapıştırılan davet bağlantısı
@@ -86,14 +86,17 @@ static func _derece(M, A, ust):
 		var x: Array = A.sira[i]; var kk: Array = A.kademe(x[2].get("puan", 1000)); var s := HBoxContainer.new(); s.add_theme_constant_override("separation", 12); k.add_child(s); var n: Label = M._e(str(i + 1), 17, T.MU, T.Y8); n.custom_minimum_size.x = 30; s.add_child(n)
 		var a: Label = M._e(x[1], 17, T.AC if x[0] == A.ben() else T.TX, T.Y7); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; a.clip_text = true; s.add_child(a); s.add_child(M._e(kk[1], 15, Color(kk[2]), T.Y8)); s.add_child(M._e(str(int(x[2].get("puan", 1000))), 18, T.TX, T.Y9)); s.add_child(M._e("%dG %dB %dM" % [int(x[2].get("g", 0)), int(x[2].get("b", 0)), int(x[2].get("m", 0))], 14, T.MU, T.Y5))
 
+static func turnuva_ayikla(t: String) -> String:   # "T-1234" ya da yapıştırılan davet bağlantısı
+	var r := RegEx.create_from_string("(?i)\\bT-?(\\d{4})\\b").search(t.uri_decode()); return "T-" + r.get_string(1) if r else t.strip_edges()
+
 static func _turnuva(M, A, ust):
 	var rz = M.veri.kayit.get("turnuvaRozet", {}); var n: int = rz.size() if rz is Dictionary else 0; var k: VBoxContainer = M._ayar_kart("Mini turnuva" + (" · %d şampiyonluk" % n if n > 0 else ""), ust)
 	k.add_child(_soluk(M, "Arkadaşlarınla 4 ya da 8 kişilik eleme turnuvası. Kazanan rozet alır."))
 	if A.trn_id != "": k.add_child(_dug(M, "Turnuvam: %s ›" % A.trn_id, true, func(): turnuva_ac(M, A)))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); k.add_child(h)
 	for b in [4, 8]: var d := _dug(M, "%d kişilik kur" % b, false, func(): await A.trn_kur(b); if A.trn_id != "": turnuva_ac(M, A)); d.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(d)
-	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 10); k.add_child(h2); var le := _girdi("T-1234", 6); le.text = kod_metin; le.text_changed.connect(func(t): kod_metin = t); h2.add_child(le)
-	h2.add_child(_dug(M, "Katıl", false, func(): var once: String = A.trn_id; await A.trn_katil(le.text); if A.trn_id != "" and A.trn_id != once: kod_metin = ""; turnuva_ac(M, A)))
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 10); k.add_child(h2); var le := _girdi("T-1234", 200); le.text = kod_metin; le.text_changed.connect(func(t): kod_metin = t); h2.add_child(le)
+	h2.add_child(_dug(M, "Katıl", false, func(): var once: String = A.trn_id; await A.trn_katil(turnuva_ayikla(le.text)); if A.trn_id != "" and A.trn_id != once: kod_metin = ""; turnuva_ac(M, A)))
 
 static func _liste(M, A, ust):
 	var L: Array = A.arkadaslar(); L.sort_custom(func(a, b): return int(A.cevrimici_mi(a)) > int(A.cevrimici_mi(b)) if A.cevrimici_mi(a) != A.cevrimici_mi(b) else A.adi(a) < A.adi(b))

@@ -55,6 +55,7 @@ func para_ac():
 	for x in H.slice(0, 60):
 		var s := hb(12); var k := vb(0); s.add_child(gen(k)); k.add_child(yz(x.ad, 17, TX, T.Y8)); k.add_child(yz(((x.det + " · ") if x.det != "" else "") + tarih(x.ts) + (" · yönetici geri aldı" if x.geri else ""), 15, Color("#fbbf24") if x.geri else SOL, T.Y5, true))
 		var r := Color("#9aa4b1") if x.geri else (Color("#4ade80") if x.t > 0 else (Color("#f87171") if x.t < 0 else Color("#cbd5e1"))); var t := yz(("+" if x.t > 0 else ("−" if x.t < 0 else "")) + bin(absf(x.t)), 18, r, T.Y9); t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; s.add_child(t)
+		if x.geri: t.draw.connect(func(): t.draw_line(Vector2(0, t.size.y * 0.54), Vector2(t.size.x, t.size.y * 0.54), r, 2.0))   # geri alınan tutarın üstü çizili
 		g.add_child(kutu(s, Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.08)))
 
 # ── BİLDİRİMLER: yönetici bakiye düzenlemesi, sezon sonu ödülü, şüpheli sonuç kararı (her biri bir kez) ──
@@ -92,9 +93,12 @@ func _karar():
 # ── DURUM ŞERİDİ (shellDurumCiz) + ASKI (askiSeritKontrol) ──
 func durum_metni() -> String:
 	if v.durum == "ornek" or OS.get_cmdline_user_args().has("--ornek"): return ""
+	if v.durum == "cevrimdisi" and v.hata_tur == "kimlik": return "Bağlantı kimliği alınamadı - Firebase konsolunda Anonim giriş kapalı olabilir. Mağaza ve kadro yüklenemez."
+	if v.durum == "cevrimdisi" and v.hata_tur == "okuma": return "Veri okunamıyor. Kurallarda oyuncuHavuzu ve kullanicilar dalları tanımlı mı?"
+	if v.durum == "cevrimdisi" and v.hata_tur.begins_with("giris:"): return "Giriş hatası: " + v.hata_tur.substr(6)
 	if v.durum == "cevrimdisi": return "Bağlantı kurulamadı - lig, transfer ve kayıt çalışmaz."
 	if v.durum == "baglaniyor": return "Bağlanılıyor…"
-	if v.kayit.is_empty(): return "Hesap bilgisi okunuyor…"
+	if v.kayit.is_empty() and not v.kayit_yuklendi: return "Hesap bilgisi okunuyor…"
 	if String(v.kayit.get("takimId", "")) == "": return "Henüz bir takımın yok. Lig sekmesinden takımını seç."
 	match String(v.kayit.get("durum", "")):
 		"": return "Takım kaydın tamamlanıyor…"
@@ -134,7 +138,7 @@ func analiz(mac_id: String):
 	var al := func(k): return v._dizi(kd.get(k, [])).filter(func(x): return x is Dictionary and String(x.get("name", "")) != "").map(_oy)
 	var ilk: Array = al.call("starting"); var yed: Array = al.call("bench"); var G := ilk.filter(func(x): return x.guc >= 0); var top_ := 0; for x in G: top_ += x.guc
 	var dz := String(t.get("formation", "")); var P: Array = m._pencere(String(t.get("name", "Rakip")), 1120); var g: VBoxContainer = P[1]
-	g.add_child(yz(dz + ((" · ilk 11 güç ort. %d" % int(round(float(top_) / G.size()))) if G.size() > 0 else ""), 16, SOL))
+	var bl := hb(12); g.add_child(bl); bl.add_child(m._logo(rid, 40)); bl.add_child(yz(dz + ((" · ilk 11 güç ort. %d" % int(round(float(top_) / G.size()))) if G.size() > 0 else ""), 16, SOL)); bl.get_child(1).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var L: Array = v.fikstur.values().filter(func(x): return x is Dictionary and x.get("played", false) and (String(x.get("homeId", "")) == rid or String(x.get("awayId", "")) == rid)); L.sort_custom(func(a, b): return float(a.get("week", 0)) > float(b.get("week", 0)))
 	var ag := 0; var yg := 0; for x in L: var ev: bool = String(x.homeId) == rid; ag += int(x.get("homeGoals" if ev else "awayGoals", 0)); yg += int(x.get("awayGoals" if ev else "homeGoals", 0))
 	var eks := (ilk + yed).filter(func(x): return x.st in ["suspended", "injured", "cards"])
@@ -260,6 +264,7 @@ func teklif_listesi(g: VBoxContainer, o: Dictionary):
 	var k := vb(0); k.add_child(yz("EN YÜKSEK TEKLİF", 14, Color("#f2c230"), T.Y9)); var h := hb(8); k.add_child(h); h.add_child(gen(yz(String(L[0].get("ad", "Takım")) + sen.call(L[0]), 19, TX, T.Y8))); h.add_child(yz("%s SL" % bin(L[0].get("tutar", 0)), 21, Color("#f2c230"), T.Y9)); g.add_child(kutu(k, Color(0.95, 0.76, 0.19, 0.14), Color(0.95, 0.76, 0.19, 0.5), 17, 16, 11))
 	if L.size() > 1: g.add_child(yz("TEKLİF VEREN DİĞER TAKIMLAR · %d" % (L.size() - 1), 14, Color(TX, 0.6), T.Y9))
 	for i in range(1, mini(L.size(), 20)): var r := hb(10); r.add_child(yz(str(i + 1), 16, SOL, T.Y9)); r.add_child(gen(yz(String(L[i].get("ad", "Takım")) + sen.call(L[i]), 17, TX, T.Y7))); r.add_child(yz("%s SL" % bin(L[i].get("tutar", 0)), 17, TX, T.Y8)); g.add_child(kutu(r, Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.08), 13, 13, 7))
+	if L.size() > 20: g.add_child(orta(yz("+%d takım daha" % (L.size() - 20), 14, SOL)))
 
 # ── FORMA NUMARASI (formaNoAta) ──
 func no_satiri(id: String) -> Control:
@@ -302,14 +307,16 @@ func _forma_ic(k: VBoxContainer, mac_id: String):
 	for x in [[KA, "Sen"], null, [KB, "Rakip"]]:
 		if x == null: var vs := yz("vs", 20, SOL, T.Y8); vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ust.add_child(vs); continue
 		var q := vb(3); q.add_child(_forma_on(x[0], 74.0)); q.add_child(orta(yz(x[1], 16, TX, T.Y8))); ust.add_child(q)
-	var iki := hb(18); k.add_child(iki)
+	var iki := hb(18); k.add_child(iki); var eksik := false
 	for x in [["formaBen", "Kendi forman", A, fb], ["formaRakip", "Rakip forması", B, fr]]:
 		var s := vb(7); iki.add_child(gen(s)); s.add_child(yz(x[1], 16, SOL, T.Y8)); var h := hb(8); s.add_child(h)
 		for o in [["", "Otomatik"], ["ev", "İç saha"], ["dep", "Deplasman"]]:
 			var b := Button.new(); b.custom_minimum_size = Vector2(118, 104); var on: bool = x[3] == o[0]; T.dugme_zemin(b, T.kutu(Color(T.AC, 0.18) if on else T.S2, 17, T.AC if on else T.BR, 6, 6), TX, 15); var bv := vb(2); bv.alignment = BoxContainer.ALIGNMENT_CENTER; bv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bv.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(bv)
+			if o[0] != "" and not x[2].get("kit_" + o[0], true): b.disabled = true; b.modulate.a = 0.45; eksik = true
 			if o[0] == "": bv.add_child(orta(yz("Oto", 22, TX, T.Y9)))
 			else: var f: Array = sec.call(x[2], o[0]); var fo = _forma_on(f, 48.0); fo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; fo.mouse_filter = Control.MOUSE_FILTER_IGNORE; bv.add_child(fo)
 			bv.add_child(orta(yz(o[1], 14, TX if on else SOL))); b.pressed.connect(func(): m.ayarlar.yaz(x[0], o[0]); _forma_ic(k, mac_id)); h.add_child(gen(b))
+	if eksik: k.add_child(yz("Forması tanımlı olmayan takımda yalnızca Otomatik seçilebilir.", 15, SOL, T.Y5, true))
 	if m._main._renk_farki(KA[0], KB[0]) < 0.24: k.add_child(yz("İki forma çok benziyor; sahada ayırt etmek zor olabilir.", 16, Color("#f5c26b"), null, true))
 	k.add_child(yz("Yalnızca senin ekranında geçerli. İzleyiciler ve Puan Tablosu takımların gerçek formalarını görür.", 15, SOL, T.Y5, true))
 
@@ -346,7 +353,7 @@ func renk_ara(baslik: String, mevcut: String, secildi: Callable):
 		for c in kf.get_children(): c.queue_free()
 		for c in R.kategoriler(): kf.add_child(m._cip(String(c.label), D.kat == c.id, func(): D.kat = c.id; F.kat.call(); F.ton.call()))
 	F.kat.call(); F.ara.call(); e.text_changed.connect(func(_t): F.ara.call()); e.text_submitted.connect(func(_t): if D.son != "": bitir.call(D.son)); pr.toggled.connect(func(x): D.prem = x; F.ara.call())
-	var alt := hb(10); g.add_child(alt); alt.add_child(gen(m._dug("Vazgeç", P[2], true))); var cp := ColorPickerButton.new(); cp.text = "Serbest seç"; cp.custom_minimum_size = Vector2(0, 56); cp.edit_alpha = false; cp.color = Color.html(mevcut) if Color.html_is_valid(mevcut) else Color("#d8443a"); cp.popup_closed.connect(func(): bitir.call("#" + cp.color.to_html(false))); alt.add_child(gen(cp))
+	var alt := hb(10); g.add_child(alt); alt.add_child(gen(m._dug("Vazgeç", P[2], true))); var cp := ColorPickerButton.new(); cp.text = "Serbest seç"; cp.custom_minimum_size = Vector2(0, 56); cp.edit_alpha = false; cp.color = Color.html(mevcut) if Color.html_is_valid(mevcut) else Color("#d8443a"); cp.color_changed.connect(func(_c): cp.set_meta("degisti", true)); cp.popup_closed.connect(func(): if cp.has_meta("degisti"): bitir.call("#" + cp.color.to_html(false))); alt.add_child(gen(cp))
 func galeriden(yan: String):   # görselden baskın üç renk (formaGaleridenRenk)
 	DisplayServer.file_dialog_show("Görsel seç", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;Görseller;image/png,image/jpeg,image/webp"]), func(ok: bool, L: PackedStringArray, _i): if ok and L.size() > 0: _galeri_oku.call_deferred(yan, L[0]))
 func _galeri_oku(yan: String, yol: String):
@@ -396,13 +403,16 @@ func gb_yeni() -> int:
 # fotoğraf / video ekleme (SahaDestek yukle): fotoğraf 900 piksele küçültülür, video en fazla 50 MB
 var gb_ek := {}
 var gb_yuk := 0
+var gb_on: Texture2D
+var gb_boy := 0
 func gb_ekler(k: VBoxContainer):
 	var h := hb(10); k.add_child(h)
-	for x in [["photo", "Fotoğraf ekle", "Fotoğraf eklendi ✕", ["*.png,*.jpg,*.jpeg,*.webp;Görseller;image/*"]], ["video", "Video ekle", "Video eklendi ✕", ["*.mp4,*.webm,*.mov,*.3gp;Videolar;video/*"]]]:
+	for x in [["photo", "Fotoğraf ekle", "Fotoğraf eklendi ✕", ["*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif,*.heic,*.heif,*.avif;Görseller;image/*"]], ["video", "Video ekle", "Video eklendi ✕", ["*.mp4,*.webm,*.mov,*.3gp;Videolar;video/*"]]]:
 		h.add_child(gen(m._dug(x[2] if gb_ek.has(x[0]) else x[1], func():
 			if gb_ek.has(x[0]): gb_ek.erase(x[0]); m._ac("geribildirim"); return
 			DisplayServer.file_dialog_show(x[1], "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(x[3]), func(ok: bool, L: PackedStringArray, _i): if ok and L.size() > 0: _gb_yukle.call_deferred(x[0], L[0])), not gb_ek.has(x[0]))))
-	if gb_yuk > 0: k.add_child(yz("Dosya yükleniyor…", 15, Color("#f5c26b")))
+	if gb_on != null and (gb_yuk > 0 or gb_ek.has("photo")): var on := TextureRect.new(); on.texture = gb_on; on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; on.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT; on.custom_minimum_size = Vector2(0, 130); k.add_child(on)   # gönderilecek fotoğrafın önizlemesi
+	if gb_yuk > 0: k.add_child(yz("Dosya yükleniyor… (%.1f MB)" % (gb_boy / 1048576.0), 15, Color("#f5c26b")))
 func _video_sn(b: PackedByteArray) -> float:   # MP4/MOV/3GP mvhd kutusundan süre; bulunamazsa 0
 	var im := PackedByteArray([0x6d, 0x76, 0x68, 0x64]); var i := b.find(0x6d)
 	while i >= 0 and i < b.size() - 40:
@@ -416,14 +426,15 @@ func _gb_yukle(tur: String, yol: String):
 	var b := FileAccess.get_file_as_bytes(yol); var uz := "jpg"; var mime := "image/jpeg"
 	if b.is_empty(): m._bildir("Dosya okunamadı"); return
 	if tur == "photo":
-		var t: Texture2D = v._gorsel_coz(b); if t == null: m._bildir("Fotoğraf açılamadı; JPEG ya da PNG dene"); return
+		var t: Texture2D = v._gorsel_coz(b); if t == null: t = v._gorsel_coz(preload("res://scripts/paylas.gd").gorsel_cevir(yol))
+		if t == null: m._bildir("Fotoğraf açılamadı; JPEG ya da PNG dene"); return
 		var im := t.get_image(); if im.is_compressed(): im.decompress()
-		var o := minf(1.0, 900.0 / maxf(im.get_width(), im.get_height())); im.resize(int(im.get_width() * o), int(im.get_height() * o), Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); b = im.save_jpg_to_buffer(0.78)
+		var o := minf(1.0, 900.0 / maxf(im.get_width(), im.get_height())); im.resize(int(im.get_width() * o), int(im.get_height() * o), Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); b = im.save_jpg_to_buffer(0.78); gb_on = ImageTexture.create_from_image(im)
 	else:
 		if b.size() > 50 * 1048576: m._bildir("Video en fazla 50 MB olabilir"); return
 		if _video_sn(b) > 180.0: m._bildir("Video en fazla 3 dakika olabilir"); return
 		uz = yol.get_extension().to_lower() if yol.get_extension().length() in [3, 4] else "mp4"; mime = {"webm": "video/webm", "mov": "video/quicktime", "3gp": "video/3gpp"}.get(uz, "video/mp4")
-	gb_yuk += 1; if m.sekme == "geribildirim": m._ac("geribildirim")
+	gb_yuk += 1; gb_boy = b.size(); if m.sekme == "geribildirim": m._ac("geribildirim")
 	var u: String = await v.dosya_yukle(b, "feedback/saha_" + v._temiz_anahtar(v.profil), uz, mime); gb_yuk -= 1
 	if u != "": gb_ek[tur] = u
 	else: m._bildir(("Fotoğraf" if tur == "photo" else "Video") + " yüklenemedi: " + v.son_yukleme_hata)

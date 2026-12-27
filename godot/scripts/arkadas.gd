@@ -137,7 +137,8 @@ func davet_yanit(evet: bool):
 const LINK := "https://azataslan065-png.github.io/saha/test/saha.html?%s=%s"   # tarayıcıda SAHA doğrudan odaya / turnuvaya girer (davetLinkIsle)
 func paylas(tur: String, kod: String):
 	var m := ("SAHA mini turnuvama katıl! Turnuva: " if tur == "turnuva" else "SAHA'da benimle maç yap! Oda: ") + kod + " " + LINK % [tur, kod.uri_encode()]
-	DisplayServer.clipboard_set(m); OS.shell_open("https://wa.me/?text=" + m.uri_encode()); ana._bildir("Bağlantı kopyalandı")
+	DisplayServer.clipboard_set(m); ana._bildir("Bağlantı kopyalandı")
+	if not preload("res://scripts/paylas.gd").metin(m): OS.shell_open("https://wa.me/?text=" + m.uri_encode())
 
 # Bildirim şeridi (#davetSerit mavi, #arkIstekSerit yeşil): maçtayken gizli, menüye dönünce çıkar
 func _serit_ciz():
@@ -160,7 +161,7 @@ static func kademe(p) -> Array:
 	return KADEME[-1]
 func dereceli_mac_sonu(an: String, ben_: int, rak: int):
 	var o = ana.ag_oda; if not (o is Dictionary) or o.get("dereceli", true) == false or o.get("turnuva") != null or o.get("lig") != null: return
-	var ru := String(o.get("konuk" if ana.oda_sahibim else "sahip", "")); if ru == "" or ru == ben(): return
+	var ru := String(o.get("konuk" if ana.ag_rol == "host" else "sahip", "")); if ru == "" or ru == ben(): return
 	an = veri._temiz_anahtar(an); var r = await veri._oku("kullanicilar/%s/dereceli" % ru); r = r if r is Dictionary else {}
 	var rp: float = float(r.onceki) if String(r.get("son", "")) == an and r.get("onceki") != null else float(r.get("puan", 1000)); var s := 1.0 if ben_ > rak else (0.5 if ben_ == rak else 0.0)
 	var t: Array = await veri.islem("kullanicilar/%s/dereceli" % ben(), func(c):
