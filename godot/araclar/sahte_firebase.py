@@ -5,9 +5,10 @@ koşullu yazma: X-Firebase-ETag: true ile okunan ETag, if-match ile PUT (uyuşma
 Kullanım: python3 sahte_firebase.py PORT [tohum.json]"""
 import hashlib, json, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote, parse_qs
 
 AGAC = {}
+HESAP = {}
 KILIT = threading.Condition()
 TRN = [False]
 SURUM = [0]
@@ -66,7 +67,7 @@ class Islem(BaseHTTPRequestHandler):
     def log_message(self, f, *a): print(f % a, flush=True)
 
     def _yol(self):
-        y = urlparse(self.path).path
+        y = unquote(urlparse(self.path).path)
         return parcala(y[:-5] if y.endswith('.json') else y)
 
     def _yanit(self, kod, govde, ek=None):
@@ -119,6 +120,37 @@ class Islem(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             return
 
+    # Kimlik sunucusu taklidi (--kimlik=http://127.0.0.1:PORT/kimlik): hesaplar bellekte, Google belgesi "g:<posta>" metnidir
+    def do_POST(self):
+        y = urlparse(self.path).path; d = self._govde() or {}; H = HESAP
+        def hata(k): self._yanit(400, {'error': {'code': 400, 'message': k}})
+        def ver(u, **ek): self._yanit(200, {'localId': u, 'idToken': 'T' + u, 'refreshToken': 'R' + u, 'expiresIn': '3600', 'email': H[u].get('email', ''), **ek})
+        def bul(k, v): return next((u for u, h in H.items() if v and h.get(k) == v), None)
+        with KILIT:
+            if y.endswith('/token'):
+                u = d['refresh_token'][1:]
+                if u not in H: return hata('USER_NOT_FOUND')
+                return self._yanit(200, {'id_token': 'T' + u, 'refresh_token': 'R' + u, 'user_id': u, 'expires_in': '3600'})
+            is_ = y.split(':')[-1]; tok = (d.get('idToken') or '')[1:]
+            if is_ == 'signUp':
+                if d.get('email') and bul('email', d['email']): return hata('EMAIL_EXISTS')
+                u = 'u%d' % (len(H) + 1); H[u] = {'email': d.get('email', ''), 'pw': d.get('password', '')}; return ver(u)
+            if is_ == 'signInWithPassword':
+                u = bul('email', d['email'])
+                return ver(u) if u and H[u]['pw'] == d['password'] else hata('INVALID_LOGIN_CREDENTIALS')
+            if is_ == 'lookup':
+                return self._yanit(200, {'users': [{'localId': tok, 'email': H[tok]['email'], 'providerUserInfo': [{'providerId': 'google.com'}] if H[tok].get('g') else []}]}) if tok in H else hata('USER_NOT_FOUND')
+            if is_ == 'update': H[tok]['pw'] = d['password']; return ver(tok)
+            if is_ == 'delete': H.pop(tok, None); return self._yanit(200, {})
+            if is_ == 'signInWithIdp':
+                g = parse_qs(d['postBody'])['id_token'][0]; u = bul('g', g)
+                if d.get('idToken'):
+                    if u and u != tok: return hata('FEDERATED_USER_ID_ALREADY_LINKED')
+                    H[tok]['g'] = g; return ver(tok)
+                if u: return ver(u, isNewUser=False)
+                u = 'u%d' % (len(H) + 1); H[u] = {'email': g[2:], 'g': g}; return ver(u, isNewUser=True)
+        hata('BILINMEYEN')
+
     def do_PUT(self):
         p = self._yol(); d = self._govde()
         with KILIT:
@@ -144,6 +176,6 @@ class Islem(BaseHTTPRequestHandler):
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     if len(sys.argv) > 2:
-        AGAC = json.load(open(sys.argv[2]))
+        AGAC = json.load(open(sys.argv[2])); HESAP.update(AGAC.pop('_hesap', {}))
     print('sahte firebase :%d' % port, flush=True)
     ThreadingHTTPServer(('127.0.0.1', port), Islem).serve_forever()

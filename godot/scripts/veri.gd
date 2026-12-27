@@ -40,6 +40,7 @@ func baslat(ornek_dosya := ""):
 	durum = "baglaniyor"
 	for a in OS.get_cmdline_user_args():   # ağ testleri: yerel sahte sunucu (araclar/sahte_firebase.py), oturumsuz
 		if a.begins_with("--db="): DB = a.substr(5); _id_token = "test"
+		if a.begins_with("--kimlik="): KIMLIK = a.substr(9) + "/accounts:"; JETON = a.substr(9) + "/token"
 		if a.begins_with("--profil="): profil = a.substr(9); kullanici_oturumu = true
 		if a.begins_with("--ad="): ad = a.substr(5)
 		if a.begins_with("--takim="): kayit["takimId"] = a.substr(8)
@@ -122,9 +123,14 @@ func _renk(v, yedek: Color) -> Color:
 	return yedek
 
 # ── ağ ──
+static func _u(url: String) -> String:   # profil adlarındaki Türkçe harfler (v_çağrı_ş) adreste kodlanır
+	var o := ""
+	for c in url: o += c if c.unicode_at(0) < 128 else c.uri_encode()
+	return o
+
 func _istek(url: String, govde := "", yontem := HTTPClient.METHOD_GET) -> Variant:
 	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
-	var err := h.request(url, ["Content-Type: application/json"], yontem, govde)
+	var err := h.request(_u(url), ["Content-Type: application/json"], yontem, govde)
 	if err != OK: h.queue_free(); return null
 	var r = await h.request_completed
 	h.queue_free()
@@ -132,6 +138,11 @@ func _istek(url: String, govde := "", yontem := HTTPClient.METHOD_GET) -> Varian
 	return JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8())
 
 var _oturum_suruyor := false
+var _token_bitis := 0.0          # kimlik belgesi 1 saatte sona erer; bitmeden yenilenir
+var _yenile_anahtari := ""
+var KIMLIK := "https://identitytoolkit.googleapis.com/v1/accounts:"
+var JETON := "https://securetoken.googleapis.com/v1/token"
+
 func _oturum() -> bool:
 	while _oturum_suruyor: await get_tree().process_frame   # aynı anda iki anonim hesap açılmasın
 	if _id_token != "": return true
@@ -140,28 +151,59 @@ func _oturum() -> bool:
 	_oturum_suruyor = false
 	return ok
 
+func _belge(tok: String, yenile: String, sn: float = 3600.0):
+	_id_token = tok; _yenile_anahtari = yenile; _token_bitis = Time.get_unix_time_from_system() + sn
+
+# {ok, kod, d}: kod "" | "ag" | Firebase hata adı (INVALID_LOGIN_CREDENTIALS, EMAIL_EXISTS …)
+func _kimlik_istek(url: String, govde: Dictionary) -> Dictionary:
+	var h := HTTPRequest.new(); h.timeout = 15.0; add_child(h)
+	if h.request(url + "?key=" + API_KEY, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(govde)) != OK: h.queue_free(); return {"ok": false, "kod": "ag", "d": {}}
+	var r = await h.request_completed; h.queue_free()
+	var d = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8()) if r[0] == HTTPRequest.RESULT_SUCCESS else null
+	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] >= 500: return {"ok": false, "kod": "ag", "d": {}}
+	if not (d is Dictionary): d = {}
+	if r[1] >= 200 and r[1] < 300: return {"ok": true, "kod": "", "d": d}
+	var e = d.get("error", {}); var k := String(e.get("message", "bilinmeyen") if e is Dictionary else e).split(" ")[0]
+	return {"ok": false, "kod": "ag" if k == "TOO_MANY_ATTEMPTS_TRY_LATER" else k, "d": d}
+
+func _jeton_yenile(anahtar: String) -> Dictionary:
+	return await _kimlik_istek(JETON, {"grant_type": "refresh_token", "refresh_token": anahtar})
+
+# Uzun açık kalan oyunda ve arka plandan dönüşte belge yenilenir (önceden 1 saat sonra her okuma/yazma sessizce reddediliyordu)
+var _yen_t := 0.0
+var _yen_suruyor := false
+signal belge_yenilendi
+func _process(dt: float):
+	_yen_t -= dt
+	if _yen_t > 0.0 or _yen_suruyor or _yenile_anahtari == "" or Time.get_unix_time_from_system() < _token_bitis - 300.0: return
+	_yen_t = 20.0; _yen_suruyor = true
+	var eski := _yenile_anahtari; var r := await _jeton_yenile(eski)
+	_yen_suruyor = false
+	if eski == _yenile_anahtari and r.ok and r.d.has("id_token"): _belge(r.d.id_token, String(r.d.get("refresh_token", eski)), float(r.d.get("expires_in", 3600))); emit_signal("belge_yenilendi")
+
 func _oturum_ac() -> bool:
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	var ky := String(cfg.get_value("k", "yenile", ""))
 	if ky != "":   # isim/şifreyle bir kez girilmiş hesap: şifre sorulmaz (saha.html "dokun-başla" ile aynı)
-		var rk = await _istek("https://securetoken.googleapis.com/v1/token?key=" + API_KEY,
-			JSON.stringify({"grant_type": "refresh_token", "refresh_token": ky}), HTTPClient.METHOD_POST)
-		if rk is Dictionary and rk.has("id_token"):
-			_id_token = rk.id_token; uid = String(rk.get("user_id", ""))
+		var rk := await _jeton_yenile(ky)
+		if rk.ok and rk.d.has("id_token"):
+			_belge(rk.d.id_token, String(rk.d.get("refresh_token", ky)), float(rk.d.get("expires_in", 3600))); uid = String(rk.d.get("user_id", ""))
 			profil = String(cfg.get_value("k", "profil", "")); ad = String(cfg.get_value("k", "ad", ""))
 			kullanici_oturumu = true
 			return true
+		if rk.kod == "ag": return false   # bağlantı yok: kayıtlı hesap silinmiş sayılmaz
+	return await _anonim_ac(cfg)
+
+func _anonim_ac(cfg: ConfigFile) -> bool:
 	var yenile := String(cfg.get_value("o", "yenile", ""))
 	if yenile != "":
-		var r = await _istek("https://securetoken.googleapis.com/v1/token?key=" + API_KEY,
-			JSON.stringify({"grant_type": "refresh_token", "refresh_token": yenile}), HTTPClient.METHOD_POST)
-		if r is Dictionary and r.has("id_token"):
-			_id_token = r.id_token; return true
-	var y = await _istek("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + API_KEY,
-		JSON.stringify({"returnSecureToken": true}), HTTPClient.METHOD_POST)
-	if y is Dictionary and y.has("idToken"):
-		_id_token = y.idToken
-		cfg.set_value("o", "yenile", y.get("refreshToken", "")); cfg.save(OTURUM_DOSYA)
+		var r := await _jeton_yenile(yenile)
+		if r.ok and r.d.has("id_token"): _belge(r.d.id_token, String(r.d.get("refresh_token", yenile)), float(r.d.get("expires_in", 3600))); return true
+		if r.kod == "ag": return false
+	var y := await _kimlik_istek(KIMLIK + "signUp", {"returnSecureToken": true})
+	if y.ok and y.d.has("idToken"):
+		_belge(y.d.idToken, String(y.d.get("refreshToken", "")))
+		cfg.set_value("o", "yenile", y.d.get("refreshToken", "")); cfg.save(OTURUM_DOSYA)
 		return true
 	return false
 
@@ -183,37 +225,199 @@ func hatirlanan_ad() -> String:
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	return String(cfg.get_value("k", "ad", ""))
 
-# Sonuç: {durum: "ok" | "hatali" | "yok" | "tasinmamis" | "ag"}
-func giris(isim: String, sifre: String) -> Dictionary:
-	isim = isim.strip_edges()
-	if isim == "" or sifre == "": return {"durum": "hatali"}
-	if not await _oturum(): return {"durum": "ag"}
-	var p := profil_kimligi(isim)
-	var kayit = await _oku("userProfiles/" + p)
-	if kayit == null: return {"durum": "yok"}
-	if not (kayit is Dictionary) or String(kayit.get("authEposta", "")) == "": return {"durum": "tasinmamis"}
-	var r = await _istek("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY,
-		JSON.stringify({"email": kayit.authEposta, "password": "SAHA·" + sifre, "returnSecureToken": true}), HTTPClient.METHOD_POST)
-	if not (r is Dictionary) or not r.has("idToken"): return {"durum": "hatali"}
-	_id_token = r.idToken; uid = String(r.get("localId", "")); profil = p; ad = String(kayit.get("ad", isim)) if String(kayit.get("ad", "")) != "" else isim
-	kullanici_oturumu = true
-	# kimlik bağı (kurallar için): kimlik/{uid} = {p, ts} — saha.html her girişte tazeler
-	await _istek("%s/%skimlik/%s.json?auth=%s" % [DB, ONEK, uid, _id_token], JSON.stringify({"p": p, "ts": Time.get_unix_time_from_system() * 1000.0}), HTTPClient.METHOD_PUT)
-	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
-	cfg.set_value("k", "yenile", r.get("refreshToken", "")); cfg.set_value("k", "profil", p); cfg.set_value("k", "ad", ad); cfg.save(OTURUM_DOSYA)
-	return {"durum": "ok"}
+# ── SahaKimlik (ortak.js) ──
+var profil_kaydi := {}           # userProfiles/<profil> (girişte okunan hali: name, avatar, authEposta …)
+var google_bagli := false
+var _bekleyen_google := ""       # bağlanmayı bekleyen Google belgesi: ad + şifreyle girilince kendiliğinden bağlanır
+signal google_sonuc(d: Dictionary)
 
-func cikis():
+func _ortam() -> String: return "kok" if ONEK == "" else "test"
+func _eposta(p: String, surum: int) -> String: return "u" + ("%s|%s|%d" % [_ortam(), p, surum]).sha256_text().substr(0, 32) + "@saha-lig.app"
+func _sentetik(e: String) -> bool: return e.to_lower().ends_with("@saha-lig.app")
+func _sifre(pw: String) -> String: return "SAHA·" + pw
+func _tr_buyuk(m: String) -> String: return m.replace("i", "İ").replace("ı", "I").to_upper()
+func _simdi() -> float: return floorf(Time.get_unix_time_from_system() * 1000.0)
+func _db(yol: String, deger, yontem := HTTPClient.METHOD_PUT) -> bool:
+	return (await _istek_kod("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token], yontem, JSON.stringify(deger))) in range(200, 300)
+func _istek_kod(url: String, yontem: int, govde: String) -> int:
+	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
+	if h.request(_u(url), ["Content-Type: application/json"], yontem, govde) != OK: h.queue_free(); return 0
+	var r = await h.request_completed; h.queue_free(); return r[1] if r[0] == HTTPRequest.RESULT_SUCCESS else 0
+
+func _sifre_giris(eposta: String, pw: String) -> Dictionary:
+	return await _kimlik_istek(KIMLIK + "signInWithPassword", {"email": eposta, "password": _sifre(pw), "returnSecureToken": true})
+
+func _hesap_ac(p: String, isim: String, kayit_p: Dictionary, d: Dictionary, hatirla: bool, baglandi := false):   # doğrulanmış oturum cihaza yerleşir
+	_belge(d.idToken, String(d.get("refreshToken", "")), float(d.get("expiresIn", 3600))); uid = String(d.get("localId", ""))
+	profil = p; ad = String(kayit_p.get("name", "")) if String(kayit_p.get("name", "")) != "" else isim
+	profil_kaydi = kayit_p; kullanici_oturumu = true
+	if not baglandi:   # kimlik bağı her girişte tazelenir (önce bağ, sonra profildeki authUid)
+		if await _db("kimlik/" + uid, {"p": p, "ts": _simdi()}) and String(kayit_p.get("authUid", "")) != uid: await _db("userProfiles/%s/authUid" % p, uid)
+	oturum_sakla(hatirla)
+
+func oturum_sakla(hatirla: bool):   # "Beni hatırla" işaretli değilse isim de oturum da saklanmaz
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	if cfg.has_section("k"): cfg.erase_section("k")
+	if hatirla: cfg.set_value("k", "yenile", _yenile_anahtari); cfg.set_value("k", "profil", profil); cfg.set_value("k", "ad", ad)
 	cfg.save(OTURUM_DOSYA)
-	_id_token = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""
 
-# Kayıtlı hesapla şifresiz giriş (dokun-başla). false: kayıtlı hesap yok / süresi dolmuş
-func kayitli_giris() -> bool:
-	_id_token = ""
-	var ok: bool = await _oturum()
-	return ok and kullanici_oturumu
+# Yeni hesap (eski şifreden taşıma). E-posta kullanılıyorsa önce aynı şifreyle giriş denenir, olmazsa sürüm artırılır.
+func _hesap_olustur(p: String, pw: String, k: Dictionary) -> Dictionary:
+	var s := int(k.get("authSurum", 0))
+	for i in 7:
+		var e := _eposta(p, s); var r := await _kimlik_istek(KIMLIK + "signUp", {"email": e, "password": _sifre(pw), "returnSecureToken": true})
+		if not r.ok and r.kod == "EMAIL_EXISTS": r = await _sifre_giris(e, pw)
+		if r.ok:
+			_belge(r.d.idToken, String(r.d.get("refreshToken", ""))); uid = String(r.d.get("localId", ""))
+			# SIRA ÖNEMLİ: kimlik bağı yalnızca profilde bu e-posta yazılıysa kabul edilir
+			if not await _db("userProfiles/" + p, {"authEposta": e, "authSurum": s, "authUid": uid, "authTs": _simdi(), "password": null}, HTTPClient.METHOD_PATCH): return {"ok": false, "kod": "ag"}
+			await _db("kimlik/" + uid, {"p": p, "ts": _simdi()})
+			k.authEposta = e; k.authSurum = s; k.authUid = uid
+			return r
+		if r.kod == "ag": return r
+		s += 1
+	return {"ok": false, "kod": "EMAIL_EXISTS"}
+
+# saha.html girisYap. Dönen: {durum: "ok" | "hata", mesaj}
+func giris(isim: String, sifre: String, hatirla := true) -> Dictionary:
+	isim = isim.strip_edges()
+	if isim == "": return {"durum": "hata", "mesaj": "İsim gerekli."}
+	if not await _oturum(): return {"durum": "hata", "mesaj": "Bağlantı yok."}
+	var p := profil_kimligi(isim)
+	var o: Array = await _istek_ham("%s/%suserProfiles/%s.json?auth=%s" % [DB, ONEK, p, _id_token], PackedStringArray())
+	if int(o[0]) < 200 or int(o[0]) >= 300: return {"durum": "hata", "mesaj": "Bağlantı hatası: %s" % (str(o[0]) if int(o[0]) > 0 else "sunucuya ulaşılamadı")}
+	var v = o[2]
+	if not (v is Dictionary): return {"durum": "hata", "mesaj": "Bu isimde bir Puan Tablosu hesabı bulunamadı. Önce Puan Tablosu'na o isimle giriş yap."}
+	var gercek := str(v.get("password", "")) if v.get("password") != null else ""; var gecici := str(v.get("tempPassword", "")) if v.get("tempPassword") != null else ""
+	if String(v.get("authEposta", "")) != "":
+		if sifre == "": return {"durum": "hata", "mesaj": "Şifreni gir."}
+		var gt := gecici != "" and _tr_buyuk(sifre) == _tr_buyuk(gecici)   # geçici şifre harf duyarsız
+		var r := await _sifre_giris(String(v.authEposta), gecici if gt else sifre)
+		if r.ok:
+			if v.get("sifreYenile"): return {"durum": "hata", "mesaj": "Geçici şifreyle girdin. Önce Puan Tablosu'nda yeni şifreni belirle, sonra buradan o şifreyle gir."}
+			await _hesap_ac(p, isim, v, r.d, hatirla); _google_bekleyeni_bagla(); return {"durum": "ok"}
+		if gt: return {"durum": "hata", "mesaj": "Geçici şifreyle önce Puan Tablosu'na gir ve yeni şifreni belirle; sonra buradan o şifreyle gir."}
+		return {"durum": "hata", "mesaj": "Bağlantı sorunu - tekrar dene." if r.kod == "ag" else "İsim veya şifre hatalı."}
+	if gercek != "" and sifre != gercek and not (gecici != "" and sifre == gecici): return {"durum": "hata", "mesaj": "İsim veya şifre hatalı."}
+	if gercek != "" and sifre == gercek:   # eski hesap ilk girişte güvenli sisteme taşınır
+		var t := await _hesap_olustur(p, sifre, v)
+		if t.ok: v.erase("password"); await _hesap_ac(p, isim, v, t.d, hatirla, true); _google_bekleyeni_bagla(); return {"durum": "ok"}
+	profil = p; ad = String(v.get("name", isim)); profil_kaydi = v; kullanici_oturumu = true; return {"durum": "ok"}
+
+func cikis(unut := true):
+	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	if unut and cfg.has_section("k"): cfg.erase_section("k"); cfg.save(OTURUM_DOSYA)
+	_id_token = ""; _yenile_anahtari = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""; profil_kaydi = {}; google_bagli = false
+
+# Kayıtlı hesapla şifresiz giriş (dokun-başla, saha.html gsDokun). Dönen: {durum: "ok" | "sifre" | "yenile" | "yok" | "ag"}
+func kayitli_giris() -> Dictionary:
+	_id_token = ""; _yenile_anahtari = ""; kullanici_oturumu = false
+	if not await _oturum(): return {"durum": "ag"}
+	if not kullanici_oturumu: return {"durum": "sifre"}
+	var o: Array = await _istek_ham("%s/%suserProfiles/%s.json?auth=%s" % [DB, ONEK, profil, _id_token], PackedStringArray())
+	if int(o[0]) < 200 or int(o[0]) >= 300: kullanici_oturumu = false; return {"durum": "ag"}
+	if not (o[2] is Dictionary): kullanici_oturumu = false; return {"durum": "yok"}
+	profil_kaydi = o[2]
+	if profil_kaydi.get("sifreYenile"): kullanici_oturumu = false; return {"durum": "yenile"}
+	var h := await hesap_bak()
+	if h.get("eposta", "") != "" and h.eposta != String(profil_kaydi.get("authEposta", "")): kullanici_oturumu = false; return {"durum": "sifre"}   # yönetici hesabı sıfırlamış
+	if String(profil_kaydi.get("name", "")) != "": ad = String(profil_kaydi.name)
+	return {"durum": "ok"}
+
+func hesap_bak() -> Dictionary:   # açık oturumun e-postası ve Google bağı
+	var r := await _kimlik_istek(KIMLIK + "lookup", {"idToken": _id_token})
+	if not r.ok: return {}
+	var L = r.d.get("users", []); if not (L is Array) or L.is_empty(): return {}
+	google_bagli = (L[0].get("providerUserInfo", []) as Array).any(func(x): return String(x.get("providerId", "")) == "google.com")
+	return {"eposta": String(L[0].get("email", "")), "google": google_bagli}
+
+# Şifre değiştir (SahaKimlik.sifreDegistir). Dönen: ileti; başarı "Şifren değişti."
+func sifre_degistir(eski: String, yeni: String) -> Array:
+	var r := await _sifre_giris(String(profil_kaydi.get("authEposta", "")), eski)
+	if r.ok: r = await _kimlik_istek(KIMLIK + "update", {"idToken": r.d.idToken, "password": _sifre(yeni), "returnSecureToken": true})
+	else: return [false, "Bağlantı sorunu - tekrar dene." if r.kod == "ag" else "Mevcut şifre hatalı."]
+	if not r.ok: return [false, "Şifre değiştirilemedi (%s)." % r.kod]
+	if r.d.has("refreshToken"): _belge(r.d.idToken, r.d.refreshToken); oturum_sakla(hatirlanan_ad() != "")   # şifre değişince eski anahtarlar geçersiz olur
+	await _db("userProfiles/" + profil, {"authTs": _simdi(), "password": null, "tempPassword": null}, HTTPClient.METHOD_PATCH)
+	return [true, "Şifren değişti."]
+
+# ── SahaGoogle (ortak.js): giriş tarayıcıda google-giris.html sayfasında yapılır; kimlik belgesi googleDonus/<kod> üzerinden gelir ──
+var GOOGLE_SAYFA := "https://azataslan065-png.github.io/futbol-ligi/google-giris.html"
+var _google_no := 0
+func google_vazgec(): _google_no += 1
+
+func _google_belge(mod: String) -> Dictionary:
+	if not await _oturum(): return {"kod": "ag"}
+	_google_no += 1; var no := _google_no
+	var kod := Crypto.new().generate_random_bytes(16).hex_encode()
+	var paket := "com.azat.sahagodot"; var yol := "%s/googleDonus/%s.json" % [DB, kod]
+	var u := "%s?d=%s&m=%s&s=%s" % [GOOGLE_SAYFA, paket, mod, kod]
+	if OS.get_cmdline_user_args().has("--google-test"): print("GOOGLE ", u)
+	elif OS.shell_open(u) != OK: return {"kod": "tarayici"}
+	var son := Time.get_ticks_msec() + 300000
+	while Time.get_ticks_msec() < son:
+		await get_tree().create_timer(1.5).timeout
+		if no != _google_no: return {"kod": "iptal"}
+		var v = await _istek(yol + "?auth=" + _id_token)
+		if v is Dictionary:
+			await _istek_kod(yol + "?auth=" + _id_token, HTTPClient.METHOD_DELETE, "")
+			return {"kod": "", "t": String(v.t)} if String(v.get("t", "")) != "" else {"kod": String(v.get("h", "iptal"))}
+	return {"kod": "zaman-asimi"}
+
+func _google_kimlik(t: String, bagla_tok := "") -> Dictionary:
+	var g := {"postBody": "id_token=%s&providerId=google.com" % t.uri_encode(), "requestUri": "http://localhost", "returnSecureToken": true, "returnIdpCredential": true}
+	if bagla_tok != "": g["idToken"] = bagla_tok
+	return await _kimlik_istek(KIMLIK + "signInWithIdp", g)
+
+# {durum: ok | bagli-degil | iptal | hata, kod}. Yalnızca bu denemede YENİ açılan boş hesap silinir; var olan hesaba dokunulmaz.
+func google_giris(hatirla := true) -> Dictionary:
+	var b := await _google_belge("giris")
+	if b.kod != "": return {"durum": "iptal" if b.kod == "iptal" else "hata", "kod": b.kod}
+	var r := await _google_kimlik(b.t)
+	if not r.ok: return {"durum": "hata", "kod": r.kod}
+	if r.d.get("isNewUser", false):
+		await _kimlik_istek(KIMLIK + "delete", {"idToken": r.d.idToken}); _bekleyen_google = b.t; return {"durum": "bagli-degil"}
+	var L := await _kimlik_istek(KIMLIK + "lookup", {"idToken": r.d.idToken}); var h: Array = L.d.get("users", []) if L.ok else []
+	if h.is_empty(): return {"durum": "hata", "kod": "ag"}
+	if not _sentetik(String(h[0].get("email", ""))): return {"durum": "hata", "kod": "oyuncu-hesabi-degil"}
+	var bag = await _istek("%s/%skimlik/%s.json?auth=%s" % [DB, ONEK, r.d.localId, r.d.idToken])
+	if not (bag is Dictionary) or String(bag.get("p", "")) == "": _bekleyen_google = b.t; return {"durum": "bagli-degil"}
+	var p := String(bag.p); var v = await _istek("%s/%suserProfiles/%s.json?auth=%s" % [DB, ONEK, p, r.d.idToken])
+	if not (v is Dictionary) or String(v.get("name", "")) == "": return {"durum": "hata", "kod": "profil-yok"}
+	if v.get("sifreYenile"): return {"durum": "hata", "kod": "sifre-yenile"}
+	await _hesap_ac(p, String(v.name), v, r.d, hatirla); google_bagli = true
+	await _db("userProfiles/%s/googleSon" % p, _simdi())
+	return {"durum": "ok"}
+
+func _google_bekleyeni_bagla():
+	if _bekleyen_google == "": return
+	var t := _bekleyen_google; _bekleyen_google = ""
+	emit_signal("google_sonuc", await _google_kimlik_bagla(t))
+
+func _google_kimlik_bagla(t: String) -> Dictionary:
+	var r := await _google_kimlik(t, _id_token)
+	if r.ok:
+		if r.d.get("errorMessage", "") != "": return {"durum": "baska", "kod": String(r.d.errorMessage)}
+		google_bagli = true
+		if r.d.has("refreshToken"): _belge(r.d.idToken, r.d.refreshToken); if hatirlanan_ad() != "": oturum_sakla(true)
+		await _db("userProfiles/%s/googleBagli" % profil, _simdi()); return {"durum": "ok"}
+	if r.kod == "PROVIDER_ALREADY_LINKED": return {"durum": "ok"}
+	return {"durum": "baska" if r.kod in ["FEDERATED_USER_ID_ALREADY_LINKED", "EMAIL_EXISTS"] else "hata", "kod": r.kod}
+
+func google_bagla() -> Dictionary:   # hesap ayarlarından
+	var b := await _google_belge("bagla")
+	if b.kod != "": return {"durum": "iptal" if b.kod == "iptal" else "hata", "kod": b.kod}
+	return await _google_kimlik_bagla(b.t)
+
+static func google_mesaj(r: Dictionary) -> String:
+	var k := String(r.get("kod", ""))
+	if r.get("durum", "") == "baska": return "Bu Google hesabı başka bir kullanıcıya bağlı."
+	if k == "oyuncu-hesabi-degil": return "Bu Google hesabı bir yönetici hesabı; oyuncu girişinde kullanılamaz. Başka bir Google hesabı seç."
+	if k == "sifre-yenile": return "Önce Puan Tablosu'nda yeni şifreni belirle."
+	if k == "profil-yok": return "Profil bulunamadı."
+	if k in ["OPERATION_NOT_ALLOWED", "CONFIGURATION_NOT_FOUND"]: return "Google ile giriş henüz açılmadı."
+	if k in ["ag", "zaman-asimi"]: return "Bağlantı sorunu; tekrar dene."
+	return "Google ile giriş yapılamadı (%s)." % k
 
 # Bakım (saha.html _sahaBakimHesapla + _sahaBakimIzinliMi ile aynı kural)
 # Sonuç: {bakim: bool, izinli: bool}
@@ -363,7 +567,7 @@ func _guncelle(g: Dictionary) -> bool:
 	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
 	var govde := {}
 	for k in g: govde[k] = g[k]
-	if h.request("%s/%s.json?auth=%s" % [DB, ONEK.trim_suffix("/"), _id_token], ["Content-Type: application/json"], HTTPClient.METHOD_PATCH, JSON.stringify(govde)) != OK:
+	if h.request(_u("%s/%s.json?auth=%s" % [DB, ONEK.trim_suffix("/"), _id_token]), ["Content-Type: application/json"], HTTPClient.METHOD_PATCH, JSON.stringify(govde)) != OK:
 		h.queue_free(); return false
 	var r = await h.request_completed
 	h.queue_free()
@@ -412,7 +616,7 @@ func _yaz(yol: String, deger, yontem := HTTPClient.METHOD_PUT) -> bool:
 	if durum == "ornek": return true
 	if not await _oturum(): return false
 	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
-	if h.request("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token], ["Content-Type: application/json"], yontem, JSON.stringify(deger) if deger != null else "") != OK:
+	if h.request(_u("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token]), ["Content-Type: application/json"], yontem, JSON.stringify(deger) if deger != null else "") != OK:
 		h.queue_free(); return false
 	var r = await h.request_completed
 	h.queue_free()
@@ -731,7 +935,7 @@ func _takim_adim() -> String:
 # Ham istek: [kod, başlıklar, gövde(çözülmüş)]
 func _istek_ham(url: String, basliklar: PackedStringArray, yontem := HTTPClient.METHOD_GET, govde := "") -> Array:
 	var h := HTTPRequest.new(); h.timeout = 12.0; add_child(h)
-	if h.request(url, basliklar, yontem, govde) != OK: h.queue_free(); return [0, PackedStringArray(), null]
+	if h.request(_u(url), basliklar, yontem, govde) != OK: h.queue_free(); return [0, PackedStringArray(), null]
 	var r = await h.request_completed
 	h.queue_free()
 	if r[0] != HTTPRequest.RESULT_SUCCESS: return [0, PackedStringArray(), null]

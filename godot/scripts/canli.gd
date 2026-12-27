@@ -15,6 +15,7 @@ class Dinleyici extends Node:
 	var _durum := 0                # 0 bağlanıyor, 1 istek gönderildi, 2 akış
 	var _deneme := 0.0
 	var acik := true
+	var yenile := Callable()       # yol → güncel kimlik belgesiyle yol
 
 	var _port := 443
 	var _tls := true
@@ -43,6 +44,7 @@ class Dinleyici extends Node:
 		match _c.get_status():
 			HTTPClient.STATUS_CONNECTED:
 				if _durum == 0:
+					if yenile.is_valid(): yol = yenile.call(yol)
 					_c.request(HTTPClient.METHOD_GET, yol, ["Accept: text/event-stream"]); _durum = 1
 				elif _durum == 2:
 					_durum = 0   # akış bitti: yeniden iste
@@ -171,11 +173,12 @@ func kur(veri_dugumu: Node):
 	yazici.baslat(_veri.DB)
 
 func _yol(y: String) -> String:
-	return "/%s%s.json?auth=%s" % [_veri.ONEK, y, _veri._id_token]
+	return _veri._u("/%s%s.json?auth=%s" % [_veri.ONEK, y, _veri._id_token])
 
 # yol önek olmadan (ör. "sahaOdalar/ABC/net/durum")
 func dinle(y: String) -> Dinleyici:
 	var d := Dinleyici.new(); add_child(d)
+	d.yenile = func(eski: String): var i := eski.find("auth="); return eski if i < 0 else eski.substr(0, i) + "auth=" + _veri._id_token
 	d.baslat(_veri.DB + _yol(y))
 	return d
 
