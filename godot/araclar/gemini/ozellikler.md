@@ -22,3 +22,4 @@ Para harcatan hizmet yok, ücretsiz kalır. Maçın sonucu oyuncu gücüne ve be
 
 # ŞU AN AÇIK OLAN BÖLÜMLER: Takım (kadro, transfer, forma), Antrenman, Ayarlar, rastgele maç. Lig ve Arkadaş gizli. Kariyer / Ana Lig modu YOK.
 # BEKLETİLEN FİKİRLER (AZAT: "Ana Lig modunda iyi olur, şimdilik bizde yok"; yeniden önerilmez): oyuncu kiralama, basın toplantısı, devre arası konuşması, meydan okuma, altyapı gözlemcisi, lig gazetesi / manşet, oylamalar, kaptan komutu, takım fotoğrafı, ceza seçimi, ekrana çizim. Moral, hikâye ve kulüp yönetimi türü fikirler de bu gruba girer.
+GÖRÜNTÜ (27 Ara): HDRI ışık, fiziksel malzemeler, temas gölgeleri, sis, parlama, AgX tonlama; Ultra: TAA, SSR, SSAO, hareket bulanıklığı. ÇIKIŞ: maçtan, hesaptan, uygulamadan çıkışta her şey durur, sunucuya çevrimdışı yazılır; arka planda maç duraklar.

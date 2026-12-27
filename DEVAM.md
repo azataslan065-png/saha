@@ -82,3 +82,8 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Adım 30 temalar: araclar/tema/{kahraman.gd,giris.py,menu.py} → assets/arayuz/{giris,menu}.jpg. Yöneticinin panelden yüklediği görsel varsa o öne geçer.
 - Adım 31 plan: Poly Haven (CC0; dl.polyhaven.org açık) HDRI gökyüzleri (kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky, kloppenheim_02_puresky, kloofendal_overcast_puresky, overcast_soil_puresky); çim: bakış yönüne bağlı şerit, bıçak dokusu, normal/roughness; PBR beton/kumaş/ten; projektör ışıkları ve çoklu gölge; AgX ton eşleme, bloom, sis, SSAO/SSR/TAA/hareket bulanıklığı yalnız Forward+ (kalite "Ultra", user:// override + çökme koruması), telefonda Mobile kademeleri; tribün/seyirci yeniden (en zayıf yer). Sonra ayrı denetçi ajan + ikinci tur + APK + zayıflık listesi.
 - Referans kareler: /tmp/ref1.jpg, /tmp/ref_gok.jpg; "önce" karesi /tmp/once.jpg; araç /tmp/kareler.sh, `--kam=x,y,z,hx,hy,hz,fov --hudsuz`.
+
+## (27 Ara 23:25) Adım 31-32 bitti
+- 31: AAA görüntü hattı (scripts/gorunum.gd; ayrıntı orada). 32: çıkış: `_mactan_cik` her şeyi sıfırlar (mac_no, `_macta_sonra`, ses `_sonra`/`_ort`), `kapat()`, `veri.hemen_yaz` (ana döngüden bağımsız çevrimdışı yazımı), arka planda duraklatma. Test: `--cikis-test`, `--cikis-kapat=kapat|cikis|arka`. Maç akışına bekleyen zamanlayıcı eklerken `_macta_sonra` kullan.
+- Fotoğraf: panel kırpmaz (futbol-ligi/test/admin.html), `T.ark_sigdir`. KARAR: ikon/logo hep orijinal kapak (saha-icon), sahaGorunum/logo kullanılmaz.
+- Kalan: gerçek telefonda hız ölçümü (Yüksek, eskisinin ~2 katı iş; otoKalite çözünürlüğü düşürür), Ultra Android'de denenmedi, kamera deliği tarafındaki siyah şerit, Gemini'nin tam görüntü+oynanış turu, antrenman gölge yarışı.
