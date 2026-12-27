@@ -17,6 +17,13 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_P, KEY_ESCAPE] and ana.oyun_acik and not (get_viewport().gui_get_focus_owner() is LineEdit) and not ana.hud.tus_dinle.is_valid():
 		if get_tree().paused: ana._devam()
 		else: ana.hud.yeniden_bas = true
+	if e is InputEventKey and e.pressed and ana.hud and not ana.hud.tus_dinle.is_valid() and not (get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit):   # klavye: oklar gezer, Enter seçer, Esc geri
+		var y: Vector2i = {KEY_UP: Vector2i(0, -1), KEY_DOWN: Vector2i(0, 1), KEY_LEFT: Vector2i(-1, 0), KEY_RIGHT: Vector2i(1, 0)}.get(e.physical_keycode, Vector2i.ZERO); var tm: String = {KEY_ENTER: "menuSec", KEY_KP_ENTER: "menuSec", KEY_ESCAPE: "menuGeri"}.get(e.physical_keycode, "")
+		var k := _kapsam() if y != Vector2i.ZERO or (tm != "" and not e.echo) else null
+		if k != null:
+			if y != Vector2i.ZERO: _git(k, y)
+			else: _bas(k, tm)
+			get_viewport().set_input_as_handled()
 	if aktif and (e is InputEventScreenTouch or (e is InputEventMouseButton and e.pressed)): aktif = false; odak = null; _ciz.queue_redraw()
 func _notification(n):   # Android geri tuşu: pencereyi kapatır, maçı duraklatır / sürdürür, ana menüde çıkışı sorar
 	if n != NOTIFICATION_WM_GO_BACK_REQUEST or ana == null: return
@@ -47,7 +54,8 @@ func _ogeler(k: Node) -> Array:
 	return k.find_children("*", "Control", true, false).filter(func(c): return (c is BaseButton and not c.disabled or c is Slider or c is LineEdit) and c.is_visible_in_tree() and c.modulate.a > 0.05 and c.size.x > 3 and c.size.y > 3)
 func _process(dt):
 	var no: int = ana.hud.kol_no() if ana.hud else -1
-	if no < 0 or ana.hud.kol_dinle != "": aktif = false; return
+	if no < 0: _ciz.queue_redraw(); return
+	if ana.hud.kol_dinle != "": aktif = false; return
 	if ana.hud.gec_bas:
 		ana.hud.gec_bas = false
 		for b in [ana._tek_gec, ana.toren._gec if ana.toren else null]: if is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled: b.pressed.emit(); break

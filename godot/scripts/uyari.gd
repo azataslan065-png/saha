@@ -8,6 +8,7 @@ var _t := 0.0
 var _min = null
 var _ekran: Control
 var _dedi := {}
+var _yavas := 0
 var _rozet: Button
 var bayrak := {}
 func _ready():
@@ -40,7 +41,8 @@ func _process(dt):
 	_t += dt; if _t < 3.0: return
 	_t = 0.0; if ana.veri == null: return
 	_guncelle_bak(); if not ana.oyun_acik: return
-	var online: bool = ana.ag_rol != ""
+	var online: bool = ana.ag_rol != ""; var f := Engine.get_frames_per_second(); _yavas = _yavas + 3 if f > 0 and f < 20 and not get_tree().paused else 0
+	if _yavas >= 10 and not _dedi.has("kasma"): _dedi["kasma"] = 1; ana.hizmet.kayit("saha_grafik", "kasma", "Kasma: %d fps" % f, {"fps": f, "kalite": ana.ayarlar.al("kalite", "orta"), "gpu": RenderingServer.get_video_adapter_name(), "anlami": "Oyun 10 sn boyunca saniyede 20 karenin altında kaldı."})
 	if not _ag_var():
 		if not _dedi.has("yok"): _dedi["yok"] = 1; ana._bildir("İnternet bağlantısı yok")
 	else: _dedi.erase("yok")

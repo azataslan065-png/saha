@@ -154,6 +154,7 @@ func _input(e):
 	if duzen_modu:
 		_duzen_input(e); return
 	if e is InputEventScreenTouch:
+		if e.pressed: kol_modu = false
 		if e.pressed:
 			if _ust_dokun(e.position): queue_redraw(); return
 			var hangi := _dugme_bul(e.position)
@@ -193,7 +194,9 @@ func _bas(ad: String, basili: bool):
 	match ad:
 		"sut":
 			if basili: sut_basili = true; sut_sure = 0.0
-			elif sut_basili: sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
+			elif sut_basili:
+				if not savunma and _kol_once.get("deg", false): sut_tur = "asirtma"   # LB + şut
+				sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
 		"asi", "pla":   # aşırtma / plase şut: basılı tut, bırakınca vurulur
 			if basili: _bas("sut", true)
 			elif sut_basili: sut_tur = "asirtma" if ad == "asi" else "plase"; _bas("sut", false)
@@ -422,6 +425,7 @@ func _draw():
 		for b in _duzen_alt():
 			draw_rect(b[0], Color(0.61, 0.88, 0.36) if b[1] == "kaydet" else Color(0.12, 0.15, 0.18))
 			draw_string(_font, b[0].position + Vector2(0, b[0].size.y * 0.64), b[2], HORIZONTAL_ALIGNMENT_CENTER, b[0].size.x, int(16 * o), Color("#06140b") if b[1] == "kaydet" else Color.WHITE)
+	if kol_modu and not duzen_modu: return   # kolla oynanıyor: dokunmatik düğmeler gizli, ekrana dokununca geri gelir
 	if var_bant != "" or tekrar_gizle: return   # VAR incelemesinde ve gol tekrarında dokunmatik kontroller gizli
 	# çubuk
 	var sy: float = clamp(saydam, 0.15, 1.0)
@@ -464,6 +468,7 @@ var kol_dinle := ""
 var _kol_dinle_once := {}
 var _kol_once := {}
 var _kol_uc := false
+var kol_modu := false
 signal kol_atandi(eylem: String, tus: int)
 func kol_no() -> int:   # seçilen kol, yoksa ilk bağlı kol
 	var L := Input.get_connected_joypads()
@@ -501,7 +506,7 @@ func _kol(_dt: float):
 			_kol_dinle_once[i] = b2
 		return
 	var j := kol_hareket()
-	if _joy_id == -1 and j != Vector2.ZERO: joy = j; set_meta("kol_joy", true)
+	if _joy_id == -1 and j != Vector2.ZERO: kol_modu = true; joy = j; set_meta("kol_joy", true)
 	elif _joy_id == -1 and has_meta("kol_joy"): joy = Vector2.ZERO; remove_meta("kol_joy")
 	var uc: bool = kol_hrk.kosUc and j.length() > 0.94
 	if uc != _kol_uc: _kol_uc = uc; _bas("kos", uc or _kol_once.get("kos", false))
@@ -509,7 +514,7 @@ func _kol(_dt: float):
 		if ey in KOL_MENU: continue
 		var b := _kol_basili(int(kol_harita[ey]))
 		if b != _kol_once.get(ey, false):
-			_kol_once[ey] = b
+			_kol_once[ey] = b; if b: kol_modu = true
 			_bas(ey, b)
 func _kol_basili(i: int) -> bool:   # 100/101 tetikler, 200+ eksen (çift: +, tek: −)
 	var no := kol_no(); if i < 0 or no < 0: return false
@@ -535,7 +540,12 @@ func _duzen_alt() -> Array:
 	var w := 150.0 * o; var h := 44.0 * o; var y := size.y * 0.5 - h * 0.5
 	var x0 := size.x * 0.5 - (w * 3 + 20 * o) * 0.5
 	return [[Rect2(Vector2(x0, y), Vector2(w, h)), "sifirla", "Sıfırla"], [Rect2(Vector2(x0 + w + 10 * o, y), Vector2(w, h)), "vazgec", "Vazgeç"],
-		[Rect2(Vector2(x0 + 2 * (w + 10 * o), y), Vector2(w, h)), "kaydet", "Kaydet"]]
+		[Rect2(Vector2(x0 + 2 * (w + 10 * o), y), Vector2(w, h)), "kaydet", "Kaydet"]] + _duzen_kay(o, y - h - 12 * o)
+func _duzen_kay(o: float, y: float) -> Array:   # Parlaklık ve Boyut: − / + (saha.html dokDuzenEkran kaydırıcıları)
+	var L := []; var x := size.x * 0.5 - 235.0 * o
+	for a in [["par", "Parlaklık", saydam], ["boy", "Boyut", boyut]]:
+		L.append([Rect2(x, y, 44 * o, 44 * o), a[0] + "-", "−"]); L.append([Rect2(x + 48 * o, y, 128 * o, 44 * o), "", "%s %%%d" % [a[1], roundi(a[2] * 100)]]); L.append([Rect2(x + 180 * o, y, 44 * o, 44 * o), a[0] + "+", "+"]); x += 246.0 * o
+	return L
 
 func _duzen_input(e):
 	if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
@@ -544,6 +554,8 @@ func _duzen_input(e):
 			for b in _duzen_alt():
 				if b[0].has_point(p):
 					match b[1]:
+						"par-", "par+": ana.ayarlar.yaz("dokSaydam", clampf(saydam + (0.05 if b[1] == "par+" else -0.05), 0.15, 1.0))
+						"boy-", "boy+": ana.ayarlar.yaz("dokBoyut", clampf(boyut + (0.05 if b[1] == "boy+" else -0.05), 0.7, 1.5))
 						"sifirla": _duzen_tmp = {}
 						"vazgec": duzen_modu = false; emit_signal("duzen_bitti", false, {})
 						"kaydet": duzen_modu = false; duzen = _duzen_tmp.duplicate(true); emit_signal("duzen_bitti", true, duzen)

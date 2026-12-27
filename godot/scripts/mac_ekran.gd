@@ -110,6 +110,7 @@ func _panel(baslik: String, don: Callable, don_ad: String, macta: bool):
 	ciz.call(_satir("Radar", "Alt ortadaki mini saha", _hap("Açık" if rad else "Kapalı", rad, func(): ay.yaz("radar", not rad); yenile.call())), kal)
 	if macta:
 		if ana.ant_tur == "": ciz.call(_btn("Kadro", false, func(): ana.mac_ici_kadro(), 0xe966), _btn("⇄ Oyuncu değişikliği", false, func(): degisim(duraklat)))
+		if ana.hud.kol_no() >= 0: v.add_child(_btn("Kol tuşları", false, func(): ana.mac_ici_kadro(); ana.menu._ac("kol")))
 		var cik := _btn("Üst menüye dön", false, func(): (ana._mactan_cik() if ana.ant_tur != "" or ana.get_meta("mac_tur", "") == "serbest" else _cik_sor()), 0xe91d)
 		if ana.ant_tur != "": ciz.call(_btn("Antrenman modları", false, func(): ana._mactan_cik(); if ana.menu: ana.menu._ac("antrenman")), cik)
 		else: ciz.call(cik)
@@ -128,8 +129,8 @@ func degisim(geri: Callable):
 	_degisim_ciz("")
 
 func _degisim_ciz(mesaj: String):
-	var bekleyen: Array = ana.deg_kuyruk.filter(func(k): return k.p.takim == 1)
-	var kalan: int = ana.deg_hak[1] - bekleyen.size()
+	var bekleyen: Array = ana.deg_kuyruk.filter(func(k): return k.p.takim == ana.benim_no())
+	var tk: int = ana.benim_no(); var kalan: int = ana.deg_hak[tk] - bekleyen.size()
 	var v := _cerceve("Oyuncu değişikliği · kalan hak %d" % kalan, 860)
 	if bekleyen.size() > 0:
 		v.add_child(_e("Sırada (ilk ölü topta): " + ", ".join(bekleyen.map(func(k): return "%s ↔ %s" % [k.p.ad, k.yedek.get("ad", "")])), 14, SARI))
@@ -138,7 +139,7 @@ func _degisim_ciz(mesaj: String):
 	sol.add_child(_e("ÇIKACAK (sahada)", 13, SOLUK))
 	var sk := ScrollContainer.new(); sk.custom_minimum_size = Vector2(0, min(330.0, get_viewport_rect().size.y - 260)); sk.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sol.add_child(sk)
 	var sl := VBoxContainer.new(); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sk.add_child(sl)
-	for o in ana.ev:
+	for o in (ana.ev if tk == 1 else ana.dep):
 		if o.dis or bekleyen.any(func(k): return k.p == o): continue
 		var b := _buton("%s  %s%s" % [o.forma_no, o.ad if o.ad != "" else "Oyuncu", "  ▮" if o.sari > 0 else ""], o == _sec_saha, func(): _sec_saha = o; _degisim_ciz(""), 15)
 		sl.add_child(b)
@@ -146,7 +147,7 @@ func _degisim_ciz(mesaj: String):
 	sag.add_child(_e("GİRECEK (kulübe)", 13, SOLUK))
 	var sk2 := ScrollContainer.new(); sk2.custom_minimum_size = sk.custom_minimum_size; sk2.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sag.add_child(sk2)
 	var sr := VBoxContainer.new(); sr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sk2.add_child(sr)
-	var y: Array = ana.yedekler[1]
+	var y: Array = ana.yedekler[tk]
 	if y.is_empty(): sr.add_child(_e("Kulübede oyuncu yok", 14, SOLUK))
 	for i in y.size():
 		var p: Dictionary = y[i]
@@ -160,6 +161,7 @@ func _degisim_ciz(mesaj: String):
 	alt.add_child(b2)
 
 func _degistir():
+	if ana.ag_rol == "konuk": ana.konuk_degisim(_sec_saha, ana.yedekler[-1][_sec_yedek]); _geri.call(); return
 	var h: String = ana.degisim_iste(_sec_saha, _sec_yedek)
 	_sec_saha = null; _sec_yedek = -1
 	_degisim_ciz(h)
@@ -217,10 +219,23 @@ func mac_sonu():
 	for i in 2:
 		var t: int = evt if i == 0 else -evt; var tr := "home" if t == 1 else "away"
 		var L: Array = ana.olaylar.filter(func(e): return (e.type in ["goal", "pen_goal"] and e.team == tr) or (e.type == "og" and e.team != tr))
-		var gl := T.yazi("\n".join(L.map(func(e): return "%d' %s%s" % [e.min, _soy(String(e.player)), " (k.k.)" if e.type == "og" else (" (p)" if e.type == "pen_goal" else "")])), 16, Color(1, 1, 1, 0.85), T.Y6); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gl := T.yazi("\n".join(L.map(func(e): return "%d' %s%s" % [e.min, _soy(String(e.player)), (" (k.k.)" if e.type == "og" else (" (p)" if e.type == "pen_goal" else "")) + (" · asist " + _soy(String(e.player2)) if e.type == "goal" and String(e.get("player2", "")) != "" else "")])), 16, Color(1, 1, 1, 0.85), T.Y6); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if i == 1: gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		gh.add_child(gl)
+	var K: Array = ana.olaylar.filter(func(e): return e.type in ["yellow", "red", "yellow2red"])
+	if not K.is_empty():   # kartlar (macOzetiCiz)
+		var kh := HBoxContainer.new(); ic.add_child(kh)
+		for i in 2:
+			var kv := VBoxContainer.new(); kv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kv.add_theme_constant_override("separation", 1); kh.add_child(kv)
+			for e in K:
+				if (e.team == "home") != ((evt if i == 0 else -evt) == 1): continue
+				var kr := HBoxContainer.new(); kr.add_theme_constant_override("separation", 7); kr.alignment = BoxContainer.ALIGNMENT_BEGIN if i == 0 else BoxContainer.ALIGNMENT_END; var kp := Panel.new(); kp.custom_minimum_size = Vector2(9, 13); kp.size_flags_vertical = Control.SIZE_SHRINK_CENTER; kp.add_theme_stylebox_override("panel", T.kutu(SARI if e.type == "yellow" else KIRMIZI, 2, Color(0, 0, 0, 0), 0, 0))
+				var kl := T.yazi("%d' %s" % [e.min, _soy(String(e.player))], 15, Color(1, 1, 1, 0.75), T.Y6); kr.add_child(kp); kr.add_child(kl); if i == 1: kr.move_child(kl, 0)
+				kv.add_child(kr)
 	var mv: Dictionary = ana.mac_mvp()
+	if mv.is_empty() and ana.ag_rol == "konuk":
+		var bk := func(_v): if is_instance_valid(v) and not ana.mac_mvp().is_empty(): mac_sonu.call_deferred()
+		ana.oda_degisti.connect(bk); v.tree_exited.connect(func(): if ana.oda_degisti.is_connected(bk): ana.oda_degisti.disconnect(bk))
 	if not mv.is_empty():
 		var mh := HBoxContainer.new(); mh.alignment = BoxContainer.ALIGNMENT_CENTER; mh.add_theme_constant_override("separation", 6); ic.add_child(mh)
 		var yl := T.ikon("top", 16, Color("#f0c14b")); yl.text = String.chr(0xe996); mh.add_child(yl); mh.add_child(T.yazi("Maçın oyuncusu:", 17, Color(1, 1, 1, 0.9), T.Y6)); mh.add_child(T.yazi(mv.ad, 17, Color.WHITE, T.Y9)); mh.add_child(T.yazi("· %.1f" % mv.p, 17, Color(1, 1, 1, 0.9), T.Y6))

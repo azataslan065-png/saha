@@ -371,3 +371,31 @@ func gb_goruldu():
 	for x in m._gb_liste: if x.get("adminReply") is Dictionary and x.adminReply.get("ts"): g[_gb_an(x)] = 1
 	if g.size() != n: m.ayarlar.yaz("gbGor_" + v.profil, g)
 func _gb_an(x: Dictionary) -> String: return "%s_%s" % [str(x.get("ts", 0)), str(x.adminReply.get("ts", 0))]
+func gb_yeni() -> bool:
+	if not (m._gb_liste is Array): return false
+	var g: Dictionary = m.ayarlar.al("gbGor_" + v.profil, {}); return m._gb_liste.any(func(x): return x.get("adminReply") is Dictionary and x.adminReply.get("ts") and not g.has(_gb_an(x)))
+# fotoğraf / video ekleme (SahaDestek yukle): fotoğraf 900 piksele küçültülür, video en fazla 50 MB
+var gb_ek := {}
+var gb_yuk := 0
+func gb_ekler(k: VBoxContainer):
+	var h := hb(10); k.add_child(h)
+	for x in [["photo", "Fotoğraf ekle", "Fotoğraf eklendi ✕", ["*.png,*.jpg,*.jpeg,*.webp;Görseller;image/*"]], ["video", "Video ekle", "Video eklendi ✕", ["*.mp4,*.webm,*.mov,*.3gp;Videolar;video/*"]]]:
+		h.add_child(gen(m._dug(x[2] if gb_ek.has(x[0]) else x[1], func():
+			if gb_ek.has(x[0]): gb_ek.erase(x[0]); m._ac("geribildirim"); return
+			DisplayServer.file_dialog_show(x[1], "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(x[3]), func(ok: bool, L: PackedStringArray, _i): if ok and L.size() > 0: _gb_yukle.call_deferred(x[0], L[0])), not gb_ek.has(x[0]))))
+	if gb_yuk > 0: k.add_child(yz("Dosya yükleniyor…", 15, Color("#f5c26b")))
+func _gb_yukle(tur: String, yol: String):
+	var b := FileAccess.get_file_as_bytes(yol); var uz := "jpg"; var mime := "image/jpeg"
+	if b.is_empty(): m._bildir("Dosya okunamadı"); return
+	if tur == "photo":
+		var t: Texture2D = v._gorsel_coz(b); if t == null: m._bildir("Fotoğraf açılamadı; JPEG ya da PNG dene"); return
+		var im := t.get_image(); if im.is_compressed(): im.decompress()
+		var o := minf(1.0, 900.0 / maxf(im.get_width(), im.get_height())); im.resize(int(im.get_width() * o), int(im.get_height() * o), Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); b = im.save_jpg_to_buffer(0.78)
+	else:
+		if b.size() > 50 * 1048576: m._bildir("Video en fazla 50 MB olabilir"); return
+		uz = yol.get_extension().to_lower() if yol.get_extension().length() in [3, 4] else "mp4"; mime = {"webm": "video/webm", "mov": "video/quicktime", "3gp": "video/3gpp"}.get(uz, "video/mp4")
+	gb_yuk += 1; if m.sekme == "geribildirim": m._ac("geribildirim")
+	var u: String = await v.dosya_yukle(b, "feedback/saha_" + v._temiz_anahtar(v.profil), uz, mime); gb_yuk -= 1
+	if u != "": gb_ek[tur] = u
+	else: m._bildir(("Fotoğraf" if tur == "photo" else "Video") + " yüklenemedi: " + v.son_yukleme_hata)
+	if m.sekme == "geribildirim": m._ac("geribildirim")

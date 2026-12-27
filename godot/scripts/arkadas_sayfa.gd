@@ -50,9 +50,12 @@ static func _kur_ekrani(M, ana, A, ust):
 		var kod: String = await ana.oda_olustur(); mesaj = "" if kod != "" else "Oda oluşturulamadı"; M._ac("arkadas"), 54.0))
 
 static func _gir_ekrani(M, ana, ust):
-	var k: VBoxContainer = M._ayar_kart("Oda numarası", ust); var le := _girdi("Saha-1234", 9); k.add_child(le)
-	var f := func(): mesaj = "Oda aranıyor…"; var hata: String = await ana.oda_gir(le.text); mesaj = hata; M._ac("arkadas")
+	var k: VBoxContainer = M._ayar_kart("Oda numarası", ust); var le := _girdi("Saha-1234", 200); k.add_child(le)
+	var f := func(): mesaj = "Oda aranıyor…"; var hata: String = await ana.oda_gir(kod_ayikla(le.text)); mesaj = hata; M._ac("arkadas")
 	le.text_submitted.connect(func(_t): f.call()); k.add_child(_dug(M, "Odaya gir", true, f, 54.0)); if mesaj != "": k.add_child(M._e(mesaj, 15, Color("#f0a8a2")))
+
+static func kod_ayikla(t: String) -> String:   # numara, "Saha-1234" ya da yapıştırılan davet bağlantısı
+	var r := RegEx.create_from_string("(?i)(?:oda=|^\\s*|\\s)(?:saha-)?(\\d{4})\\b").search(t); return "Saha-" + r.get_string(1) if r else t.strip_edges()
 
 static func _girdi(yer: String, en_cok: int) -> LineEdit:
 	var le := LineEdit.new(); le.placeholder_text = yer; le.max_length = en_cok; le.alignment = HORIZONTAL_ALIGNMENT_CENTER; le.custom_minimum_size = Vector2(160, 52); le.size_flags_horizontal = Control.SIZE_EXPAND_FILL; le.add_theme_font_size_override("font_size", 20); le.add_theme_stylebox_override("normal", T.kutu(T.S2, 17, T.BR, 16, 8)); le.add_theme_stylebox_override("focus", T.kutu(T.S2, 17, T.AC, 16, 8)); return le
@@ -60,16 +63,16 @@ static func _girdi(yer: String, en_cok: int) -> LineEdit:
 static func _lobi(M, ana, A, v):
 	var od: Dictionary = ana.oda_veri if ana.oda_veri is Dictionary else {}; var kn: bool = od.get("konuk") != null; var k: VBoxContainer = M._ayar_kart("Oda numarası", v)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 16); k.add_child(hb); var kl: Label = M._e(ana.oda_kod, 40, T.AC, T.Y9); kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(kl)
-	if ana.oda_sahibim and not kn: hb.add_child(_dug(M, "Davet et", false, func(): A.paylas("oda", ana.oda_kod)))
+	if ana.oda_sahibim and not kn: hb.add_child(_dug(M, "Davet bağlantısını paylaş", false, func(): A.paylas("oda", ana.oda_kod)))
 	var o := HBoxContainer.new(); o.add_theme_constant_override("separation", 12); k.add_child(o)
-	for x in [[String(od.get("sahipAd", "…")), "Oda sahibi", true], [String(od.get("konukAd", "")) if kn else "Rakip bekleniyor…", "Rakip" if kn else "Numarayı arkadaşına söyle ya da davet et", kn]]:
+	for x in [[String(od.get("sahipAd", "…")), "Odayı kuran · Hazır", true], [String(od.get("konukAd", "")) if kn else "Rakip bekleniyor…", "Odaya girdi · Hazır" if kn else "Bekliyor · numarayı arkadaşına söyle ya da davet et", kn]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_EXPAND_FILL; p.add_theme_stylebox_override("panel", T.kutu(T.S2, 20, Color(T.AC, 0.5) if x[2] else T.BR, 20, 14)); o.add_child(p); var pv := VBoxContainer.new(); pv.add_theme_constant_override("separation", 0); p.add_child(pv); pv.add_child(M._e(x[0], 21, T.TX if x[2] else T.MU, T.Y8)); pv.add_child(M._e(x[1], 14, T.MU, T.Y5))
 	var hv := String(od.get("hava", "gece")); for q in HAVA: if q[0] == hv: hv = q[1]
-	k.add_child(_soluk(M, "%d dk · %s · %s" % [int(od.get("sureDk", 6)), hv, "Turnuva maçı" if od.get("turnuva") != null else ("Dereceli" if od.get("dereceli", true) else "Derecesiz")], 16))
+	k.add_child(_soluk(M, "%d dk · %s · %s" % [int(od.get("sureDk", 6)), hv, ("Turnuva maçı · " + String(od.turnuva.get("tid", "") if od.turnuva is Dictionary else "")) if od.get("turnuva") != null else ("Dereceli" if od.get("dereceli", true) else "Derecesiz")], 16))
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); k.add_child(d)
 	if ana.oda_sahibim: var b := _dug(M, "Maçı başlat" if kn else "Rakip bekleniyor", true, func(): ana.oda_baslat(), 56.0, not kn); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_child(b)
 	else: var l := _soluk(M, "Oda sahibinin maçı başlatması bekleniyor…", 17); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; d.add_child(l)
-	d.add_child(_dug(M, "Odadan çık", false, func(): ana.oda_cik(); M._ac("arkadas"), 56.0))
+	d.add_child(_dug(M, "Odayı kapat" if ana.oda_sahibim else "Odadan çık", false, func(): ana.oda_cik(); M._ac("arkadas"), 56.0))
 	if ana.oda_sahibim and not kn: _liste(M, A, v)
 
 static func _derece(M, A, ust):

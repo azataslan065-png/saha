@@ -1105,6 +1105,10 @@ func _ayarlar() -> Control:
 	ses_k.add_child(_kayan("Genel düzey", "Bütün seslerin ana düzeyi", "sesSeviye", 0, 100, 5, 70))
 	ses_k.add_child(_kayan("Oyun efektleri", "Düdük, vuruş, tribün, tezahürat", "sesEfekt", 0, 100, 5, 100))
 	ses_k.add_child(_ac_kapa("Spiker ve yorumcu", "Maçı sesli anlatır ve yorumlar", "spiker", true))
+	if _main and _main.ses:
+		var sd: Array = _main.ses.kayit_durum(); var hz: bool = sd[1] > 0 and sd[0] >= sd[1]; var sb := _hap("%%%d" % int(_main.ses.indirme * 100) if _main.ses.indirme >= 0.0 else ("Hazır" if hz else "İndir"), hz, func(): if not hz and sd[1] > 0: _main.ses.kayit_indir(); _ac("ayarlar"))
+		ses_k.add_child(_ayar_satir("Spiker sesi", ("%d / %d kayıt cihazda" % sd) if sd[1] > 0 else "Kayıtlar internet bağlantısıyla gelir", sb))
+		if _main.ses.indirme >= 0.0: _indirme_izle(sb)
 	ses_k.add_child(_dongu("Anlatım sıklığı", "Ne kadar sık konuşsunlar", "spkSiklik", SIKLIK, "normal"))
 	ses_k.add_child(_dongu("Konuşma hızı", "Spiker ve yorumcunun konuşma temposu", "spkHiz", [["yavas", "Yavaş"], ["normal", "Normal"], ["hizli", "Hızlı"]], "normal"))
 	ses_k.add_child(_ac_kapa("Yorumcu", "Spiker konuşur, yorumcu ayrıca açılıp kapanır", "yorumcu", true))
@@ -1114,19 +1118,19 @@ func _ayarlar() -> Control:
 	ses_k.add_child(_kayan("Müzik sesi", "Arka plan müziğinin düzeyi", "sesMuzik", 0, 100, 5, 100))
 	var mac_k := _ayar_kart("Maç", sag)
 	mac_k.add_child(_dongu("Zorluk", "Rakip hızı ve isabeti", "zor", ZORLUK, 1.0))
-	mac_k.add_child(_dongu("Kamera", "Maçtaki görüş açısı", "kamera", KAMERA_MODLAR, "yayin"))
+	mac_k.add_child(_dongu("Kamera", "Maçta sağ üstteki kamera düğmesi ya da V tuşu", "kamera", KAMERA_MODLAR, "yayin"))
 	var yd: String = ayarlar.al("yardim", "yari")
 	mac_k.add_child(_dongu("Kontrol yardımı", YARDIM_ACIK.get(yd, ""), "yardim", YARDIM, "yari"))
 	mac_k.add_child(_dongu("Rakip dizilişi", "Yapay zekâ rakibin", "dizB", [["", "Takımın kendi"], ["4-4-2", "4-4-2"], ["5-3-2", "5-3-2"], ["4-3-3", "4-3-3"], ["4-2-3-1", "4-2-3-1"], ["4-3-2-1", "4-3-2-1"]], ""))
 	mac_k.add_child(_dongu("Takım ağırlığı", "Takımın saha üzerindeki yeri", "agirlik", AGIRLIK, 0))
-	mac_k.add_child(_dongu("Başlangıç baskısı", "İkinci oyuncunun topa basmaya geldiği mesafe", "baski", BASKI, 7))
+	mac_k.add_child(_dongu("Başlangıç baskısı", "Maçta sağ üstteki düğmeyle değişir", "baski", BASKI, 7))
 	mac_k.add_child(_dug("Formalar", func(): ek.forma_sec(), true))
 	var dk := ""
 	if ayarlar.al("dinamikZor", false) and _main and _main.has_method("dinamik_kat"):
 		var k: float = _main.dinamik_kat()
 		dk = " · şu an " + ("+%%%d güçlü" % int(round((k - 1.0) * 100)) if k > 1.0 else ("-%%%d zayıf" % int(round((1.0 - k) * 100)) if k < 1.0 else "nötr"))
 	mac_k.add_child(_ac_kapa("Dinamik zorluk", "Rakip son 5 sonucuna göre ayarlanır" + dk, "dinamikZor", false))
-	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı, kırmızı kart ve kaçırılan ihlalleri inceler", "var", true))
+	mac_k.add_child(_ac_kapa("VAR", "Gol, penaltı ve kırmızı kartta video kontrolü (tek kişilik maç)", "var", true))
 	var tl = ayarlar.al("talimat", {})
 	var tn: int = tl.size() if tl is Dictionary else 0
 	var tb := Button.new(); tb.text = ("%d talimat" % tn) if tn > 0 else "Düzenle"; tb.custom_minimum_size = Vector2(110, 40)
@@ -1141,12 +1145,13 @@ func _ayarlar() -> Control:
 	var yb := Button.new(); yb.text = "Kontrol yerleşimini düzenle"; yb.custom_minimum_size = Vector2(0, 42)
 	_dugme(yb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yb.pressed.connect(func(): if _main: _main.kontrol_duzen_ac())
 	dok_k.add_child(yb)
+	var dya := _e("Joystick ve Şut, Pas, Koş, Müdahale, Kay düğmelerini ekranda istediğin yere sürükle.", 14, SOLUK); dya.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dok_k.add_child(dya)
 	var kb := Button.new(); kb.text = "Konsol kolu ayarları"; kb.custom_minimum_size = Vector2(0, 42)
 	_dugme(kb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); kb.pressed.connect(func(): _ac("kol"))
 	dok_k.add_child(kb)
 	ek.klavye(sol)
 	var gor_k := _ayar_kart("Görüntü", sag)
-	gor_k.add_child(_dongu("Hava", "Gökyüzü, ışık ve yağış", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
+	gor_k.add_child(_dongu("Hava", "Görüntü ve oynanış: yağmurda top kayar, karda yavaşlar, siste uzun pas zorlaşır", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
 	gor_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))
 	gor_k.add_child(_dongu("Grafik", "Gölge ve kenar yumuşatma kalitesi", "kalite", [["dusuk", "Düşük"], ["orta", "Orta"], ["yuksek", "Yüksek"]], "orta"))
 	gor_k.add_child(_ac_kapa("Otomatik kalite", "Kare hızı düşerse grafik kalitesi kendiliğinden iner", "otoKalite", true))
@@ -1157,14 +1162,18 @@ func _ayarlar() -> Control:
 	var hes := HBoxContainer.new(); hes_k.add_child(hes)
 	var hl := _e("Hesap: " + (String(veri.ad) if veri.ad != "" else "—"), 17, METIN); hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hes.add_child(hl)
 	var c := Button.new(); c.text = "Çıkış yap"; _dugme(c, YUZEY2, Color(1, 1, 1, 0.25), METIN); c.pressed.connect(func(): emit_signal("cikis_istendi")); hes.add_child(c)
-	var gbb := Button.new(); gbb.text = "Geri bildirim gönder"; gbb.custom_minimum_size = Vector2(0, 42)
+	var gbb := Button.new(); gbb.text = "Geri bildirim gönder" + ("  ·  Yeni yanıt" if ek.gb_yeni() else ""); gbb.custom_minimum_size = Vector2(0, 42)
 	_dugme(gbb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); gbb.pressed.connect(func(): _ac("geribildirim")); hes_k.add_child(gbb)
-	var yeb := Button.new(); yeb.text = "Yenilikler"; yeb.custom_minimum_size = Vector2(0, 42)
+	var yeb := Button.new(); yeb.text = "Yenilikler" + ("  ·  YENİ" if _main and _main.hizmet.surumler.size() > 0 and String(ayarlar.al("yenilikGor", "")) != String(_main.hizmet.surumler[0].get("v", "")) else ""); yeb.custom_minimum_size = Vector2(0, 42)
 	_dugme(yeb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); yeb.pressed.connect(yenilikler); hes_k.add_child(yeb)
 	return kay
 
 # YENİLİKLER (ortak.js SahaDestek.yenilikler): sahaSurumNotlari {v, date, notes}
+func _indirme_izle(b: Button):
+	while is_instance_valid(b) and _main.ses.indirme >= 0.0: b.text = "%%%d" % int(_main.ses.indirme * 100); await get_tree().create_timer(0.3).timeout
+	if is_instance_valid(b) and sekme == "ayarlar": _ac("ayarlar")
 func yenilikler():
+	if _main and _main.hizmet.surumler.size() > 0: ayarlar.yaz("yenilikGor", String(_main.hizmet.surumler[0].get("v", "")))
 	var P := _pencere("Yenilikler", 760, "kitap"); var v: VBoxContainer = P[1]; var L: Array = _main.hizmet.surumler if _main else []
 	v.add_child(T.yazi("Yüklü sürüm: Godot " + String(ProjectSettings.get_setting("application/config/version", "")), 16, SOLUK, T.Y6))
 	if L.is_empty(): v.add_child(T.yazi("Sürüm notları yüklenemedi ya da henüz yok.", 18, SOLUK, T.Y5))
@@ -1252,7 +1261,9 @@ func _kayan(et: String, alt: String, k: String, en_az: int, en_cok: int, adim: i
 	sl.value = float(ayarlar.al(k, vars / bolen if bolen != 1.0 else vars)) * bolen
 	h.add_child(sl)
 	var d := T.yazi("%%%d" % int(sl.value), 17, VURGU, T.Y8); d.custom_minimum_size = Vector2(56, 0); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(d)
-	sl.value_changed.connect(func(x): d.text = "%%%d" % int(x))
+	sl.value_changed.connect(func(x):
+		d.text = "%%%d" % int(x); ayarlar.gecici(k, (x / bolen) if bolen != 1.0 else int(x))
+		if k == "sesTus": get_tree().call_group("ses", "tus"))
 	sl.drag_ended.connect(func(_c): ayarlar.yaz(k, (sl.value / bolen) if bolen != 1.0 else int(sl.value)))
 	return p
 
@@ -1339,7 +1350,7 @@ func _gb_sayfa() -> Control:
 	var geri := Button.new(); geri.text = "‹ Ayarlar"; _dugme(geri, YUZEY2, Color(1, 1, 1, 0.12), METIN, 15); geri.pressed.connect(func(): _ac("ayarlar")); ust.add_child(geri)
 	ust.add_child(_e("   Geri Bildirim Gönder", 17, METIN))
 	var k := _ayar_kart("Konu", v)
-	var a := _e("Bir hata mı buldun, yoksa bir öneri mi var? Yaz; yönetici gönderdiğini görüp inceler, yanıtı burada görünür.", 13, SOLUK)
+	var a := _e("Bir hata mı buldun, yoksa bir öneri mi var? Yaz; istersen fotoğraf ya da video (en fazla 50 MB) ekle. Yönetici gönderdiğini görüp inceler, yanıtı burada görünür.", 13, SOLUK)
 	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; k.add_child(a)
 	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 8); k.add_child(th)
 	for t in [["bug", "Hata"], ["suggestion", "Öneri"], ["other", "Diğer"]]:
@@ -1352,6 +1363,7 @@ func _gb_sayfa() -> Control:
 	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	te.text_changed.connect(func(): _gb_metin = te.text.substr(0, 1500))
 	mk.add_child(te)
+	ek.gb_ekler(mk)
 	var gon := Button.new(); gon.text = "Gönder"; gon.custom_minimum_size = Vector2(0, 44)
 	_dugme(gon, Color(VURGU, 0.9), VURGU, Color("#06140b"), 16)
 	gon.pressed.connect(_gb_gonder.bind(gon))
@@ -1366,7 +1378,8 @@ func _gb_sayfa() -> Control:
 		for x in _gb_liste.slice(0, 20):
 			var tur_ad: String = {"bug": "Hata", "suggestion": "Öneri"}.get(String(x.get("type", "")), "Diğer")
 			var tarih := Time.get_datetime_string_from_unix_time(int(float(x.get("ts", 0)) / 1000.0) + 3 * 3600).replace("T", " ").substr(0, 16)
-			var l := _e("%s · %s\n%s" % [tur_ad, tarih, String(x.get("text", ""))], 14, METIN); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(l)
+			var l := _e("%s · %s · %s\n%s" % [tur_ad, tarih, "Yanıtlandı" if x.get("adminReply") else ("İncelendi" if x.get("status") == "reviewed" else "Bekliyor"), String(x.get("text", ""))], 14, METIN); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(l)
+			if x.get("photo") or x.get("video"): gk.add_child(_e(" · ".join([["photo", "Fotoğraf"], ["video", "Video"]].filter(func(z): return x.get(z[0])).map(func(z): return z[1])) + " eklendi", 13, SOLUK))
 			var y = x.get("adminReply")
 			if y is Dictionary and String(y.get("text", "")) != "":
 				var yl := _e("Yönetici: " + String(y.text), 14, VURGU); yl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gk.add_child(yl)
@@ -1380,12 +1393,13 @@ func _gb_yukle():
 
 func _gb_gonder(b: Button):
 	var m := _gb_metin.strip_edges()
-	if m.length() < 3:
-		b.text = "Önce mesajını yaz"; return
+	if ek.gb_yuk > 0: b.text = "Dosya yükleniyor, bitince gönder"; return
+	if m.length() < 3 and ek.gb_ek.is_empty():
+		b.text = "Bir mesaj yaz ya da fotoğraf/video ekle"; return
 	b.disabled = true; b.text = "Gönderiliyor…"
-	var ok: bool = await veri.geri_bildirim_gonder(_gb_tur, m)
+	var ok: bool = await veri.geri_bildirim_gonder(_gb_tur, m, ek.gb_ek)
 	if ok:
-		_gb_metin = ""; _gb_liste = null
+		_gb_metin = ""; _gb_liste = null; ek.gb_ek = {}
 		_ac("geribildirim")
 	else:
 		b.disabled = false; b.text = "Gönderilemedi · bağlantıyı kontrol edip yeniden dene"

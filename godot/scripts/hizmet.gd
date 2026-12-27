@@ -45,7 +45,7 @@ func basla():
 	_aktif_yaz(true); _aktif_t = 20.0; _duyuru_t = 4.0
 	takim_secim_kontrol()
 	await get_tree().create_timer(2.0).timeout
-	await gunluk_odul(); gorev_bildir()
+	await gunluk_odul(); gorev_bildir(); yarim_maclar()
 	if ana.menu: ana.menu.ek.gb_yanit()
 	var v = await veri._oku("sahaSurumNotlari")
 	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
@@ -378,3 +378,21 @@ func kayit(mod: String, tur: String, baslik: String, ayr := {}):
 func cihaz_id() -> String:
 	var c := String(ayarlar.al("cihazId", "")); if c == "": c = "g" + str(randi()) + str(randi() % 1000); ayarlar.yaz("cihazId", c)
 	return c
+
+# ── YARIDA KALAN LİG MAÇI (sahaYarimMaclariGecersizSay): takımımın canlı görünen ama 3 dakikadır veri gelmeyen maçı geçersiz sayılır ──
+var _yarim_d := {}
+func yarim_maclar():
+	var bt := String(veri.kayit.get("takimId", "")); if bt == "" or ana.oyun_acik: return
+	await veri.fikstur_tazele(); var n := 0
+	for id in veri.fikstur:
+		var x = veri.fikstur[id]; if not (x is Dictionary) or not x.get("isLive", false) or x.get("played", false) or _yarim_d.has(id): continue
+		if String(x.get("homeId", "")) != bt and String(x.get("awayId", "")) != bt: continue
+		if x.get("sahaOynayan") and String(x.sahaOynayan) != veri.profil: continue
+		var ts := maxf(float(x.get("sahaCanliTs", 0) if x.get("sahaCanliTs") else 0), float(x.get("ballTs", 0) if x.get("ballTs") else 0)); if ts > 0.0 and veri.simdi_ms() - ts < 180000.0: continue
+		if ana.lig_fk != null and String(ana.lig_fk.matchId) == id: continue
+		_yarim_d[id] = 1; n += 1; await mac_gecersiz(id)
+	if n > 0: bildir("Yarıda kalan maç geçersiz sayıldı"); await veri.fikstur_tazele(); if ana.menu and not ana.oyun_acik: ana.menu.tazele()
+func mac_gecersiz(id: String):   # macGecersizSay
+	var y := "sahaVeri/leagues/%s/matches/%s" % [veri.lig_id, id]; veri._yaz(y + "/sahaTerkTs", int(veri.simdi_ms()))
+	await veri._yaz(y, {"isLive": false, "played": false, "sahaMode": false, "homeGoals": 0, "awayGoals": 0, "minute": 0, "events": null, "sahaStats": null}, HTTPClient.METHOD_PATCH)
+	veri._yaz(y + "/tabela", null, HTTPClient.METHOD_DELETE); veri._yaz("paylasilan/canliMaclar/" + id, null, HTTPClient.METHOD_DELETE)

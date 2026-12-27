@@ -77,8 +77,11 @@ func _yanit_al(v):
 	if not (v is Dictionary): return
 	for u in v:
 		ana.canli.sil("sahaArkYanit/%s/%s" % [ben(), u])
-		if v[u] is Dictionary and v[u].get("kabul", false): _ark_yerel(u); ad_[u] = String(v[u].get("ad", ad_.get(u, "Oyuncu"))); ana._bildir("%s arkadaşlık isteğini kabul etti" % ad_[u])
+		if v[u] is Dictionary and v[u].get("kabul", false): _ark_yerel(u); ad_[u] = String(v[u].get("ad", ad_.get(u, "Oyuncu"))); _mac_sonra("%s arkadaşlık isteğini kabul etti" % ad_[u])
 	_yay()
+func _mac_sonra(t: String):   # maçtayken bildirim maçtan sonraya kalır
+	while ana.oyun_acik: await get_tree().create_timer(2.0).timeout
+	ana._bildir(t)
 func _ark_yerel(u: String):
 	var a = veri.kayit.get("arkadaslar", {}); a = a if a is Dictionary else {}; a[u] = true; veri.kayit["arkadaslar"] = a
 	var g = veri.kayit.get("arkIstekGiden", {}); if g is Dictionary: g.erase(u)
@@ -131,9 +134,10 @@ func davet_yanit(evet: bool):
 	else:
 		var h: String = await ana.oda_gir(d.oda)
 		ana.menu._ac("arkadas"); ana._bildir(h if h != "" else "Odaya girdin")
+const LINK := "https://azataslan065-png.github.io/saha/test/saha.html?%s=%s"   # tarayıcıda SAHA doğrudan odaya / turnuvaya girer (davetLinkIsle)
 func paylas(tur: String, kod: String):
-	var m := ("SAHA mini turnuvama katıl! Turnuva: " if tur == "turnuva" else "SAHA'da benimle maç yap! Oda: ") + kod
-	DisplayServer.clipboard_set(m); OS.shell_open("https://wa.me/?text=" + m.uri_encode()); ana._bildir("Davet metni kopyalandı")
+	var m := ("SAHA mini turnuvama katıl! Turnuva: " if tur == "turnuva" else "SAHA'da benimle maç yap! Oda: ") + kod + " " + LINK % [tur, kod.uri_encode()]
+	DisplayServer.clipboard_set(m); OS.shell_open("https://wa.me/?text=" + m.uri_encode()); ana._bildir("Bağlantı kopyalandı")
 
 # Bildirim şeridi (#davetSerit mavi, #arkIstekSerit yeşil): maçtayken gizli, menüye dönünce çıkar
 func _serit_ciz():

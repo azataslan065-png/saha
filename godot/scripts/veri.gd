@@ -1179,13 +1179,14 @@ func yorgunluk_yaz(liste: Array):
 # ───────── GERİ BİLDİRİM (adım 11b; saha.html sahaSorunBildir / sahaGbDinle) ─────────
 # Puan Tablosu'nun geri bildirim yoluna yazılır (admin panelindeki "Geri bildirimler" listesinde görünür); yönetici yanıtı adminReply.
 const SURUM := "Godot deneme"
-func geri_bildirim_gonder(tur: String, metin: String) -> bool:
+func geri_bildirim_gonder(tur: String, metin: String, ekler := {}) -> bool:
 	if durum == "ornek" or lig_id == "" or not await _oturum(): return false
 	var v := {"type": tur, "text": metin.substr(0, 1500), "ts": simdi_ms(), "status": "pending", "user": ad if ad != "" else "SAHA kullanıcısı",
 		"uid": profil, "kaynak": "SAHA", "surum": SURUM,
 		"teshis": {"surum": SURUM, "cihaz": "%s %s · Godot %s" % [OS.get_name(), OS.get_model_name(), Engine.get_version_info().string],
 			"ekran": "%dx%d" % [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], "lig": lig_id, "uid": profil,
 			"takim": String(kayit.get("takimId", "")) if kayit is Dictionary else ""}}
+	v.merge(ekler)
 	return await _yaz("sahaVeri/leagues/%s/feedback/fb%d%s" % [lig_id, int(simdi_ms()), str(randi() % 100000)], v)
 
 func geri_bildirimlerim() -> Array:
@@ -1359,3 +1360,16 @@ func sablon_yaz(n: int, ad_: String) -> bool:
 		elif S is Dictionary: y = S.duplicate()
 		y[str(n)] = v; kayit["kadroSablon"] = y
 	return ok
+
+# DOSYA YÜKLEME (ortak.js SahaMedya): medya kapısı; dönen: adres ya da "" (son_yukleme_hata)
+const MEDYA_KAPI := "https://lig-medya.azataslan065.workers.dev"
+var son_yukleme_hata := ""
+func dosya_yukle(b: PackedByteArray, klasor: String, uzanti: String, mime: String) -> String:
+	son_yukleme_hata = ""
+	if not await _oturum(): son_yukleme_hata = "oturum yok"; return ""
+	var h := HTTPRequest.new(); h.timeout = 240.0; add_child(h); var yol := "%s%s/%d_%s.%s" % [ONEK, klasor, int(simdi_ms()), Crypto.new().generate_random_bytes(3).hex_encode(), uzanti]
+	if h.request_raw(MEDYA_KAPI + "/yukle", ["Authorization: Bearer " + _id_token, "Content-Type: " + mime, "X-Yol: " + yol.trim_prefix("/")], HTTPClient.METHOD_POST, b) != OK: h.queue_free(); son_yukleme_hata = "bağlantı hatası"; return ""
+	var r = await h.request_completed; h.queue_free(); var j = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8())
+	if r[0] == HTTPRequest.RESULT_SUCCESS and int(r[1]) / 100 == 2 and j is Dictionary and j.get("url"): return String(j.url)
+	son_yukleme_hata = String(j.get("hata", j.get("message", ""))) if j is Dictionary else ""; if son_yukleme_hata == "": son_yukleme_hata = "HTTP %d" % r[1]
+	return ""
