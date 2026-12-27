@@ -247,7 +247,7 @@ var _ark: TextureRect
 var _ark_perde: TextureRect
 # Yöneticinin görseli koyu perdeyle, oyunun kendi menü teması (assets/arayuz/menu.jpg) hafif perdeyle gösterilir
 func _ark_koy(t: Texture2D):
-	_ark.texture = t if t != null else load("res://assets/arayuz/menu.jpg"); _ark.visible = true; _ark_perde.modulate.a = 1.0 if t != null else 0.35
+	_ark.texture = t if t != null else load("res://assets/arayuz/menu.jpg"); _ark.visible = true; _ark_perde.modulate.a = 1.0 if t != null else 0.32
 func _gorsel_uygula(logo: TextureRect):
 	_ark_koy(veri.gorsel_onbellek("oyunArkaplan"))
 	var l: Texture2D = veri.gorsel_onbellek("logo"); if l != null: logo.texture = l
