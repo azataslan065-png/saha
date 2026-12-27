@@ -1149,7 +1149,7 @@ func _ayarlar() -> Control:
 	var kb := Button.new(); kb.text = "Konsol kolu ayarları"; kb.custom_minimum_size = Vector2(0, 42)
 	_dugme(kb, YUZEY2, Color(1, 1, 1, 0.18), METIN, 15); kb.pressed.connect(func(): _ac("kol"))
 	dok_k.add_child(kb)
-	ek.klavye(sol)
+	if not OS.has_feature("mobile"): ek.klavye(sol)   # telefonda gösterilmez (kökte de yalnız fare/klavyeli cihazda)
 	var gor_k := _ayar_kart("Görüntü", sag)
 	gor_k.add_child(_dongu("Hava", "Görüntü ve oynanış: yağmurda top kayar, karda yavaşlar, siste uzun pas zorlaşır", "hava", [["gunduz", "Gündüz"], ["aksam", "Akşam üstü"], ["gece", "Gece"], ["sisli", "Sisli"], ["yagmur", "Yağmurlu"], ["kar", "Karlı"]], "gece"))
 	gor_k.add_child(_ac_kapa("Hava değişimi", "Bazı maçlarda hava maç içinde yavaş yavaş değişir; spiker önceden haber verir", "havaDegisim", true))

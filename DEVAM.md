@@ -37,16 +37,13 @@ APK: godot/ main'e alınınca "Godot deneme APK" iş akışı derler (sürüm et
 ## Şu an
 2026-12-24: 1-13c bitti, deneme APK'sı (com.azat.sahagodot, sabit deneme imzası) gönderildi. Kalan: adım 14 — KULLANICI ONAYI gerekir.
 Yayına geçiş (onaydan sonra): project.godot config/kanal="kok" (veritabanı öneki "" olur), export_presets paket adı = android/app'teki asıl SAHA paketi, asıl imza (.github/apk/anahtar.js), sürüm kodu 1000+N, release "apk" + surum.json zorunlu; saha.html APK işi (apk.yml) durdurulur.
-EKSİKLER (27 Ara denetimi; "eksik kalmadı" notu YANLIŞTI). Yol: /tmp/kok.html = kök saha.html; metin karşılaştırma + kökü Chrome'da açıp yan yana bakma.
-- [~] Giriş: Google (googleDonus/<kod> ile, veri.gd'de yazıldı, giris.gd arayüzü YAZILACAK), geçici şifre, eski hesap taşıma, beni hatırla, göz, profil fotoğrafı, şifre değiştir, hesabı unut
-- [~] Kimlik belgesi 1 saatte bitiyordu: yenileme veri.gd/canli.gd'de yazıldı, denenmedi
-- [ ] zorunlu güncelleme (globalConfig/minSurum) + Uygulama Merkezi
-- [ ] hesap hareketleri, sezon ödülleri · rakibi incele, açık maçlar · transferde karşılaştır · renk arama motoru
-- [ ] hızlı mesaj, davet bağlantısı · maç özeti ve VAR kaydını izleme/indirme · canlı maç izleme
-- [ ] kol: canlı test, çubuk algılama, ölü bölge, titreşim · klavye tuş atama · konuşma hızı · forma renkleri
-- [ ] teşhis paneli, geri bildirim yanıtı, pil/bağlantı uyarıları
-- Gemini onayı ŞART (AZAT 27 Ara): repo ortak-oyun dal wip/saha-denetim, cevaplar saha/cevap/*.md; yazışmaları sohbette göster.
-- Oyuncu modeli (AZAT sordu): Model Üretme modelleri (ortak-oyun wip/futbol futbolcu0-7.glb) daha iyi; geçiş için AZAT onayı BEKLENİYOR.
+EKSİKLER (27 Ara denetimi): giriş, modeller, menü ve maç eksikleri TAŞINDI. Yeni dosyalar: menu_ek.gd, menu_kol.gd, kol_menu.gd, renk_motoru.gd, uyari.gd, ag_ekran.gd, mac_veri.gd, baglam.gd.
+- mac_veri.gd: OYIST, ısı/şut haritası, olay kaydı, sahaHavuzIstatYaz (maç sayısı, puan, sarı birikimi, ceza, sakatlık), özet + VAR kaydı (saha.html ozetCoz ile açıldı: /tmp/ozetkok.py, /tmp/gt/ozet_dogrula.js), maç sonu arka plan oynatma.
+- Sınama: --lig-gir + --mv-test (iki cihaz), --kol-test, --no-test, --ek=<ekran>, --son-test, --ag-ekran-test, --klip-test.
+- KÖKTE BİLEREK OLMAYAN: leagues/{lig}/maintenance (yok sayılır), sw-* gizli düğmeler, mod 'iki' (yalnız online).
+- İzleyici sayfaları (?izle=1, ?ozet=1, ?var=) Puan Tablosu çerçevesinde açılır; canlı Godot'ya geçse de web'de saha.html kalmalı.
+- Gemini denetimi: 1. tur RET (4 bölüm), 2. tur saha/cevap/*-tur2.md; paket: araclar/gemini/. ONAY gelmeden "tamam" denmez.
+- Yönetici özel görünümü olan oyuncular eski modelle kalır (ayarlar o ağ üzerinde hesaplanıyor).
 Adım 16: özel oyuncu görünümü (ozel.gd, ozel_deform.gd), video okuma/yazma (medya.gd: Android'de MediaMetadataRetriever/MediaCodec, bilgisayarda ffmpeg), gol klibi (klip.gd), bant gol animasyonu (led_gol.gd), Arkadaş (arkadas.gd, arkadas_sayfa.gd), rövanş. Sanal Android sınaması: godot-sinama.yml (araclar/sinama.txt sayısını artırıp gönder), sonuç release godot-sinama/sinama.tgz.
 Adım 15 (25 Ara): açılış videosu (acilis.tscn), SAHA simgesi, giriş→menü parlaması, kaydırma (--kaydir-test), tünel/kulübe +z (kamera tarafı), tekrar geçişi (scripts/gecis.gd, 6 tasarım, --gecis=N; AZAT 5'i seçti: PES 2019 havasında altıgen süpürme, TIP=5; logo ve yazı YOK), Tekrarı Geç, top toplayıcılar, üç bölmeli VAR yayını, çevrimiçi maç öncesi + törenler, maça geri dönüş (--geri-don; iki örnekte XDG_DATA_HOME ayrı olmalı).
 Görüntü testi: mesa-vulkan-drivers (lavapipe) ile `--rendering-method mobile` telefonla aynı renkleri verir; gl_compatibility renkleri yanıltır.

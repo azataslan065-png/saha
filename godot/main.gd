@@ -612,7 +612,7 @@ func _ek_test(n: String):   # menü ekleri (menu_ek.gd) ekran testi
 		"karar": veri.kayit["supheliKarar"] = {"q": {"ts": t, "baslik": "Maç sonucu geri alındı", "metin": "Şüpheli skor incelendi; kazanç geri alındı.", "tutar": 500}}; menu.ek.bildirimler()
 		"serit": veri.durum = "cevrimdisi"; veri.kayit["askida"] = {"bitis": t + g, "not": "Bağlantıyı bilerek kesme"}; menu.ek.serit(menu._durum_k)
 		"kol": menu._ac("kol")
-		"ayar": menu._ayar_y = int(get_meta("ayar_y", 900)); menu._ac("ayarlar")
+		"ayar": menu._ayar_y = int(get_meta("ayar_y", 3300)); menu._ac("ayarlar")
 		"al": menu._alt = "transfer"; menu._tr_alt = "al"; menu._ac("takim")
 
 func _kol_test():   # kolla menü gezinme, tuş atama, maçta hareket ve duraklatma (sahte kol)
@@ -1536,6 +1536,8 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 				else: ag_ek.gonder(5); if yedekler[-1].size() > 0: konuk_degisim(dep[8], yedekler[-1][0]))
 			get_tree().create_timer(19.0).timeout.connect(func(): if ag_rol == "host": _duraklat())
 			get_tree().create_timer(23.0).timeout.connect(func(): print("AG sure duraklıyken %.1f" % sure); if ag_rol == "host": _devam(); await get_tree().create_timer(6.0).timeout; _sut(ev[9], 0.6, Vector3.RIGHT); _olay("goal", ev[9]); skor[0] += 1; await get_tree().create_timer(6.0).timeout; devre = 2; sure = 2.0 * HALF - 2.0; durum = "oyun")
+		if a == "--ag-ekran-test":   # hızlı mesaj ve "rakip duraklattı" ekranı (yalnız görünüm)
+			get_tree().create_timer(4.0).timeout.connect(func(): ag_ek.kod = "x"; ag_ek.ben = "host"; ag_ek._ciz(); ag_ek.balon(0, false); ag_ek.balon(5, true); ag_ek.menu(); await get_tree().create_timer(1.5).timeout; ag_ek.menu(); ag_ek.d = {"konuk": {"aktif": true, "ad": "Fehim"}}; ag_ek._uygula())
 		if a == "--son-test":   # maç sonu ekranı: gol, kart, ardından bitiş
 			get_tree().create_timer(9.0).timeout.connect(func(): _olay("yellow", dep[4]); skor[0] += 1; _klip_ekle(1, "Ateş"); _olay("goal", ev[9], {"player2": String(ev[6].ad)}); await get_tree().create_timer(5.5).timeout; devre = 2; sure = 2.0 * HALF - 2.0; durum = "oyun")
 		if a == "--ag-son": get_tree().create_timer(14.0).timeout.connect(func(): devre = 2; sure = 2.0 * HALF - 3.0; durum = "oyun")
