@@ -70,6 +70,7 @@ void vertex(){ yer = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nd = NORMAL; }
 void fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup;
 %s }""" % [", unshaded" if isik else "", "	ALBEDO = c * guc;" if isik else """	vec3 an = abs(nd); vec2 u = an.y > 0.6 ? yer.xz : (an.x > an.z ? yer.zy : yer.xy); vec4 b = texture(beton, u * 0.30); vec4 b2 = texture(beton, u * 0.043);
 	float yk = clamp(fwidth(u.x) * 6.0, 0.0, 1.0); float acik = clamp((c.r + c.g + c.b) * 1.2, 0.0, 1.0);
+	float dv = (1.0 - smoothstep(0.0, 2.6, yer.y)) * (1.0 - step(0.6, an.y)); c *= mix(1.0, 0.55 + 0.25 * b2.r, dv); c *= mix(1.0, 0.55, dv * step(0.985, fract((an.x > an.z ? yer.z : yer.x) / 3.0)));   // alt duvar: kir ve derzler
 	c = min(c, vec3(0.42, 0.43, 0.45)) * 0.9 + max(c - vec3(0.42), vec3(0.0)) * 0.15; ALBEDO = c * mix(1.0, (0.55 + 0.9 * b.r) * (0.70 + 0.6 * b2.r), 0.85); ROUGHNESS = clamp(0.45 + b.a * 0.55, 0.0, 1.0); SPECULAR = 0.4;
 	vec3 t = an.y > 0.6 ? vec3(1, 0, 0) : (an.x > an.z ? vec3(0, 0, 1) : vec3(1, 0, 0)); vec3 y = an.y > 0.6 ? vec3(0, 0, 1) : vec3(0, 1, 0); vec2 n = (b.gb * 2.0 - 1.0) * 0.7 * (1.0 - yk);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(t * n.x + y * n.y, 0.0)).xyz);"""]
@@ -100,8 +101,21 @@ func kur(ad: String):
 			var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.vertex_color_is_srgb = true; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.cull_mode = BaseMaterial3D.CULL_DISABLED; cm.roughness = 0.2; m = cm
 		else: m = isik_mat if k == "isik" else duz_mat
 		ag.set_surface_override_material(i, m)
-	_figurler(am); isik_guc(_isik[0], _isik[1])
+	_kale_arkasi(); _figurler(am); isik_guc(_isik[0], _isik[1])
 	renk(_r[0], _r[1], _r[2], _r[3])
+
+# Kale arkası: panolar iki yanda bitiyordu, arada düz duvar kalıyordu; ağın arkasına aynı LED panodan
+var _ka := []
+func _kale_arkasi():
+	for x in _ka: x.queue_free()
+	_ka = []
+	var lm: ShaderMaterial = led_mat[0] if led_mat.size() > 0 else null
+	for m in led_mat: if m.get_shader_parameter("satir") == 1.0: lm = m
+	if lm == null: return
+	for sx in [-1.0, 1.0]:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2(16.0 if sx < 0 else 20.0, 0)); st.set_normal(Vector3(-sx, 0, 0)); st.add_vertex(Vector3(sx * (56.35 if v[1] > 0 else 56.22), 0.08 + 0.91 * v[1], sx * (v[0] - 0.5) * 9.1))
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = lm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _ka.append(mi)
 
 # Taraftar figürleri: her sırada ~0,8 m arayla ayakta/oturan kişi; statı 8 dilime böler (görünmeyen dilim çizilmez). Düşük kalitede yalnız doku.
 var figur_acik := true
@@ -145,7 +159,7 @@ func _figurler(am: ArrayMesh):
 					if posmod(kl, 28) < 2 or rs.randf() > 0.94: continue   # merdiven boşluğu, boş koltuk
 					var p := p0.lerp(p1, ((kl + 0.5 + (0.5 if r % 2 == 1 else 0.0) + rs.randf_range(-0.22, 0.22)) / 788.0 * 10000.0 - us[j]) / float(us[j + 1] - us[j])); p += Vector3(rs.randf_range(-0.04, 0.04), 0, rs.randf_range(-0.04, 0.04))
 					var o := rs.randf_range(0.90, 1.04)
-					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis().scaled(Vector3(o, o, o)), p), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())])
+					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis().scaled(Vector3(o, o, o)), p), Color(rs.randf(), rs.randf(), 0.98 if ad.contains("alt") and r >= n - 2 else rs.randf(), rs.randf())])   # LED bandının altındaki iki sıra oturur
 	var kisi := _kisi_mesh()
 	for l in D:
 		if l.is_empty(): continue
@@ -197,7 +211,21 @@ func _atlas_ciz():
 	var gz := ColorRect.new(); gz.color = Color.BLACK; gz.position = Vector2(0, 192); gz.size = Vector2(2048, 96); atlas_vp.add_child(gz)
 	for i in 4:
 		var gy := T.yazi("GOOOL!", 76, Color.WHITE, T.Y9); gy.position = Vector2(i * 512, 192); gy.size = Vector2(512, 96); gy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; gy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; atlas_vp.add_child(gy)
-	atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; _atlas_mip()
+
+# Görüntü alanı dokusunun küçültülmüş katmanları olmadığından uzaktaki pano yazıları kare kare titriyordu: çizilen atlas mip'li dokuya kopyalanır
+var _mip_no := 0
+func _atlas_mip():
+	_mip_no += 1; var no := _mip_no
+	for m in led_mat: m.set_shader_parameter("atlas", atlas_vp.get_texture())
+	if not is_inside_tree() or DisplayServer.get_name() == "headless": return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if no != _mip_no or not _vid.is_empty(): return   # video reklamda canlı doku kalır
+	var im := atlas_vp.get_texture().get_image()
+	if im == null or im.is_empty(): return
+	im.generate_mipmaps(); var t := ImageTexture.create_from_image(im)
+	for m in led_mat: m.set_shader_parameter("atlas", t)
 
 static func T_yazi(z: Color) -> Color: return Color("#10161d") if z.get_luminance() > 0.45 else Color.WHITE
 
@@ -258,6 +286,7 @@ func _bayraklar():
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 10; b.mesh = pm
 		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("faz", i * 1.7); b.material_override = m; add_child(b)
+		if not kose and absf(p.x) > 60.0: b.rotation.y = PI / 2; b.position = p + Vector3(0, cy.height - pm.size.y / 2, -pm.size.x / 2)
 		if kose: m.set_shader_parameter("c1", Color("#d8443a")); m.set_shader_parameter("c2", Color.WHITE)
 		else: _bayrak.append(b)
 

@@ -4339,8 +4339,10 @@ func _yagis_kur(tur: String, acik: bool):
 	if tur == "yagmur":
 		p.amount = 2200 if dusuk else 5200
 		p.lifetime = 1.35; p.initial_velocity_min = 20.0; p.initial_velocity_max = 28.0; p.spread = 4.0
-		var b := BoxMesh.new(); b.size = Vector3(0.011, 0.5, 0.011); p.mesh = b
-		m.albedo_color = Color(0.72, 0.78, 0.85, 0.3)
+		var b := QuadMesh.new(); b.size = Vector2(0.022, 0.62); p.mesh = b; p.amount = int(p.amount * 1.7)
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 5.0; m.distance_fade_max_distance = 16.0
+		var yg := Gradient.new(); yg.offsets = PackedFloat32Array([0.0, 0.35, 0.8, 1.0]); yg.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.5), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); var yt := GradientTexture2D.new(); yt.gradient = yg; yt.fill_from = Vector2(0, 0); yt.fill_to = Vector2(0, 1); yt.width = 4; yt.height = 64
+		m.albedo_texture = yt; m.albedo_color = Color(0.72, 0.78, 0.85, 0.3)
 	else:
 		p.amount = 4000 if dusuk else 11000
 		p.lifetime = 12.0; p.initial_velocity_min = 1.6; p.initial_velocity_max = 3.4; p.spread = 18.0

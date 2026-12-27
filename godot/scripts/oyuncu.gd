@@ -103,6 +103,10 @@ static func ten_malzeme(t: int) -> ShaderMaterial:
 	if _ten.has(t): return _ten[t]
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/ten.gdshader"); m.set_shader_parameter("doku", load("res://assets/futbolcu/ten%d.jpg" % t)); m.set_shader_parameter("gozenek", load("res://assets/goruntu/beton.png")); _ten[t] = m; return m
 const KRAMPON := [Color(0.05, 0.05, 0.06), Color(0.9, 0.9, 0.92), Color(0.95, 0.32, 0.08), Color(0.72, 0.95, 0.12), Color(0.06, 0.06, 0.07), Color(0.10, 0.55, 0.95), Color(0.95, 0.18, 0.40)]
+static var _sac := {}
+static func sac_malzeme(t: int, orj) -> Material:   # parıltısız saç, yumuşak kesilen uçlar
+	if not _sac.has(t): var m: StandardMaterial3D = orj.duplicate(); m.metallic_specular = 0.12; m.roughness = 0.9; m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE; m.alpha_antialiasing_edge = 0.35; _sac[t] = m
+	return _sac[t]
 static var _krm := {}
 static func krampon_malzeme(i: int, orj) -> Material:
 	i = i % KRAMPON.size()
@@ -124,6 +128,7 @@ func _model_kur(sahne: PackedScene, renkler: Dictionary):
 		if tip >= 0 and ad == "Forma": _forma = forma_malzeme(tip); mi.set_surface_override_material(0, _forma)
 		elif tip >= 0 and ad == "Eldiven": mi.visible = mevki == "K"
 		elif tip >= 0 and ad == "Ten": mi.set_surface_override_material(0, ten_malzeme(tip))
+		elif tip >= 0 and ad == "Sac": mi.set_surface_override_material(0, sac_malzeme(tip, mi.get_active_material(0)))
 		elif tip >= 0 and ad == "Krampon": mi.set_surface_override_material(0, krampon_malzeme(no * 5 + (3 if takim > 0 else 0), mi.get_active_material(0)))
 		elif renkler.has(ad):
 			mi.set_surface_override_material(0, renkler[ad])

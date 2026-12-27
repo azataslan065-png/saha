@@ -4,7 +4,7 @@ extends Node3D
 const HV := {   # gok, parl: gökyüzü çarpanı, ort: çevre ışığı, gun: ana ışık, yuk/az: ışığın yönü (derece), proj: projektör, poz: pozlama
 	"gunduz": {"gok": "gunduz", "az_g": 214.0, "parl": Color(1.0, 1.0, 1.0), "ort": 1.0, "gun": 2.0, "renk": Color(1.0, 0.945, 0.86), "yuk": 48.0, "az": 55.0, "sis": 0.0009, "proj": 0.0, "poz": 0.98, "dolgu": 0.0, "trb": 0.85},
 	"aksam": {"gok": "aksam", "az_g": 219.0, "parl": Color(0.20, 0.165, 0.17), "ort": 1.0, "gun": 1.45, "renk": Color(1.0, 0.80, 0.60), "yuk": 33.0, "az": 40.0, "sis": 0.0016, "proj": 0.7, "poz": 1.05, "dolgu": 0.55, "trb": 0.62},
-	"gece": {"gok": "gece", "az_g": 216.0, "parl": Color(0.10, 0.11, 0.15), "ort": 1.0, "gun": 1.55, "renk": Color(0.93, 0.97, 1.0), "yuk": 52.0, "az": 60.0, "sis": 0.0010, "proj": 1.0, "poz": 1.05, "dolgu": 0.85, "trb": 0.5},
+	"gece": {"gok": "gece", "az_g": 216.0, "parl": Color(0.030, 0.036, 0.055), "ort": 1.0, "gun": 1.55, "renk": Color(0.93, 0.97, 1.0), "yuk": 52.0, "az": 60.0, "sis": 0.0010, "proj": 1.0, "poz": 1.05, "dolgu": 0.85, "trb": 0.68},
 	"sisli": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.55, 0.56, 0.55), "ort": 1.15, "gun": 0.55, "renk": Color(1.0, 0.98, 0.95), "yuk": 50.0, "az": 55.0, "sis": 0.011, "proj": 0.45, "poz": 1.0, "dolgu": 0.25, "trb": 0.8},
 	"yagmur": {"gok": "yagmur", "az_g": 169.0, "parl": Color(0.26, 0.28, 0.32), "ort": 1.2, "gun": 0.75, "renk": Color(0.90, 0.95, 1.0), "yuk": 55.0, "az": 60.0, "sis": 0.0022, "proj": 0.9, "poz": 1.12, "dolgu": 0.55, "trb": 0.62},
 	"kar": {"gok": "kapali", "az_g": 213.0, "parl": Color(0.48, 0.51, 0.56), "ort": 1.0, "gun": 0.70, "renk": Color(0.96, 0.98, 1.0), "yuk": 48.0, "az": 55.0, "sis": 0.0040, "proj": 0.6, "poz": 0.85, "dolgu": 0.35, "trb": 0.8},
@@ -26,7 +26,7 @@ func kur(a, gun: DirectionalLight3D) -> Environment:
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.25; env.fog_aerial_perspective = 0.35
 	dolgu = DirectionalLight3D.new(); dolgu.shadow_enabled = false; dolgu.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(dolgu); gunes.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	golge = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-	var p := PlaneMesh.new(); p.size = Vector2(8.4, 8.4); mm.mesh = p; mm.instance_count = 32; golge.multimesh = mm; golge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p := PlaneMesh.new(); p.size = Vector2(6.0, 6.0); mm.mesh = p; mm.instance_count = 120; golge.multimesh = mm; golge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	golge_mat = ShaderMaterial.new(); golge_mat.shader = preload("res://scripts/yer_golge.gdshader"); golge_mat.render_priority = 1; golge.material_override = golge_mat; golge.custom_aabb = AABB(Vector3(-80, -1, -60), Vector3(160, 3, 120)); add_child(golge)
 	return env
 
@@ -47,7 +47,7 @@ func hava(e: String, y: String, s: float):
 	# projektörlü havada saha ve tribünden dönen ışık: gökyüzü tek başına yetmez
 	env.ambient_light_color = Color(0.62, 0.70, 0.74); env.ambient_light_sky_contribution = 1.0 - 0.72 * proj
 	env.fog_enabled = true; env.fog_density = f.call("sis"); var pc: Color = E.parl.lerp(Y.parl, s); env.fog_light_color = Color(0.62, 0.70, 0.80) * (0.25 + pc.get_luminance() * 0.9); env.fog_light_energy = 0.9
-	golge_mat.set_shader_parameter("projektor", proj); gunes.shadow_opacity = 1.0 - 0.25 * proj
+	golge_mat.set_shader_parameter("projektor", proj); golge_mat.set_shader_parameter("ana_yon", Vector2(gy.x, gy.z).normalized()); gunes.shadow_opacity = 1.0 - 0.25 * proj
 	if ana.stadyum: ana.stadyum.isik_guc(lerpf(0.55, 1.9, proj), lerpf(E.trb, Y.trb, s))
 
 func kalite(k: String):
@@ -60,13 +60,28 @@ func kalite(k: String):
 	elif not u: we.compositor = null
 	golge.visible = k != "dusuk" or true
 
+var _isk := {}   # oyuncu modeli → [iskelet, sol ayak, sağ ayak]
 func adim():
-	var i := 0; var mm := golge.multimesh; var L: Array = ana.oyuncular
-	for g in [L, [ana.hakem] if ana.hakem != null else [], ana.yan_hakemler]:
+	var i := 0; var mm := golge.multimesh; var kam := get_viewport().get_camera_3d(); var ky: Vector3 = kam.global_position if kam else Vector3.ZERO
+	for g in [ana.oyuncular, [ana.hakem] if ana.hakem != null else [], ana.yan_hakemler]:
 		for o in g:
-			if i >= 32 or o == null or not is_instance_valid(o): continue
-			var ac: bool = o.visible and not (("dis" in o) and o.dis and o.position.y < -1.0)
-			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(o.position.x, 0.012, o.position.z))); mm.set_instance_custom_data(i, Color((1.0 - clampf(o.position.y * 0.8, 0.0, 0.7)) if ac else 0.0, 0, 0)); i += 1
+			if o == null or not is_instance_valid(o) or i > 100: continue
+			if not o.visible or (("dis" in o) and o.dis and o.position.y < -1.0): continue
+			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(o.position.x, 0.012, o.position.z))); mm.set_instance_custom_data(i, Color(1.0 - clampf(o.position.y * 0.8, 0.0, 0.7), 0, 0)); i += 1
+			if o.model == null or q == "dusuk" or o.position.distance_squared_to(ky) > 4200.0: continue
+			var s = _isk.get(o.model)
+			if s == null:
+				if _isk.size() > 80: _isk.clear()
+				var sk: Skeleton3D = o.model.find_children("*", "Skeleton3D", true, false)[0]; s = [sk, sk.find_bone("LeftToeBase"), sk.find_bone("RightToeBase"), sk.find_bone("LeftFoot"), sk.find_bone("RightFoot")]; _isk[o.model] = s
+			for a in 2:
+				var u: Vector3 = s[0].global_transform * s[0].get_bone_global_pose(s[1 + a]).origin; var t: Vector3 = s[0].global_transform * s[0].get_bone_global_pose(s[3 + a]).origin
+				var yk := clampf(1.0 - (minf(u.y, t.y - 0.07) - 0.02) / 0.16, 0.0, 1.0)
+				if yk <= 0.01: continue
+				var yn := Vector3(u.x - t.x, 0, u.z - t.z); yn = yn.normalized() if yn.length() > 0.02 else Vector3.FORWARD; var or_: Vector3 = (u + t) * 0.5
+				var bs := Basis(Vector3(yn.z, 0, -yn.x) * 0.17, Vector3.UP, yn * 0.34)
+				mm.set_instance_transform(i, Transform3D(bs, Vector3(or_.x, 0.014, or_.z))); mm.set_instance_custom_data(i, Color(0, yk, 0)); i += 1
+	for t in ana.toplayici._L if ana.toplayici else []:
+		if i < 119: mm.set_instance_transform(i, Transform3D(Basis(), Vector3(t.n.position.x, 0.012, t.n.position.z))); mm.set_instance_custom_data(i, Color(1, 0, 0)); i += 1
 	mm.visible_instance_count = i
 
 # ULTRA (Forward+) bir sonraki açılışta user://isleyici.cfg ile seçilir. Güvenlik: oyun Forward+ ile açılınca dosya hemen silinir, 20 sn

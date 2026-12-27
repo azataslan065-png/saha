@@ -14,5 +14,6 @@ void fragment(){
 	vec2 n = (g.gb * 2.0 - 1.0) * 0.22 * (1.0 - yk); NORMAL = normalize(NORMAL + vec3(n, 0.0));
 	ROUGHNESS = mix(0.56, 0.40, ter) + 0.12 * (g.a - 0.5); SPECULAR = 0.42;
 	SSS_STRENGTH = 0.10; BACKLIGHT = t * vec3(0.10, 0.025, 0.015);
-	RIM = 0.18; RIM_TINT = 0.6;
+	RIM = 0.06; RIM_TINT = 0.7;
+	float cv = smoothstep(0.10, 0.42, l); AO = mix(0.62, 1.0, cv); AO_LIGHT_AFFECT = 0.5;
 }
