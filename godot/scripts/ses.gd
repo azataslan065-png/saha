@@ -778,8 +778,9 @@ func _gol_anonsu(ad: String, ek: Dictionary):
 # ── Menü müziği (sahaGorunum/ses/muzikler: sıra ya da karışık; maçta susar) ──
 var _muzik_liste := []
 var _muzik_i := 0
+var bakimda := false
 func muzik_denetle():
-	if macta or (ayarlar != null and not ayarlar.al("muzik", true)) or _ana <= 0.0: muzik_dur(); return
+	if bakimda or macta or (ayarlar != null and not ayarlar.al("muzik", true)) or _ana <= 0.0: muzik_dur(); return
 	if _muzik.playing: return
 	var m = ses_ayar.get("muzikler", {})
 	if not (m is Dictionary) or m.is_empty(): return

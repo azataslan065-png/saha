@@ -171,7 +171,7 @@ class Saha extends Control:   # rakibin dizilişi: çim, çizgiler, oyuncu kartl
 			var p := Vector2(x[0] * s.x, x[1] * s.y); var r := Rect2(p - Vector2(37, 25), Vector2(74, 50)); draw_style_box(T.kutu(Color("#101a17", 0.94), 11, x[4], 0, 0), r)
 			draw_string(T.Y8, r.position + Vector2(8, 18), x[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, x[4]); draw_string(T.Y9, r.position + Vector2(0, 21), x[3], HORIZONTAL_ALIGNMENT_RIGHT, 66, 16, Color.WHITE)
 			draw_string(T.Y7, r.position + Vector2(3, 40), x[5], HORIZONTAL_ALIGNMENT_CENTER, 68, 13, Color.WHITE)
-			if x[6]: draw_circle(r.position + Vector2(70, 4), 7, Color("#e5534b"), true, -1, true)
+			if x[6] != null: draw_circle(r.position + Vector2(70, 4), 7, x[6], true, -1, true)
 func _saha(ilk: Array, dz: String) -> Control:
 	var S := Saha.new(); var Y: Array = m._main.dizilis_yerleri(dz) if m._main else []; var KR: Array = KE.SAHA_SLOT[dz] if KE.SAHA_SLOT.has(dz) else KE.SAHA_SLOT["4-4-2"]
 	var kalan := ilk.duplicate(); var yer := []; yer.resize(11)
@@ -183,7 +183,7 @@ func _saha(ilk: Array, dz: String) -> Control:
 				if tur == 2 or (tur == 0 and x.mevki == k) or (tur == 1 and x.mevki != "" and KE.mevki_grup(x.mevki) == KE.mevki_grup(k)): yer[i] = x; kalan.remove_at(j); break
 	for i in 11:
 		var p: Vector3 = Y[i][2]; var x = yer[i]; var k: String = (x.mevki if x and x.mevki != "" else kod(KR[i])); var ps: PackedStringArray = String(x.ad).split(" ", false) if x else PackedStringArray()
-		S.L.append([clampf(0.5 + p.z / 34.0 * 0.5, 0.1, 0.9), 0.93 if i == 0 else clampf(0.80 - (p.x + 38.0) / 38.0 * 0.68, 0.08, 0.82), k, str(x.guc) if x and x.guc >= 0 else "–", T.GRUP[KE.mevki_grup(k)], ps[-1] if ps.size() > 0 else "–", x != null and x.st in ["suspended", "cards", "injured"]])
+		S.L.append([clampf(0.5 + p.z / 34.0 * 0.5, 0.1, 0.9), 0.93 if i == 0 else clampf(0.80 - (p.x + 38.0) / 38.0 * 0.68, 0.08, 0.82), k, str(x.guc) if x and x.guc >= 0 else "–", T.GRUP[KE.mevki_grup(k)], ps[-1] if ps.size() > 0 else "–", (Color("#f0a13a") if x.st == "injured" else (Color("#f0c14b") if x.st == "cards" else Color("#e5534b"))) if x != null and x.st in ["suspended", "cards", "injured"] else null])
 	return S
 
 # ── Lig sayfası ekleri: açık maçlar, sezon ödülleri, alt bilgi satırı, son karşılaşma ──
@@ -202,12 +202,28 @@ func acik_maclar(k: VBoxContainer):
 func lig_satiri(k: VBoxContainer):
 	var o: int = v.fikstur.values().filter(func(x): return x is Dictionary and x.get("sahaOnayli", false)).size()
 	k.add_child(orta(yz("Lig: %s · %d maç · %d onaylı%s" % [v.lig_adi if v.lig_adi != "" else (v.lig_id if v.lig_id != "" else "—"), v.fikstur.size(), o, "\nFikstür boş görünüyor - yönetici SAHA tarafında mı çalışıyor?" if v.fikstur.is_empty() else ""], 14, Color(TX, 0.45))))
+var _lig_adlari := {}
+var _lig_ad_okundu := false
+func _lig_adlari_yukle():   # sahaVeri/leaguesMeta: biten sezonların adları
+	_lig_ad_okundu = true; var M = await v._oku("sahaVeri/leaguesMeta"); if not (M is Dictionary): return
+	for i in M: if M[i] is Dictionary and (M[i].get("name") or M[i].get("seasonName")): _lig_adlari[i] = String(M[i].get("name") if M[i].get("name") else M[i].seasonName); _lig_adlari[v._temiz_anahtar(i)] = _lig_adlari[i]
+	if is_instance_valid(m) and m.sekme == "lig": m._ac("lig")
+func takim_guc(tid: String) -> int:   # _tkGuc: ilk 11 güç ortalaması; -1 bilinmiyor
+	var L := []
+	if String(v.kayit.get("takimId", "")) == tid and v.kendi_kadro_var():
+		for id in v.kadro_ham().ilk11: if id != "" and v.havuz.get(id) is Dictionary: L.append(int(v.havuz[id].get("guc", 0)) + Nitelik.gelisim_bonus(v.havuz[id], v.gelisim_ayar))
+	else:
+		var t = v.ham_takimlar.get(tid, {}); var kd = t.get("squad", {}) if t is Dictionary else {}
+		for x in v._dizi(kd.get("starting", []) if kd is Dictionary else []): if x is Dictionary and String(x.get("name", "")) != "": var o := _oy(x); if o.guc >= 0: L.append(o.guc)
+	return int(round(L.reduce(func(a, b): return a + b, 0.0) / L.size())) if L.size() > 0 else -1
+static func ond(x) -> String: var f := float(x) if x != null else 0.0; return str(int(f)) if f == floorf(f) else ("%.2f" % f).rstrip("0")
 func sezon_odulleri(k: VBoxContainer):
+	if not _lig_ad_okundu: _lig_adlari_yukle()
 	var G := sozluk("sezonOdul"); var L := G.keys().filter(func(x): return G[x] is Dictionary); if L.is_empty(): return
 	L.sort_custom(func(a, b): return float(G[a].get("ts", 0)) > float(G[b].get("ts", 0))); k.add_child(yz("Sezon ödüllerim", 17, Color(TX, 0.75), T.Y8))
 	for id in L:
 		var x: Dictionary = G[id]; var ad := String(x.get("lig", "")); var kl: bool = ad == "" or ad == id or (ad.length() >= 8 and not ad.contains(" ") and RegEx.create_from_string("\\d").search(ad) != null)
-		if kl: ad = v.lig_adi if (v.lig_id in [id, ad] and v.lig_adi != "") else "Sezon"
+		if kl: ad = v.lig_adi if (v.lig_id in [id, ad] and v.lig_adi != "") else String(_lig_adlari.get(id, _lig_adlari.get(ad, "Sezon")))
 		var h := hb(12); var s := vb(0); h.add_child(gen(s)); s.add_child(yz(ad, 18, TX, T.Y8)); s.add_child(yz(" · ".join(v._dizi(x.get("kalem", [])).map(func(y): return String(y.get("ad", "")) if y is Dictionary else "")), 15, SOL, T.Y5, true)); h.add_child(yz("+" + bin(x.get("tutar", 0)), 20, T.PARA, T.Y9)); k.add_child(kutu(h, T.S2, T.BR, 18, 18, 11))
 func son_karsilasma(a: String, b: String) -> String:
 	var L: Array = v.fikstur.values().filter(func(x): return x is Dictionary and x.get("played", false) and ((String(x.homeId) == a and String(x.awayId) == b) or (String(x.homeId) == b and String(x.awayId) == a))); if L.is_empty(): return ""
@@ -263,7 +279,7 @@ func no_ata(id: String, t: String):
 	if not await v._yaz("oyuncuHavuzu/%s/formaNo" % id, d, HTTPClient.METHOD_PUT if d != null else HTTPClient.METHOD_DELETE): m._bildir("Kaydedilemedi: bağlantı ya da izin sorunu"); return
 	if d != null: o["formaNo"] = d
 	else: o.erase("formaNo")
-	m._bildir("%s artık #%d" % [o.get("ad", ""), n] if n > 0 else "Forma numarası otomatiğe döndü"); v.kadro_tabloya_yaz_zamanla()
+	m._bildir("%s artık #%d" % [o.get("ad", ""), n] if n > 0 else "Forma numarası otomatiğe döndü"); v.kadro_tabloya_yaz_zamanla(); if m.sekme == "takim": m._ac("takim")
 
 # ── FORMA SEÇİMİ (formaSecAc): yalnızca bu cihazda ──
 func forma_sec(mac_id := ""):
@@ -360,10 +376,13 @@ func _tus_ata(ey: String, kod2: int):
 	if m.sekme == "ayarlar": m._ac("ayarlar")
 
 # ── GERİ BİLDİRİM YANITI: yönetici yanıtlayınca bir kez haber verilir ──
-func gb_yanit():
+var _gb_dedi := {}
+func gb_yanit(sessiz := false):
 	var L: Array = await v.geri_bildirimlerim(); if not is_instance_valid(m): return
 	m._gb_liste = L; var g: Dictionary = m.ayarlar.al("gbGor_" + v.profil, {}); var Y := L.filter(func(x): return x.get("adminReply") is Dictionary and x.adminReply.get("ts") and not g.has(_gb_an(x)))
-	if Y.is_empty(): return
+	Y = Y.filter(func(x): return not _gb_dedi.has(_gb_an(x))); if Y.is_empty(): return
+	for x in Y: _gb_dedi[_gb_an(x)] = 1
+	if sessiz and m.sekme == "geribildirim": m._ac("geribildirim")
 	m._bildir("Geri bildirimine yanıt geldi: \"%s\" · Ayarlar > Geri bildirim" % String(Y[0].adminReply.get("text", "")).left(70))
 func gb_goruldu():
 	if not (m._gb_liste is Array): return
@@ -371,9 +390,9 @@ func gb_goruldu():
 	for x in m._gb_liste: if x.get("adminReply") is Dictionary and x.adminReply.get("ts"): g[_gb_an(x)] = 1
 	if g.size() != n: m.ayarlar.yaz("gbGor_" + v.profil, g)
 func _gb_an(x: Dictionary) -> String: return "%s_%s" % [str(x.get("ts", 0)), str(x.adminReply.get("ts", 0))]
-func gb_yeni() -> bool:
-	if not (m._gb_liste is Array): return false
-	var g: Dictionary = m.ayarlar.al("gbGor_" + v.profil, {}); return m._gb_liste.any(func(x): return x.get("adminReply") is Dictionary and x.adminReply.get("ts") and not g.has(_gb_an(x)))
+func gb_yeni() -> int:
+	if not (m._gb_liste is Array): return 0
+	var g: Dictionary = m.ayarlar.al("gbGor_" + v.profil, {}); return m._gb_liste.filter(func(x): return x.get("adminReply") is Dictionary and x.adminReply.get("ts") and not g.has(_gb_an(x))).size()
 # fotoğraf / video ekleme (SahaDestek yukle): fotoğraf 900 piksele küçültülür, video en fazla 50 MB
 var gb_ek := {}
 var gb_yuk := 0
@@ -384,6 +403,15 @@ func gb_ekler(k: VBoxContainer):
 			if gb_ek.has(x[0]): gb_ek.erase(x[0]); m._ac("geribildirim"); return
 			DisplayServer.file_dialog_show(x[1], "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(x[3]), func(ok: bool, L: PackedStringArray, _i): if ok and L.size() > 0: _gb_yukle.call_deferred(x[0], L[0])), not gb_ek.has(x[0]))))
 	if gb_yuk > 0: k.add_child(yz("Dosya yükleniyor…", 15, Color("#f5c26b")))
+func _video_sn(b: PackedByteArray) -> float:   # MP4/MOV/3GP mvhd kutusundan süre; bulunamazsa 0
+	var im := PackedByteArray([0x6d, 0x76, 0x68, 0x64]); var i := b.find(0x6d)
+	while i >= 0 and i < b.size() - 40:
+		if b.slice(i, i + 4) == im:
+			var u := func(k: int) -> float: return float((b[k] << 24) | (b[k + 1] << 16) | (b[k + 2] << 8) | b[k + 3])
+			var y: bool = b[i + 4] == 1; var ol: float = u.call(i + (24 if y else 16)); var sr: float = u.call(i + 32) if y else u.call(i + 20)
+			return sr / ol if ol > 0.0 else 0.0
+		i = b.find(0x6d, i + 1)
+	return 0.0
 func _gb_yukle(tur: String, yol: String):
 	var b := FileAccess.get_file_as_bytes(yol); var uz := "jpg"; var mime := "image/jpeg"
 	if b.is_empty(): m._bildir("Dosya okunamadı"); return
@@ -393,6 +421,7 @@ func _gb_yukle(tur: String, yol: String):
 		var o := minf(1.0, 900.0 / maxf(im.get_width(), im.get_height())); im.resize(int(im.get_width() * o), int(im.get_height() * o), Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); b = im.save_jpg_to_buffer(0.78)
 	else:
 		if b.size() > 50 * 1048576: m._bildir("Video en fazla 50 MB olabilir"); return
+		if _video_sn(b) > 180.0: m._bildir("Video en fazla 3 dakika olabilir"); return
 		uz = yol.get_extension().to_lower() if yol.get_extension().length() in [3, 4] else "mp4"; mime = {"webm": "video/webm", "mov": "video/quicktime", "3gp": "video/3gpp"}.get(uz, "video/mp4")
 	gb_yuk += 1; if m.sekme == "geribildirim": m._ac("geribildirim")
 	var u: String = await v.dosya_yukle(b, "feedback/saha_" + v._temiz_anahtar(v.profil), uz, mime); gb_yuk -= 1

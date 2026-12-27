@@ -6,6 +6,7 @@ const Oyuncu = preload("res://scripts/oyuncu.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Veri = preload("res://scripts/veri.gd")
 const Giris = preload("res://scripts/giris.gd")
+var bakim_ek   # scripts/bakim.gd
 const Menu = preload("res://scripts/menu.gd")
 const Ayarlar = preload("res://scripts/ayarlar.gd")
 const Ses = preload("res://scripts/ses.gd")
@@ -118,8 +119,11 @@ func _ready():
 	hizmet = preload("res://scripts/hizmet.gd").new(); add_child(hizmet); hizmet.kur(self)
 	mv = preload("res://scripts/mac_veri.gd").new(); mv.ana = self; add_child(mv); mv.sifirla(); ag_ek = preload("res://scripts/ag_ekran.gd").new(); ag_ek.ana = self; add_child(ag_ek)
 	var uy = preload("res://scripts/uyari.gd").new(); uy.ana = self; add_child(uy)
+	bakim_ek = preload("res://scripts/bakim.gd").new(); bakim_ek.ana = self; add_child(bakim_ek)
+	veri.google_sonuc.connect(func(r): _bildir("Google hesabın bağlandı. Sonraki girişlerde \"Google ile giriş\" yeterli." if r.durum == "ok" else ("Bu Google hesabı başka bir kullanıcıya bağlı; bağlanmadı." if r.durum == "baska" else "Google hesabı bağlanamadı (%s)." % r.get("kod", ""))))
 	var km = preload("res://scripts/kol_menu.gd").new(); km.ana = self; add_child(km)
 	arkadas = preload("res://scripts/arkadas.gd").new(); add_child(arkadas); arkadas.kur(self)
+	veri.macta = func(): return oyun_acik
 	veri.hazir.connect(_veri_hazir)
 	veri.hata.connect(func(m): hud.veri_metni = "Veri: çevrimdışı (" + m + ")")
 	hud.veri_metni = "Veri: test veritabanına bağlanıyor…"
@@ -128,7 +132,7 @@ func _ready():
 	if args.has("--giris-goster") or not (demo or args.has("--giris-atla")):
 		oyun_acik = false
 		giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
-		var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
+		var g = Giris.new(); giris_katman.add_child(g); g.bakim_ek = bakim_ek; g.kur(veri)
 		g.girildi.connect(_giristen_sonra)
 	if args.has("--menu-goster"):   # ekran görüntüsü testi: girişi atla, menüyü örnek veriyle aç
 		var test_profil := ""
@@ -176,6 +180,7 @@ func _ready():
 				await menu.ek.no_ata("p02", "77"); await menu.ek.no_ata("p03", "77"); await menu.ek.no_ata("p03", "120"); print("NO ", veri.havuz["p02"].get("formaNo"), " ", veri.havuz["p03"].get("formaNo"), " sunucu ", await veri._oku("oyuncuHavuzu/p02/formaNo")); await menu.ek.no_ata("p02", ""); print("NO silindi ", await veri._oku("oyuncuHavuzu/p02/formaNo"))
 			if a == "--kol-test": _kol_test()
 			if a.begins_with("--ek="): _ek_test(a.substr(5))
+			if a.begins_with("--det="): menu._oyuncu_detay(a.substr(6))
 			if a == "--teklif-sor": menu._teklif_sor("m4")
 			if a == "--bildir": _bildir("⚖ Açık artırmayı kazandın: Doğan (1.150 SL)")
 			if a.begins_with("--hemen-mac="): _mac_baslat(a.substr(12))
@@ -1540,6 +1545,7 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 			get_tree().create_timer(4.0).timeout.connect(func(): ag_ek.kod = "x"; ag_ek.ben = "host"; ag_ek._ciz(); ag_ek.balon(0, false); ag_ek.balon(5, true); ag_ek.menu(); await get_tree().create_timer(1.5).timeout; ag_ek.menu(); ag_ek.d = {"konuk": {"aktif": true, "ad": "Fehim"}}; ag_ek._uygula())
 		if a == "--son-test":   # maç sonu ekranı: gol, kart, ardından bitiş
 			get_tree().create_timer(9.0).timeout.connect(func(): _olay("yellow", dep[4]); skor[0] += 1; _klip_ekle(1, "Ateş"); _olay("goal", ev[9], {"player2": String(ev[6].ad)}); await get_tree().create_timer(5.5).timeout; devre = 2; sure = 2.0 * HALF - 2.0; durum = "oyun")
+		if a == "--bakim-test": bakim_ek.girdi = true
 		if a == "--ag-son": get_tree().create_timer(14.0).timeout.connect(func(): devre = 2; sure = 2.0 * HALF - 3.0; durum = "oyun")
 		if a.begins_with("--oda-bekle="):   # yalnız oda kur, menüde bekle (ekran görüntüsü)
 			await oda_olustur(a.substr(12)); menu._ac("arkadas")
@@ -1770,12 +1776,12 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	elif ant != "": _ant_basla(ant)
 	else: get_tree().create_timer(2.6).timeout.connect(func(): _s("basla"))
 
-func _cikis():
-	hizmet.durdur(); arkadas.durdur()
-	veri.cikis()
+func _cikis(unut := true):
+	hizmet.durdur(); arkadas.durdur(); bakim_ek.girdi = false
+	veri.cikis(unut)
 	if menu_katman: menu_katman.queue_free(); menu_katman = null; menu = null
 	giris_katman = CanvasLayer.new(); giris_katman.layer = 10; add_child(giris_katman)
-	var g = Giris.new(); giris_katman.add_child(g); g.kur(veri)
+	var g = Giris.new(); giris_katman.add_child(g); g.bakim_ek = bakim_ek; g.kur(veri)
 	g.girildi.connect(_giristen_sonra)
 
 func _ayar_uygula():

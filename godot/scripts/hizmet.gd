@@ -47,8 +47,7 @@ func basla():
 	await get_tree().create_timer(2.0).timeout
 	await gunluk_odul(); gorev_bildir(); yarim_maclar()
 	if ana.menu: ana.menu.ek.gb_yanit()
-	var v = await veri._oku("sahaSurumNotlari")
-	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
+	await _surum_notlari()
 	var h = await veri._oku("referees")
 	if h is Dictionary: hakemler = h.values().filter(func(r): return r is Dictionary and String(r.get("role", "")) == "main" and String(r.get("name", "")) != "").map(func(r): return String(r.name).strip_edges())
 
@@ -83,15 +82,27 @@ func _process(dt: float):
 	if not _basladi: return
 	_aktif_t -= dt; _duyuru_t -= dt
 	if _aktif_t <= 0.0: _aktif_t = 20.0 if ana.menu_katman != null and ana.menu_katman.visible else 60.0; _aktif_yaz(true)
+	_tazele_t -= dt
+	if _tazele_t <= 0.0 and not ana.oyun_acik and ana.menu != null: _tazele_t = 90.0; _tazele()
 	if _duyuru_t <= 0.0 and not ana.oyun_acik: _duyuru_t = 45.0; _duyuru_oku()
 
+var _tazele_t := 90.0
+func _tazele():   # kökte canlı dinlenen seyrek değişen veriler: aktif lig ve takımlar, geri bildirim yanıtı, sürüm notları
+	if veri.durum != "hazir": return
+	if await veri.lig_tazele() and ana.menu and not ana.oyun_acik: ana.menu.tazele()
+	if ana.menu: ana.menu.ek.gb_yanit(true)
+	_surum_notlari()
+func _surum_notlari():
+	var v = await veri._oku("sahaSurumNotlari"); if v == null: return
+	surumler = v if v is Array else (v.get("versions", []) if v is Dictionary else []); surumler = surumler.filter(func(x): return x is Dictionary and x.get("v") != null)
+
 func _notification(w):
-	if w == NOTIFICATION_APPLICATION_PAUSED and _basladi: _aktif_yaz(false)
+	if w == NOTIFICATION_APPLICATION_PAUSED and _basladi: _aktif_yaz(false); veri._yaz("sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE)
 	elif w == NOTIFICATION_APPLICATION_RESUMED and _basladi: _aktif_yaz(true)
 
 func _aktif_yaz(on: bool):
 	var ts := {".sv": "timestamp"}; var tk = veri.kayit.get("takimId", null)
-	veri._yaz("sahaAktif/" + veri.profil, {"online": on, "ad": String(veri.kayit.get("ad", "")), "takimId": tk, "macta": ana.oyun_acik, "lastSeen": ts} if on else {"online": false, "lastSeen": ts}, HTTPClient.METHOD_PATCH)
+	veri._yaz("sahaAktif/" + veri.profil, {"online": on, "ad": String(veri.kayit.get("ad", "")), "avatar": veri.profil_kaydi.get("avatar"), "takimId": tk, "macta": ana.oyun_acik, "lastSeen": ts} if on else {"online": false, "lastSeen": ts}, HTTPClient.METHOD_PATCH)
 	if on: veri._yaz("sahaCevrimici/" + veri.profil, {"ad": String(veri.kayit.get("ad", "Oyuncu")), "ts": ts, "takim": tk})
 
 # ── GÜNLÜK GİRİŞ ÖDÜLÜ (sahaGunlukOdulKontrol): seri + tutar sunucu gününe göre; tek atomik yazım + paraKanit ──
@@ -367,10 +378,15 @@ func logo_al(tid: String) -> Texture2D:   # takım logosu; siyah JPEG zemini ken
 
 # ── TEŞHİS (diagnostics/logs): saha.html SahaTeshis ile aynı biçim; aynı başlık 30 sn'de bir ──
 var _tson := {}
+var son_kayit := []
+func teshis_topla():
+	veri.teshis_eki = {"surum": preload("res://scripts/uyari.gd").YAPIM, "surumNo": String(ProjectSettings.get_setting("application/config/version", "?")), "motor": "godot", "durum": veri.kayit.get("durum"), "sekme": ana.menu.sekme if ana.menu else null, "mac": ana.oyun_acik,
+		"fb": veri.durum, "ag": ana.ag_rol, "kalite": ayarlar.al("kalite", "orta"), "fps": Engine.get_frames_per_second(), "gpu": RenderingServer.get_video_adapter_name(), "teshis": son_kayit.slice(-10)}
 func kayit(mod: String, tur: String, baslik: String, ayr := {}):
 	var now := Time.get_unix_time_from_system() * 1000.0; var an := mod + tur + baslik
 	if now - float(_tson.get(an, 0.0)) < 30000.0 or veri.durum != "hazir": return
-	_tson[an] = now; ayr["surum"] = String(ProjectSettings.get_setting("application/config/version", "?")); ayr["motor"] = "godot"
+	_tson[an] = now; son_kayit.append("%s %s · %s" % [Time.get_time_string_from_system(), mod, baslik.left(160)]); if son_kayit.size() > 15: son_kayit.pop_front()
+	ayr["surum"] = String(ProjectSettings.get_setting("application/config/version", "?")); ayr["motor"] = "godot"
 	var cid := cihaz_id()
 	veri._yaz("diagnostics/logs/" + veri.push_anahtar(), {"app": "saha", "appLabel": "SAHA", "mod": mod, "modLabel": mod, "kind": tur, "title": baslik.left(160), "detail": JSON.stringify(ayr).left(900), "user": String(veri.kayit.get("ad", veri.profil)),
 		"ts": int(now), "ua": "Godot %s · %s · %s" % [Engine.get_version_info().string, OS.get_name(), OS.get_model_name()], "dev": cid, "rid": "%s_%d" % [cid, int(now)]})

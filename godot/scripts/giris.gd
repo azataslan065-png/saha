@@ -56,8 +56,7 @@ var _avatar_u := ""
 var _oturum_acik := false
 var _oturum_bakildi := false
 var _denetliyor := false
-var bakim: PanelContainer
-var bakim_ad: Label
+var bakim_ek   # scripts/bakim.gd
 var _mesgul := false
 var _t := 0.0
 
@@ -94,12 +93,11 @@ func kur(v):
 		for i in 3: var y := c.y + (i - 1) * 10.0; menu_btn.draw_circle(Vector2(c.x - 16, y), 2.4, Color.WHITE, true, -1.0, true); menu_btn.draw_line(Vector2(c.x - 9, y), Vector2(c.x + 17, y), Color.WHITE, 3.2, true))
 	menu_btn.pressed.connect(func(): _menu_kapat() if panel.visible else _menu_ac())
 	add_child(menu_btn)
-	_bakim_kur()
-	_ipucu_tazele()
+	veri.giris_ara.connect(func(m): _yaz(m))
+	_ipucu_tazele(); _hatirlanan_foto()
 	_gorsel_yukle()
 	# ekran görüntüsü testleri
 	if OS.get_cmdline_user_args().has("--giris-panel"): _menu_ac()
-	if OS.get_cmdline_user_args().has("--bakim-goster"): bakim_ad.text = "Giriş: Azat Aslan"; bakim.visible = true
 
 func _etiket(m: String, b: int, r: Color) -> Label:
 	var l := Label.new(); l.text = m; l.add_theme_font_size_override("font_size", b); l.add_theme_color_override("font_color", r)
@@ -165,9 +163,9 @@ func _panel_kur():   # kökteki yatay kart: sağ kenarda, dikey ortalı, yarı s
 	ad_g = _alan("Puan Tablosu ismin", IK_KISI); ad_g.max_length = 30; v.add_child(ad_g.get_meta("kutu")); ad_g.text_changed.connect(func(_t): _onizle_t = 0.5)
 	sifre_g = _alan("Şifren (yoksa boş bırak)", IK_KILIT, true); v.add_child(sifre_g.get_meta("kutu"))
 	ad_g.text_submitted.connect(func(_t): sifre_g.grab_focus()); sifre_g.text_submitted.connect(func(_t): _giris_yap())
-	_hatirla = CheckBox.new(); _hatirla.text = " Beni hatırla"; _hatirla.button_pressed = true; _hatirla.focus_mode = Control.FOCUS_NONE; _hatirla.add_theme_font_size_override("font_size", 18); _hatirla.add_theme_color_override("font_color", Color(METIN, 0.85))
+	_hatirla = CheckBox.new(); _hatirla.text = " Beni hatırla"; _hatirla.button_pressed = veri.hatirla_oku(); _hatirla.focus_mode = Control.FOCUS_NONE; _hatirla.add_theme_font_size_override("font_size", 18); _hatirla.add_theme_color_override("font_color", Color(METIN, 0.85))
 	for d in ["normal", "hover", "pressed", "hover_pressed", "focus"]: _hatirla.add_theme_stylebox_override(d, StyleBoxEmpty.new())
-	v.add_child(_hatirla)
+	v.add_child(_hatirla); _hatirla.toggled.connect(func(a): veri.hatirla_yaz(a))
 	_gir = Button.new(); _gir.text = "Giriş yap"; T.dugme_zemin(_gir, T.grad(15, 14, 13), T.ACTX, 20, T.Y8); _gir.pressed.connect(_giris_yap); v.add_child(_gir)
 	_google = Button.new(); _google.custom_minimum_size = Vector2(0, 48); T.dugme_zemin(_google, T.kutu(Color(1, 1, 1, 0.94), 15, Color(0, 0, 0, 0), 14, 11), Color("#1f1f1f"), 19, T.Y6)
 	var gc := CenterContainer.new(); gc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); gc.mouse_filter = Control.MOUSE_FILTER_IGNORE; _google.add_child(gc); var gh := HBoxContainer.new(); gh.mouse_filter = Control.MOUSE_FILTER_IGNORE; gh.add_theme_constant_override("separation", 12); gc.add_child(gh)
@@ -222,6 +220,15 @@ func _oturum_denetle():   # cihazdaki kayıtlı oturum hâlâ geçerli mi (ayarl
 	if r.durum == "ag": _oturum_bakildi = false; return
 	_oturum_acik = r.durum == "ok"; await _avatar_yukle(); _ayar_ciz()
 
+func _hatirlanan_foto():   # açılışta hatırlanan hesabın fotoğrafı (gsIpucuTazele)
+	var ad: String = veri.hatirlanan_ad(); if ad == "": return
+	while veri.durum in ["bekliyor", "baglaniyor"]: await get_tree().process_frame
+	if not is_inside_tree() or _avatar != null: return
+	var p: Dictionary = await veri.profil_onizle(ad)
+	if p.is_empty() or String(p.avatar) == "" or not is_inside_tree(): return
+	var t = await veri.gorsel_indir(p.avatar)
+	if t != null and is_inside_tree() and _avatar == null and veri.hatirlanan_ad() == ad: _avatar = t; _ipucu_tazele()
+
 func _avatar_yukle():
 	var u := String(veri.profil_kaydi.get("avatar", "")) if veri.profil_kaydi.get("avatar") != null else ""
 	if u == "" or _avatar_u == u: return
@@ -264,15 +271,6 @@ func _google_bagla(b: Button):
 	elif r.durum == "iptal": _yaz("")
 	else: _yaz(veri.google_mesaj(r), true)
 
-func _bakim_kur():
-	bakim = _kart(420); bakim.visible = false
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); bakim.add_child(v)
-	v.add_child(_etiket("Bakım Çalışması", 24, VURGU))
-	var a := _etiket("SAHA şu an bakımda. Çalışma bitince tekrar girebilirsin.", 16, METIN); a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(a)
-	bakim_ad = _etiket("", 15, Color(METIN, 0.7)); v.add_child(bakim_ad)
-	var tekrar := Button.new(); tekrar.text = "Tekrar dene"; _dugme_stil(tekrar, Color(VURGU, 0.9), VURGU, Color("#06140b")); tekrar.pressed.connect(_dokun); v.add_child(tekrar)
-	var don := Button.new(); don.text = "← Giriş ekranına dön"; _dugme_stil(don, YUZEY2, Color(1, 1, 1, 0.25)); don.pressed.connect(func(): bakim.visible = false; _ipucu_tazele()); v.add_child(don)
-
 func _ipucu_tazele():
 	var ad: String = veri.hatirlanan_ad()
 	isim_l.text = ad; isim_l.visible = ad != ""
@@ -293,7 +291,7 @@ func _process(dt):
 
 func _gui_input(e):
 	if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
-		if not panel.visible and not bakim.visible: _dokun()
+		if not panel.visible: _dokun()
 
 func _menu_ac():
 	panel.visible = true; perde.visible = true; kutu.visible = false; ad_g.text = veri.hatirlanan_ad(); sifre_g.text = ""; _ayar_ciz(); _oturum_denetle()
@@ -327,9 +325,7 @@ func _giris_yap():
 
 func _bakim_ve_gir():
 	ipucu.text = "Bakım durumu denetleniyor…"
-	var b: Dictionary = await veri.bakim_durumu()
-	if b.bakim and not b.izinli:
-		bakim_ad.text = "Giriş: " + String(veri.ad)
-		bakim.visible = true; _ipucu_tazele()
+	if bakim_ek != null and not await bakim_ek.giris_denetle():   # bakım ekranından "Giriş ekranına dön"
+		if is_inside_tree(): _oturum_acik = false; _oturum_bakildi = false; _ipucu_tazele()
 		return
-	emit_signal("girildi")
+	if is_inside_tree(): emit_signal("girildi")

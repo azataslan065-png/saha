@@ -130,11 +130,17 @@ static func yazi(m: String, b: int, r: Color, font: Font = Y6) -> Label:
 
 # Oyuncu avatarı (_oyuncuAvatarHtml): renkli halka, içinde adın baş harfi
 class Avatar extends Control:
-	var harf := "?"; var renk := Color.WHITE; var halka := Color(0, 0, 0, 0); var boy := 48.0; var foto: Texture2D
+	static func foto_daire(c: CanvasItem, m: Vector2, r: float, d: Texture2D):
+		var p := PackedVector2Array(); var u := PackedVector2Array(); var g := d.get_size(); var o := minf(g.x, g.y)
+		for i in 40: var y := Vector2.from_angle(TAU * i / 40.0); p.append(m + y * r); u.append((g / 2.0 + y * o / 2.0) / g)
+		c.draw_polygon(p, PackedColorArray([Color.WHITE]), u, d)
+	var harf := "?"; var renk := Color.WHITE; var halka := Color(0, 0, 0, 0); var boy := 48.0; var foto: Texture2D; var yuvarlak := false
 	func _init(h := "?", r := Color.WHITE, b := 48.0, hl := Color(0, 0, 0, 0)):
 		harf = h; renk = r; boy = b; halka = hl; custom_minimum_size = Vector2(b, b); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER; size_flags_horizontal = SIZE_SHRINK_CENTER
 	func _draw():
 		var m := size / 2.0; var R := boy / 2.0
+		if foto != null and yuvarlak:   # oyuncu fotoğrafı: daire + mevki rengi halka
+			foto_daire(self, m, R - 1.0, foto); draw_arc(m, R - 1.5, 0, TAU, 40, renk, 3.0, true); return
 		if foto != null: var fk := boy / maxf(foto.get_width(), foto.get_height()); var fb := foto.get_size() * fk; draw_texture_rect(foto, Rect2(m - fb / 2.0, fb), false); return
 		if halka.a > 0.0: draw_circle(m, R + 2.5, halka, true, -1.0, true)
 		draw_circle(m, R, Color("#141c1a"), true, -1.0, true); draw_circle(m, R, Color(renk, 0.2), true, -1.0, true)

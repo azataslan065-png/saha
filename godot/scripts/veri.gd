@@ -63,6 +63,20 @@ func baslat(ornek_dosya := ""):
 	durum = "hazir"
 	_isle(takimlar, formalar if formalar is Dictionary else {}, String(ad) if ad != null else String(lig))
 
+func lig_tazele() -> bool:   # aktif lig, takımlar, formalar ve fikstür yeniden okunur; değiştiyse true
+	var lig = await _oku("sahaVeri/activeDisplayLeague"); if lig == null or String(lig) == "": lig = lig_id
+	var t = await _oku("sahaVeri/leagues/%s/teams" % lig); if not (t is Dictionary) or t.is_empty(): return false
+	var a = await _oku("sahaVeri/leagues/%s/leagueName" % lig); var f = await _oku("sahaFormalar"); var fk = await _oku("sahaVeri/leagues/%s/matches" % lig)
+	var iz := str([lig, a, t, f]).hash(); var fz := str((fk as Dictionary).values().map(func(x): return [x.get("week"), x.get("played"), x.get("isLive"), x.get("homeGoals"), x.get("awayGoals")] if x is Dictionary else 0) if fk is Dictionary else 0).hash(); var ilk := _taze_iz == 0; var dg := not ilk and (iz != _taze_iz or fz != _taze_fz)
+	if macta.is_valid() and macta.call(): return false   # maç başladı: takımlar değiştirilmez, sonraki turda bakılır
+	var yeni := iz != _taze_iz; _taze_iz = iz; _taze_fz = fz
+	if fk is Dictionary: fikstur = fk
+	if yeni and not ilk: lig_id = String(lig); _isle(t, f if f is Dictionary else {}, String(a) if a != null else lig_id)
+	return dg
+var _taze_iz := 0
+var macta := Callable()
+var _taze_fz := 0
+
 func _son_sezon(meta: Dictionary):
 	var idler := meta.keys()
 	if idler.is_empty(): return null
@@ -221,6 +235,9 @@ static func profil_kimligi(isim: String) -> String:
 		cik += c if ("abcdefghijklmnopqrstuvwxyz0123456789çğıöşü".contains(c)) else "_"
 	return "v_" + cik
 
+func hatirla_oku() -> bool: var c := ConfigFile.new(); c.load(OTURUM_DOSYA); return bool(c.get_value("a", "hatirla", true))
+func hatirla_yaz(a: bool): var c := ConfigFile.new(); c.load(OTURUM_DOSYA); c.set_value("a", "hatirla", a); c.save(OTURUM_DOSYA)
+
 func hatirlanan_ad() -> String:
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	return String(cfg.get_value("k", "ad", ""))
@@ -254,6 +271,13 @@ func _hesap_ac(p: String, isim: String, kayit_p: Dictionary, d: Dictionary, hati
 	if not baglandi:   # kimlik bağı her girişte tazelenir (önce bağ, sonra profildeki authUid)
 		if await _db("kimlik/" + uid, {"p": p, "ts": _simdi()}) and String(kayit_p.get("authUid", "")) != uid: await _db("userProfiles/%s/authUid" % p, uid)
 	oturum_sakla(hatirla)
+
+signal giris_ara(m: String)
+func isim_sakla(hatirla: bool):   # şifresiz eski hesap: yalnız ad hatırlanır; dokununca şifresiz yeniden girilir
+	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
+	if cfg.has_section("k"): cfg.erase_section("k")
+	if hatirla: cfg.set_value("k", "ad", ad)
+	cfg.save(OTURUM_DOSYA)
 
 func oturum_sakla(hatirla: bool):   # "Beni hatırla" işaretli değilse isim de oturum da saklanmaz
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
@@ -300,9 +324,10 @@ func giris(isim: String, sifre: String, hatirla := true) -> Dictionary:
 		return {"durum": "hata", "mesaj": "Bağlantı sorunu - tekrar dene." if r.kod == "ag" else "İsim veya şifre hatalı."}
 	if gercek != "" and sifre != gercek and not (gecici != "" and sifre == gecici): return {"durum": "hata", "mesaj": "İsim veya şifre hatalı."}
 	if gercek != "" and sifre == gercek:   # eski hesap ilk girişte güvenli sisteme taşınır
+		emit_signal("giris_ara", "Hesabın güvenli sisteme taşınıyor...")
 		var t := await _hesap_olustur(p, sifre, v)
 		if t.ok: v.erase("password"); await _hesap_ac(p, isim, v, t.d, hatirla, true); _google_bekleyeni_bagla(); return {"durum": "ok"}
-	profil = p; ad = String(v.get("name", isim)); profil_kaydi = v; kullanici_oturumu = true; return {"durum": "ok"}
+	profil = p; ad = String(v.get("name", isim)); profil_kaydi = v; kullanici_oturumu = true; isim_sakla(hatirla); return {"durum": "ok"}
 
 func cikis(unut := true):
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
@@ -421,23 +446,26 @@ static func google_mesaj(r: Dictionary) -> String:
 	return "Google ile giriş yapılamadı (%s)." % k
 
 # Bakım (saha.html _sahaBakimHesapla + _sahaBakimIzinliMi ile aynı kural)
-# Sonuç: {bakim: bool, izinli: bool}
-func bakim_durumu() -> Dictionary:
-	var mt = await _oku("globalConfig/maintenanceSaha")
-	var aktif := _bakim_hesapla(mt)
-	if not aktif: return {"bakim": false, "izinli": true}
-	var izin = await _oku("bakimSahaIzinli/" + profil) if profil != "" else null
-	if izin == true: return {"bakim": true, "izinli": true}
+func bakim_ham() -> Array:   # [maintenanceSaha, kişisel izin]; okunamadıysa boş
+	var y: Array = []
+	for yol in ["globalConfig/maintenanceSaha"] + (["bakimSahaIzinli/" + profil] if profil != "" else []):
+		var r: Array = await _istek_ham("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token], PackedStringArray())
+		if int(r[0]) != 200: return []
+		y.append(r[2])
+	return [y[0], y.size() > 1 and y[1] is bool and y[1]]
+
+func bakim_izinli(mt, izin: bool) -> bool:   # _sahaBakimIzinliMi: kişisel izin ya da listedeki ad / e-posta / hesap kimliği
+	if izin: return true
 	var liste = (mt as Dictionary).get("allowedUsers", []) if mt is Dictionary else []
 	if liste is Dictionary: liste = liste.values()
 	if not (liste is Array): liste = [liste]
-	var adaylar := [tr_kucuk(ad.strip_edges())]
+	var ep := tr_kucuk(str(profil_kaydi.get("authEposta", ""))); var adaylar := [ep, ep.split("@")[0]]
+	for a in [ad, profil_kaydi.get("name"), kayit.get("ad")]: if a != null: adaylar.append(tr_kucuk(str(a).strip_edges()))
 	for x in liste:
-		if x == null or String(x) == "": continue
-		var n := tr_kucuk(String(x).strip_edges())
-		if adaylar.has(n): return {"bakim": true, "izinli": true}
-		if profil != "" and profil_kimligi(" ".join(String(x).strip_edges().split(" ", false))) == profil: return {"bakim": true, "izinli": true}
-	return {"bakim": true, "izinli": false}
+		if x == null or str(x).strip_edges() == "": continue
+		if adaylar.has(tr_kucuk(str(x).strip_edges())): return true
+		if profil != "" and profil_kimligi(" ".join(str(x).strip_edges().split(" ", false))) == profil: return true
+	return false
 
 func _bakim_hesapla(mt) -> bool:
 	if not (mt is Dictionary): return false
@@ -508,9 +536,8 @@ func kayit_oku() -> Dictionary:
 	if profil == "" or not await _oturum(): return {}
 	var k = await _oku("kullanicilar/" + profil)
 	kayit = k if k is Dictionary else {}
-	if kayit.has("kadro"):
-		var h = await _oku("oyuncuHavuzu")
-		havuz = h if h is Dictionary else {}
+	var h = await _oku("oyuncuHavuzu")   # kadro alanı eksik olsa da okunur (kök: her girişte)
+	if h is Dictionary: havuz = h
 	return kayit
 
 func benim_takim() -> Dictionary:
@@ -1179,13 +1206,15 @@ func yorgunluk_yaz(liste: Array):
 # ───────── GERİ BİLDİRİM (adım 11b; saha.html sahaSorunBildir / sahaGbDinle) ─────────
 # Puan Tablosu'nun geri bildirim yoluna yazılır (admin panelindeki "Geri bildirimler" listesinde görünür); yönetici yanıtı adminReply.
 const SURUM := "Godot deneme"
+var teshis_eki := {}   # hizmet.gd teshis_topla: sürüm, durum, sekme, maç, ağ, son hatalar
 func geri_bildirim_gonder(tur: String, metin: String, ekler := {}) -> bool:
 	if durum == "ornek" or lig_id == "" or not await _oturum(): return false
 	var v := {"type": tur, "text": metin.substr(0, 1500), "ts": simdi_ms(), "status": "pending", "user": ad if ad != "" else "SAHA kullanıcısı",
-		"uid": profil, "kaynak": "SAHA", "surum": SURUM,
+		"uid": profil, "kaynak": "SAHA", "surum": teshis_eki.get("surum", SURUM),
 		"teshis": {"surum": SURUM, "cihaz": "%s %s · Godot %s" % [OS.get_name(), OS.get_model_name(), Engine.get_version_info().string],
 			"ekran": "%dx%d" % [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], "lig": lig_id, "uid": profil,
 			"takim": String(kayit.get("takimId", "")) if kayit is Dictionary else ""}}
+	(v.teshis as Dictionary).merge(teshis_eki, true)
 	v.merge(ekler)
 	return await _yaz("sahaVeri/leagues/%s/feedback/fb%d%s" % [lig_id, int(simdi_ms()), str(randi() % 100000)], v)
 
@@ -1213,10 +1242,18 @@ func takim_sahibi(tid: String) -> String:
 	if String(kayit.get("takimId", "")) == tid: return profil
 	return String(takim_sahipleri.get(tid, ""))
 
+var _eski_atama := {}
+var _eski_atama_okundu := false
 func sahiplik_oku():
 	if durum == "ornek" or not await _oturum(): return
 	var ts = await _oku("takimSahipleri")
 	if ts is Dictionary: takim_sahipleri = ts
+	if not _eski_atama_okundu:   # takimSahipleri kaydı olmayan eski atamalar (kullanicilar/*/takimId)
+		var ku = await _oku("kullanicilar")
+		if ku is Dictionary:
+			_eski_atama_okundu = true
+			for u in ku: if ku[u] is Dictionary and str(ku[u].get("takimId", "")) not in ["", "<null>"] and u != profil: _eski_atama[str(ku[u].takimId)] = u
+	for t in _eski_atama: if not takim_sahipleri.has(t): takim_sahipleri[t] = _eski_atama[t]
 	var e = await _oku("globalAdminSettings/ekonomi")
 	if e is Dictionary: ekonomi = e
 
@@ -1314,7 +1351,8 @@ func kalan_maclarim() -> Array:
 		if ben != "" and h != ben and a != ben: continue
 		if ben == "" and (not m.get("sahaOnayli", false) or (takim_sahibi(h) != "" and takim_sahibi(a) != "")): continue
 		r.append(String(k))
-	r.sort_custom(func(x, y): return int(fikstur[x].get("week", 0)) < int(fikstur[y].get("week", 0)))
+	var cn := func(x): return 0 if fikstur[x].get("isLive", false) else 1   # canlıya alınan maç en üstte
+	r.sort_custom(func(x, y): return int(fikstur[x].get("week", 0)) < int(fikstur[y].get("week", 0)) if cn.call(x) == cn.call(y) else cn.call(x) < cn.call(y))
 	return r
 
 # ───────── DURAN TOP ATICILARI VE KADRO ŞABLONLARI (saha.html _duranAdaylar / duranTopSec / sablonKaydet) ─────────
