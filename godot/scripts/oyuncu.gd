@@ -40,6 +40,15 @@ var taban := Vector3.ZERO     # dizilişteki yer (kendi yarı sahasında, takım
 var hiz := Vector3.ZERO
 var insan := false
 var kos := false
+# oynanis.gd'nin oyuncu başına durumu
+var sira := -1
+var karar := 0.0; var kap_t := 0.0; var toparlan := 0.0; var tas_t := 0.0; var al_t := 0.0
+var kosu_bit := 0.0; var kosu_bek := 0.0; var kosu_karar := 0.0; var kosu_z := 0.0; var acik_t := -9.0; var acik_dz := 0.0
+var dok_t := 0.0; var dok_ayak := 1.0; var sur_d := 0.0; var sur_f := Vector3.ZERO; var surus_t := -9.0; var ilk := false; var evre0 := -1.0
+var vs_t := 0.0; var vs_uzak := 0.0
+var yz_hedef := Vector3.ZERO; var yz_yeni := true
+var hareketli := false; var hizli := false
+var gh := Vector3.ZERO     # gerçek yer değiştirme hızı (dönüşte istenen hızdan az)
 var vurus_bekle := 0.0   # topa yeniden dokunamama süresi
 var kilit := 0.0         # tek seferlik animasyon sürüyor
 var kayiyor := 0.0
@@ -258,12 +267,28 @@ func tek(ad: String, sure: float, hizi := 1.0):
 	kilit = sure
 
 # hedef: istenen yatay hız vektörü
-func surus(dt: float, hedef: Vector3, toplu: bool):
+# Koşu animasyonunun evresi (0-1); koşmuyorsa -1
+func adim_evresi() -> float:
+	return fposmod(ap.current_animation_position / maxf(ap.current_animation_length, 0.01), 1.0) if simdiki in KOSULAR and ap.current_animation != "" else -1.0
+
+# GERÇEKÇİ İVME: hızlanma (hızlandıkça azalır), frenleme ve yan ivme ayrı ayrı sınırlı; ters dönen önce frenler (saha.html 2026-11-01-J)
+func _ivmele(dt: float, h: Vector3):
+	if mevki == "K":
+		hiz += (h - hiz) * minf(1.0, (7.0 if h.length() > hiz.length() else 10.0) * dt); return
+	var v := sqrt(hiz.x * hiz.x + hiz.z * hiz.z); var A := (20.0 if insan else 14.0) * ivme_kat; var D := 20.0 if insan else 15.0
+	var a := h - hiz; a.y = 0.0
+	if v < 0.4: hiz += a.limit_length(A * dt); return
+	var u := hiz / v; var par := a.dot(u); var yan := a - u * par
+	par = minf(par, maxf(1.5, A * (1.0 - v / 10.0)) * dt) if par > 0.0 else maxf(par, -D * dt)
+	hiz += u * par + yan.limit_length((18.0 if insan else 14.0) * dt)
+
+func surus(dt: float, hedef: Vector3, toplu: bool, ham := false):
 	vurus_bekle = max(0.0, vurus_bekle - dt)
 	kilit = max(0.0, kilit - dt)
 	if kayiyor > 0.0:
 		_ik_kapat()
-		kayiyor -= dt
+		kayiyor -= dt; gh = hiz
+		if kayiyor <= 0.0: toparlan = 0.5 if kayma_vurdu else 0.7
 		hiz = hiz.move_toward(Vector3.ZERO, 7.5 * dt)
 		position += hiz * dt
 		_sinirla()
@@ -275,19 +300,19 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 		dalis_yon = dalis_yon.move_toward(Vector3.ZERO, 9.0 * dt)
 		_sinirla()
 		return
-	var azami := (SURME_SPRINT if kos else SURME) if toplu else (SPRINT if kos else KOSU)
-	azami *= hiz_kat
-	if hedef.length() > azami: hedef = hedef.normalized() * azami
-	var fark := hedef - hiz
-	var a := IVME * ivme_kat if hedef.length() > hiz.length() * 0.9 else FREN
-	hiz += fark.limit_length(a * dt)
-	position += hiz * dt
-	_sinirla()
-	# yöne dön (hız arttıkça dönüş yavaşlar)
-	if hiz.length() > 0.4:
-		var hedef_aci := atan2(hiz.x, hiz.z)
-		var donus := (10.0 if hiz.length() < 6.0 else 6.5) * dt
-		if not _gk_bak(toplu): rotation.y = lerp_angle(rotation.y, hedef_aci, clamp(donus, 0.0, 1.0))
+	# ham: hız çarpanları dışarıda uygulanmış istek (oynanis.gd); değilse eski sınırlar
+	if not ham:
+		var azami := (SURME_SPRINT if kos else SURME) if toplu else (SPRINT if kos else KOSU)
+		hedef = hedef.limit_length(azami * hiz_kat)
+	_ivmele(dt, hedef)
+	var sp := sqrt(hiz.x * hiz.x + hiz.z * hiz.z); var hiza := 1.0
+	if sp > 0.3 and not _gk_bak(toplu):   # dönüş ataleti: gövde yeni yöne dönene kadar hız düşer
+		var fark := wrapf(atan2(hiz.x, hiz.z) - rotation.y, -PI, PI)
+		rotation.y += fark * minf(1.0, dt * (11.0 if insan else 9.0))
+		if ham: hiza = maxf(0.72, 1.0 - absf(fark) * 0.28) if insan else maxf(0.45, 1.0 - absf(fark) * 0.45)
+	gh = hiz * hiza if sp > 0.3 else Vector3.ZERO
+	position += gh * dt
+	_sinirla(); insan = false
 	if _gk_bak(toplu): var db := top_yeri - position; rotation.y = lerp_angle(rotation.y, atan2(db.x, db.z), clampf(7.0 * dt, 0.0, 1.0))
 	if kilit <= 0.0:
 		var h := hiz.length()

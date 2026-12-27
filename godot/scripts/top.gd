@@ -6,8 +6,8 @@ const R := 0.11
 const G := 9.81
 const HAVA := 0.0125          # hava direnci katsayısı (a = -k·|v|·v)
 const MAGNUS := 0.0042        # falso etkisi
-const YUVARLANMA := 1.45      # çimde yavaşlama (m/s²)
-const ZIPLAMA := 0.52         # dikey sekme katsayısı
+const YUVARLANMA := 1.0      # çimde yavaşlama (m/s²)
+const ZIPLAMA := 0.50         # dikey sekme katsayısı
 const SAHA_X := 52.5
 const SAHA_Z := 34.0
 const KALE_YARI := 3.66
@@ -59,53 +59,16 @@ func vur(v: Vector3, falso := Vector3.ZERO, kim = null):
 	donus = falso
 	if kim != null: son_dokunan = kim
 
+var tutan := false            # kaleci elinde: konumu _kaleci_elde verir
+
 func adim(dt: float):
-	if sahip != null:
+	if tutan:
 		_gorsel_dondur(dt)
 		return
-	var p := position
-	var v := hiz
-	var havada := p.y > R + 0.02 or v.y > 0.1
-	if havada:
-		var a := Vector3(0, -G, 0) - HAVA * v.length() * v + MAGNUS * donus.cross(v)
-		v += a * dt
-		donus *= exp(-0.35 * dt)
-	p += v * dt
-	if p.y <= R:
-		p.y = R
-		if v.y < -1.1:
-			v.y = -v.y * ZIPLAMA * sekme_k
-			v.x *= yatay_k; v.z *= yatay_k
-			donus *= 0.6
-		else:
-			v.y = 0.0
-			var yat := Vector2(v.x, v.z)
-			var h := yat.length()
-			if h > 0.0:
-				var yeni: float = max(0.0, h - (YUVARLANMA * surt_k + 0.06 * h) * dt)
-				yat = yat * (yeni / h)
-				v.x = yat.x; v.z = yat.y
-			donus = donus.lerp(Vector3.ZERO, 3.0 * dt)
-	# direkler ve üst direk
-	for sx in [-1.0, 1.0]:
-		var kx: float = sx * SAHA_X
-		for sz in [-1.0, 1.0]:
-			var d := Vector2(p.x - kx, p.z - sz * KALE_YARI)
-			if p.y < KALE_H + R and d.length() < R + DIREK_R:
-				var n := d.normalized(); var v2 := Vector2(v.x, v.z)
-				if v2.dot(n) < 0:
-					if v2.length() > 6.0: emit_signal("direk", v2.length())
-					v2 = v2 - 1.7 * v2.dot(n) * n
-					v.x = v2.x; v.z = v2.y
-				var pp := Vector2(kx, sz * KALE_YARI) + n * (R + DIREK_R + 0.001)
-				p.x = pp.x; p.z = pp.y
-		var dd := Vector2(p.x - kx, p.y - KALE_H)
-		if abs(p.z) < KALE_YARI and dd.length() < R + DIREK_R:
-			var n2 := dd.normalized(); var v3 := Vector2(v.x, v.y)
-			if v3.dot(n2) < 0:
-				if v3.length() > 6.0: emit_signal("direk", v3.length())
-				v3 = v3 - 1.6 * v3.dot(n2) * n2
-				v.x = v3.x; v.y = v3.y
+	# saha.html top fiziği: 1/120 sn'lik alt adımlar; yerde sabit yuvarlanma + hız² direnci, havada direnç ve falso
+	var n := maxi(1, int(ceil(dt * 120.0 - 0.001))); var h := dt / n
+	for i in n: _alt(h)
+	var p := position; var v := hiz
 	# gol ve ağ
 	if not golde and abs(p.x) > SAHA_X + R and abs(p.z) < KALE_YARI and p.y < KALE_H:
 		golde = true
@@ -123,6 +86,43 @@ func adim(dt: float):
 	position = p
 	_gorsel_dondur(dt)
 
+func _alt(h: float):
+	var p := position; var v := hiz
+	v.y -= G * h
+	if p.y > R + 0.03: v *= maxf(0.0, 1.0 - HAVA * v.length() * h)
+	var s := sqrt(v.x * v.x + v.z * v.z)
+	if absf(donus.y) > 0.02:
+		if p.y > R + 0.06 and s > 0.5:
+			var k := -donus.y * h * 9.0 * minf(1.5, s / 26.0) / s; var ox := v.x
+			v.x -= v.z * k; v.z += ox * k; donus.y *= pow(0.5, h)
+		elif p.y <= R + 0.06: donus.y *= pow(0.02, h)
+	p += v * h
+	if p.y < R:
+		p.y = R
+		if v.y < -0.6: v = Vector3(v.x * yatay_k, -v.y * ZIPLAMA * sekme_k, v.z * yatay_k)
+		else: v.y = 0.0
+	if p.y <= R + 0.03:
+		var yh := sqrt(v.x * v.x + v.z * v.z)
+		if yh > 0.0: var q := maxf(0.0, yh - (YUVARLANMA * surt_k + HAVA * yh * yh) * h) / yh; v.x *= q; v.z *= q
+	# direkler ve üst direk (geri sekme 0,62; sürtünme %10)
+	var sx := signf(p.x); var kx := sx * SAHA_X; var rm := R + DIREK_R
+	if absf(p.x - kx) < 1.0 and p.y < KALE_H + rm:
+		for sz in [-1.0, 1.0]:
+			var d := Vector2(p.x - kx, p.z - sz * KALE_YARI); var l := d.length()
+			if p.y < KALE_H and l < rm and l > 0.0001:
+				var u := d / l; p.x = kx + u.x * rm; p.z = sz * KALE_YARI + u.y * rm; v = _yansit(v, Vector3(u.x, 0, u.y))
+		if absf(p.z) < KALE_YARI:
+			var e := Vector2(p.x - kx, p.y - KALE_H); var l2 := e.length()
+			if l2 < rm and l2 > 0.0001: var u2 := e / l2; p.x = kx + u2.x * rm; p.y = KALE_H + u2.y * rm; v = _yansit(v, Vector3(u2.x, u2.y, 0))
+	position = p; hiz = v
+
+func _yansit(v: Vector3, n: Vector3) -> Vector3:
+	var vn := v.dot(n)
+	if vn >= 0.0: return v
+	if v.length() > 6.0: emit_signal("direk", v.length())
+	v -= 1.62 * vn * n; donus *= 0.4
+	return v - (v - n * v.dot(n)) * 0.1
+
 func _gorsel_dondur(dt: float):
 	var g: Node3D = get_node("Golge")
 	g.global_position = Vector3(position.x, 0.012, position.z)
@@ -136,11 +136,10 @@ func _gorsel_dondur(dt: float):
 
 # Topun t saniye sonraki yaklaşık yeri (yalnız yerde yuvarlanma; yapay zekâ tahmini için)
 func tahmin(t: float) -> Vector3:
-	if sahip != null: return sahip.global_position + sahip.ileri() * 0.7
 	var yat := Vector2(hiz.x, hiz.z); var h := yat.length()
 	if h < 0.05: return Vector3(position.x, 0, position.z)
-	var dur := h / YUVARLANMA
-	var tt: float = min(t, dur)
-	var yol := h * tt - 0.5 * YUVARLANMA * tt * tt
+	var ya := YUVARLANMA * surt_k + HAVA * h * h * 0.6
+	var tt: float = min(t, h / ya)
+	var yol := h * tt - 0.5 * ya * tt * tt
 	var y2 := yat / h * yol
 	return Vector3(position.x + y2.x, 0, position.z + y2.y)
