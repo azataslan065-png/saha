@@ -235,7 +235,7 @@ func _ortam() -> String: return "kok" if ONEK == "" else "test"
 func _eposta(p: String, surum: int) -> String: return "u" + ("%s|%s|%d" % [_ortam(), p, surum]).sha256_text().substr(0, 32) + "@saha-lig.app"
 func _sentetik(e: String) -> bool: return e.to_lower().ends_with("@saha-lig.app")
 func _sifre(pw: String) -> String: return "SAHA·" + pw
-func _tr_buyuk(m: String) -> String: return m.replace("i", "İ").replace("ı", "I").to_upper()
+func _tr_buyuk(m: String) -> String: return m.to_upper().replace("İ", "I")   # i/ı/İ/I ayrımı yapılmaz: yönetici kodu büyük harfle üretir
 func _simdi() -> float: return floorf(Time.get_unix_time_from_system() * 1000.0)
 func _db(yol: String, deger, yontem := HTTPClient.METHOD_PUT) -> bool:
 	return (await _istek_kod("%s/%s%s.json?auth=%s" % [DB, ONEK, yol, _id_token], yontem, JSON.stringify(deger))) in range(200, 300)
@@ -344,15 +344,16 @@ func sifre_degistir(eski: String, yeni: String) -> Array:
 # ── SahaGoogle (ortak.js): giriş tarayıcıda google-giris.html sayfasında yapılır; kimlik belgesi googleDonus/<kod> üzerinden gelir ──
 var GOOGLE_SAYFA := "https://azataslan065-png.github.io/futbol-ligi/google-giris.html"
 var _google_no := 0
+var son_google_kod := ""
 func google_vazgec(): _google_no += 1
 
 func _google_belge(mod: String) -> Dictionary:
 	if not await _oturum(): return {"kod": "ag"}
 	_google_no += 1; var no := _google_no
-	var kod := Crypto.new().generate_random_bytes(16).hex_encode()
+	var kod := Crypto.new().generate_random_bytes(16).hex_encode(); son_google_kod = kod
 	var paket := "com.azat.sahagodot"; var yol := "%s/googleDonus/%s.json" % [DB, kod]
 	var u := "%s?d=%s&m=%s&s=%s" % [GOOGLE_SAYFA, paket, mod, kod]
-	if OS.get_cmdline_user_args().has("--google-test"): print("GOOGLE ", u)
+	if OS.get_cmdline_user_args().has("--google-test"): pass
 	elif OS.shell_open(u) != OK: return {"kod": "tarayici"}
 	var son := Time.get_ticks_msec() + 300000
 	while Time.get_ticks_msec() < son:
@@ -464,6 +465,19 @@ func _gorsel_coz(b: PackedByteArray) -> Texture2D:
 func gorsel_onbellek(alan: String) -> Texture2D:
 	var y := "user://gorsel_%s_%s.img" % ["kok" if ONEK == "" else "test", alan]
 	return _gorsel_coz(FileAccess.get_file_as_bytes(y)) if FileAccess.file_exists(y) else null
+
+func gorsel_indir(u: String) -> Texture2D:   # http(s) ya da data: görsel (profil fotoğrafı)
+	if u.begins_with("data:"): return _gorsel_coz(Marshalls.base64_to_raw(u.substr(u.find(",") + 1)))
+	if not u.begins_with("http"): return null
+	var h := HTTPRequest.new(); h.timeout = 15.0; add_child(h)
+	if h.request(_u(u)) != OK: h.queue_free(); return null
+	var r = await h.request_completed; h.queue_free()
+	return _gorsel_coz(r[3]) if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else null
+
+func profil_onizle(isim: String) -> Dictionary:
+	if not await _oturum(): return {}
+	var p := profil_kimligi(isim); var n = await _oku("userProfiles/%s/name" % p); if not (n is String) or n == "": return {}
+	var a = await _oku("userProfiles/%s/avatar" % p); return {"ad": n, "avatar": a if a is String else ""}
 
 # dönen: yeni görsel, "" (kaldırılmış) ya da null (değişmedi / okunamadı)
 func gorsel_guncelle(alan: String):
