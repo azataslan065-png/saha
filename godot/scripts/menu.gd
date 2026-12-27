@@ -256,8 +256,16 @@ func _kaydir() -> ScrollContainer:
 	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; kay.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 14); kay.add_child(v)
 	var k := sekme; var y: int = int(_kay_y.get(k, 0))
-	(func(): if is_instance_valid(kay): kay.scroll_vertical = y; kay.get_v_scroll_bar().value_changed.connect(func(d): _kay_y[k] = int(d))).call_deferred()
-	return kay
+	_kay_kur.call_deferred(kay, k, y); return kay
+# Yerleşim bitmeden verilen yer 0'a kırpılıyordu (şablon kaydedince sayfa başa atlıyordu): içerik ölçülünce yeniden verilir, ancak sonra kayda alınır
+func _kay_kur(kay: ScrollContainer, k: String, y: int):
+	for i in 6:
+		if not is_instance_valid(kay) or kay.is_queued_for_deletion() or not kay.is_inside_tree(): return
+		kay.scroll_vertical = y
+		if i > 0 and kay.scroll_vertical >= y: break
+		await get_tree().process_frame
+	if not is_instance_valid(kay) or kay.is_queued_for_deletion(): return
+	kay.get_v_scroll_bar().value_changed.connect(func(d): if is_instance_valid(kay) and not kay.is_queued_for_deletion(): _kay_y[k] = int(d))
 
 # Bölmeli seçici (.sh-alt)
 func _alt_sekme(l: Array, secili: String, f: Callable, gen := 0) -> Control:

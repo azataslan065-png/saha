@@ -84,7 +84,38 @@ var _mat := {1: {}, -1: {}}     # takım → forma/şort/tozluk malzemeleri (ren
 var yon_k := 1                 # ev takımının hücum yönü (+1: x=+52,5 kalesine); devre arasında ters döner
 var _ist := {"pas": 0, "sut": 0, "kapma": 0, "kaleci": 0, "out": 0}
 
+func _olcum_test():   # yalnız test bayrakları
+	for a in OS.get_cmdline_user_args():
+		if a == "--yagmur-olc": var yt := Timer.new(); yt.wait_time = 0.5; yt.autostart = true; add_child(yt); var ys := [""]; yt.timeout.connect(func(): var z := "YAGMUR ses=%s sahada=%s oncesi=%s menu=%s" % [ses != null and ses._yagmur != null and ses._yagmur.playing, oyun_acik, oncesi != null and oncesi.acik, menu_katman != null and menu_katman.visible]; if z != ys[0]: ys[0] = z; print("BOT ", z))
+		if a == "--gk-yakin":   # kaleciye yakın plan: yana, geriye yürüyüş ve iki yana plonjon
+			var yk := {"t": 0.0, "o": null, "c": Camera3D.new()}; add_child(yk.c); yk.c.fov = 30.0
+			get_tree().physics_frame.connect(func():
+				if oyuncular.is_empty(): return
+				if yk.o == null: yk.o = ev.filter(func(q): return q.mevki == "K")[0]; yk.c.current = true; hud.visible = false
+				durum = "test"; var o = yk.o; yk.t += 1.0 / 60.0; var t: float = yk.t; var d := float(hy(o.takim)); top.sahip = null; top.hiz = Vector3.ZERO; top.position = Vector3(-d * SAHA_X + d * 14.0, 0.11, 0); Oyuncu.top_yeri = top.position
+				if t < 0.05: o.position = Vector3(-d * (SAHA_X - 5.0), 0, 0)
+				var h := Vector3(0, 0, 2.6) if t < 1.6 else (Vector3(0, 0, -2.6) if t < 3.2 else (Vector3(-d * 2.6, 0, 0) if t < 4.4 else Vector3.ZERO))
+				if absf(t - 5.0) < 0.009: o.dal(Vector3(0, 0, 5.0)); print("DAL z+ ", o.simdiki)
+				if absf(t - 7.0) < 0.009: o.position = Vector3(-d * (SAHA_X - 2.0), 0, 0); o.dal(Vector3(0, 0, -5.0)); print("DAL z- ", o.simdiki)
+				o.surus(1.0 / 60.0, h, false)
+				yk.c.position = Vector3(-d * SAHA_X + d * 13.0, 2.0, 0.01); yk.c.look_at(Vector3(-d * SAHA_X, 1.0, 0)))
+		if a == "--gk-olc":   # kaleci gövdesi topa dönük mü: her 0,1 sn ölçer, 20 sn'de bir özet
+			var gt := Timer.new(); gt.wait_time = 0.1; gt.autostart = true; add_child(gt); var gs := {"n": 0, "yan": 0, "ters": 0}
+			gt.timeout.connect(func():
+				if durum != "oyun" and durum != "duran": return
+				for q in oyuncular:
+					if q.mevki != "K" or q.dis or top.sahip == q or q == duran_oyuncu or q.kilit > 0.0 or q.dalis > 0.0: continue
+					var d: Vector3 = top.position - q.position; d.y = 0
+					if d.length() < 1.0: continue
+					var f := absf(wrapf(atan2(d.x, d.z) - q.rotation.y - q.model.rotation.y, -PI, PI)); gs.n += 1; gs.yan += int(f > 0.8); gs.ters += int(f > 1.57)
+				if gs.n > 0 and gs.n % 400 < 2: print("GKOLC n=%d yan=%%%.1f ters=%%%.1f devre=%d" % [gs.n, 100.0 * gs.yan / gs.n, 100.0 * gs.ters / gs.n, devre]))
+		if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
+			var fz := Timer.new(); fz.wait_time = float(OS.get_environment("FOTO_SN")) if OS.has_environment("FOTO_SN") else 0.12; fz.autostart = true; add_child(fz); var fn := [0]
+			fz.timeout.connect(func():
+				if fn[0] < 90 and ((_gecis != null and _gecis.suruyor()) or not TEK.is_empty() or (_var_yayin != null and _var_yayin.acik)): fn[0] += 1; get_viewport().get_texture().get_image().save_jpg(a.substr(7) + "_%02d.jpg" % fn[0], 0.8))
+
 func _ready():
+	_olcum_test()
 	ayarlar = Ayarlar.new(); ayarlar.name = "Ayarlar"; add_child(ayarlar)
 	for a in OS.get_cmdline_user_args():   # test: --ayar=anahtar=değer
 		if a.begins_with("--ayar="):
@@ -223,10 +254,6 @@ func _ready():
 						await get_tree().create_timer(3.0).timeout; rovans_iste(); print("ARK rövanş istendi")
 			if a == "--klip-test": _klip_test()
 			if a.begins_with("--ozel-test"): get_tree().create_timer(1.0).timeout.connect(_ozel_test)
-			if a.begins_with("--foto="):   # test: geçiş, tekrar ve VAR yayını sırasında ekranı kaydeder (iki cihazlı denemede konuk görüntüsü)
-				var fz := Timer.new(); fz.wait_time = float(OS.get_environment("FOTO_SN")) if OS.has_environment("FOTO_SN") else 0.12; fz.autostart = true; add_child(fz); var fn := [0]
-				fz.timeout.connect(func():
-					if fn[0] < 90 and ((_gecis != null and _gecis.suruyor()) or not TEK.is_empty() or (_var_yayin != null and _var_yayin.acik)): fn[0] += 1; get_viewport().get_texture().get_image().save_jpg(a.substr(7) + "_%02d.jpg" % fn[0], 0.8))
 			if a.begins_with("--tekrar-gec="): get_tree().create_timer(float(a.substr(13))).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; skor[0] += 1; set_meta("gol_yiyen", -1))
 			if a.begins_with("--var-gec="): get_tree().create_timer(float(a.substr(10))).timeout.connect(_var_gol_test.bind(false))
 			if a == "--tekrar-test": get_tree().create_timer(4.0).timeout.connect(func(): durum = "gol"; durum_sure = 0.0; set_meta("gol_yiyen", -1))
@@ -674,10 +701,12 @@ func _kol_test():   # kolla menü gezinme, tuş atama, maçta hareket ve durakla
 	get_tree().quit()
 
 # 3B sahne yalnız maçta ve maç öncesi ekranında çizilir: menü ve girişte hem saha görünmez hem pil/ısı korunur
-func _process(_dt): _3b_guncelle()
+func _process(_dt):
+	_3b_guncelle()
+	if ses and ses.yagmur_izin != oyun_acik: ses.yagmur_izin = oyun_acik; ses.yagmur(ses.yagmur_istek)   # hava sesi yalnız sahadayken: maç ayarları ekranında çalmaz
 func _3b_guncelle():   # frame_pre_draw'da da çağrılır: maç açılırken tek kare boş (gri) sahne görünmesin
 	var arayuz: bool = giris_katman != null or menu_katman == null or menu_katman.visible   # tam ekran arayüz üstte
-	var g: bool = (arayuz and not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or has_meta("sahne_ac"))) or (_var_yayin != null and _var_yayin.acik) or (_klip != null and _klip.suruyor)
+	var g: bool = (arayuz and not (oyun_acik or demo or (oncesi != null and oncesi.acik) or (toren != null and toren.aktif) or (_gecis != null and _gecis.layer > 4 and _gecis.suruyor()) or has_meta("sahne_ac"))) or (_var_yayin != null and _var_yayin.acik) or (_klip != null and _klip.suruyor)
 	if get_viewport().disable_3d != g: get_viewport().disable_3d = g
 
 # KAYDIRMA: kart, düğme ve kutular dokunuşu kendinde tutuyordu; parmak onların üstünden başlayınca sayfa kaymıyordu. Kaydırılan alanın içindeki
@@ -1754,7 +1783,9 @@ func _menu_goster():
 	if menu_katman == null:
 		menu_katman = CanvasLayer.new(); menu_katman.layer = 8; add_child(menu_katman)
 		menu = Menu.new(); menu_katman.add_child(menu); menu.kur(veri, ayarlar); menu._main = self
-		menu.mac_baslat.connect(_mac_baslat)
+		menu.mac_baslat.connect(func(tur: String):   # antrenman ve serbest maç doğrudan sahaya: yayın geçişiyle; rastgele maçta geçiş "Maça Gir"de
+			if tur == "rastgele" or tur.begins_with("rm:"): _mac_baslat(tur)
+			elif _gecis == null or not _gecis.suruyor(): gecisle(_mac_baslat.bind(tur)))
 		var dongu := Timer.new(); dongu.wait_time = 5.0; dongu.autostart = true; add_child(dongu)
 		dongu.timeout.connect(_ekonomi_dongu)
 		menu.cikis_istendi.connect(_cikis)
@@ -2656,7 +2687,8 @@ func _mac_sonu_paneli():
 func _mactan_cik():
 	if toren != null and toren.aktif: toren.bitis = Callable(); toren.bitir()
 	if toren != null and toren.konukta: toren.konuk_bitir()
-	if oncesi != null and oncesi.acik: oncesi.kapat()
+	if oncesi != null and (oncesi.acik or oncesi.visible): oncesi.kapat()
+	if _gecis != null and _gecis.layer > 4: _gecis.iptal()
 	for o in oyuncular: o.visible = true
 	hud.gol_bant = {}; hud.deg_bant = []
 	if has_meta("korner_atici"): remove_meta("korner_atici")
@@ -4109,6 +4141,9 @@ func _var_faul_test(tur: String):
 # ═════════ GOL TEKRARI (saha.html tekrarBasla): son ~3,3 sn 0,4 hızla; Pas ya da Şut ile geçilir; Ayarlar > Gol tekrarı ═════════
 var TEK := {}
 var _gecis
+# Ekranlar arası geçiş (maça giriş, tünelden santraya): menünün ve maç öncesi ekranının da üstünü örter
+func gecisle(orta: Callable):
+	var r: Array = _boya_renk[1]; gecis().oynat(r[0], r[1], orta); _gecis.layer = 9
 func gecis():
 	if _gecis == null: _gecis = preload("res://scripts/gecis.gd").new(); add_child(_gecis)
 	return _gecis

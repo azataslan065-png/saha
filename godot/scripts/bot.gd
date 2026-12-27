@@ -67,10 +67,12 @@ func kadro():
 	await kdok("yedek:" + a); await kdok("yedek:" + a); await _k(0.4); await bas("İlk 11"); await _k(0.8); await yaz("detaydan ilk 11e al", ham().ilk11.has(a), str(ham().ilk11)); await pencere_kapat()
 	for d in ["4-3-3", "5-3-2", "4-2-3-1", "4-3-2-1", "4-4-2"]: await bas(d); await _k(0.6); await yaz("diziliş " + d, ana.veri.dizilis() == d and ham().ilk11.filter(func(x): return x != "").size() == 11, ana.veri.dizilis())
 	await bas("Otomatik dizilim"); await _k(1.0); await yaz("otomatik dizilim", ham().ilk11.filter(func(x): return x != "").size() == 11, str(ham().ilk11))
-	await bas("Kaydet"); await _k(1.0); await yaz("şablon kaydet penceresi", true); 
+	await bas("Kaydet"); await _k(1.0); await yaz("şablon kaydet penceresi", true)
+	var sy: int = hep(ana.menu, func(c): return c is ScrollContainer)[0].scroll_vertical
 	if dugme("Vazgeç") != null: await bas("Kaydet"); await _k(0.8)
 	await yaz("şablon kaydedildi", dugme("Yükle") != null)
-	var kk: ScrollContainer = hep(ana.menu, func(c): return c is ScrollContainer)[0]; kk.scroll_vertical = 0; await _k(0.2); await sur(Vector2(700, 520), Vector2(700, 220)); await _k(0.6); await yaz("sayfa parmakla kayar", kk.scroll_vertical > 80, str(kk.scroll_vertical))
+	var sy2: int = hep(ana.menu, func(c): return c is ScrollContainer)[0].scroll_vertical; await yaz("kaydedince sayfa yerinde kalır", sy > 0 and absi(sy2 - sy) < 5, "%d -> %d" % [sy, sy2])
+	var kk: ScrollContainer = hep(ana.menu, func(c): return c is ScrollContainer)[0]; kk.scroll_vertical = 0; await _k(0.2); await sur(Vector2(34, 520), Vector2(34, 220)); await _k(0.6); await yaz("sayfa parmakla kayar", kk.scroll_vertical > 80, str(kk.scroll_vertical))
 	ana.menu._ac("takim"); await _k(0.3); kk = hep(ana.menu, func(c): return c is ScrollContainer)[0]; kk.scroll_vertical = 0; await _k(0.2); var i11: Array = ham().ilk11; await sur(kart("saha:5").get_global_rect().get_center() if kart("saha:5").get_global_rect().get_center().y < 560 else kart("saha:9").get_global_rect().get_center(), Vector2(1150, 500), 0.3); await _k(0.6); await yaz("kartı boşluğa bırakınca kadro bozulmaz", ham().ilk11 == i11, str(ana.menu._secili))
 	a = ham().yedek[0]; await orta(kart("yedek:" + a)); var kn := kart("yedek:" + a).get_global_rect().get_center(); _f(true, kn); await _k(0.1)
 	for i in 10: _h(kn.lerp(Vector2(208, 560), i / 9.0), Vector2(5, 5)); await _k(0.05)

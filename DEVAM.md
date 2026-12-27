@@ -68,3 +68,7 @@ Görüntü testi: mesa-vulkan-drivers (lavapipe) ile `--rendering-method mobile`
 27 Ara akşam (adım 23): AZAT'ın bildirdiği hatalar GERÇEK DOKUNUŞLU botla (scripts/bot.gd, --bot=kadro | --bot=mac, --giris-bot) bulundu, düzeldi. Doğrudan fonksiyon çağırarak sınama yetmez; menü/kadro değişince bot çalıştırılır.
 Tartışma: "SAHA Grubu" https://claude.ai/artifact/4bAZLaiojyoWAq35pmri9U (koleksiyonlar: mesaj, aksiyon). Link her cevapta sohbete bırakılır.
 Gemini 4. tur: online ONAY; hesap, takım, maç RET. Kalan (maç): stadyum dev ekranında canlı kamera, maç özeti video indirme, ofsayt tekrarında donma + mesafe bandı.
+
+27 Ara 19:10 (adım 26): AZAT'ın gruptan bildirdiği 3 hata düzeldi: kaleci gövdesi topa dönük (_gk_bak, _yon_kosu; ölçüm --gk-olc: eskiden %25 yan/ters, şimdi %0), "Maça Gir" ve tünelden santraya yayın geçişi (gecisle, toren._santraya), hava sesi yalnız sahadayken (ses.yagmur_izin; maçtan sonra menüde de çalıyordu). Şablon kaydedince sayfa başa atlamıyor (_kay_kur).
+Grup: Gemini ve Groq her soruda bu dalın güncel kodunda kendileri arar (ortak-oyun gemini/oyun.py), öneri ayrıca "oyunda var mı" diye denetlenir (groq.denet). Ekranlar araclar/ekran, liste araclar/gemini/ozellikler.md: özellik ya da ekran değişince güncelle (araclar/gemini/ekran_topla.sh).
+Gemini 5. tur ücretsiz günlük hakka takıldı (paketler 200 bin token). Sıradaki tur küçük paketle: yalnız fark + önceki RET maddeleri.

@@ -196,6 +196,16 @@ func _bakis(h: float, toplu: bool, dt: float) -> String:
 	model.rotation.y = rotate_toward(model.rotation.y, hedef, 7.0 * dt)
 	return tur
 
+# KALECİ GÖVDESİ TOPA DÖNÜK (saha.html _gkTopaBak): topu yokken yürüdüğü yöne değil topa bakar; yana ve geriye adım atar.
+func _gk_bak(toplu: bool) -> bool:
+	return mevki == "K" and not toplu and not serbest and top_yeri != Vector3.INF and Vector2(top_yeri.x - position.x, top_yeri.z - position.z).length() > 0.6
+# Gövde yönü ile gidiş yönü arasındaki açıya göre ileri / yan / geri koşu
+func _yon_kosu(h: float) -> String:
+	var f := wrapf(rotation.y - atan2(hiz.x, hiz.z), -PI, PI); var e := 0.2 if simdiki == "Geri" or simdiki.begins_with("Yan") else 0.0   # sınırda titremesin
+	if absf(f) < 0.95 - e: return _kosu_turu(h)
+	if absf(f) > 2.3 - (e if simdiki == "Geri" else 0.0): return "Geri" if tip >= 0 else "Kosu_Geri"
+	return ("Yan_Sag" if f > 0.0 else "Yan_Sol") if tip >= 0 else ("Kosu_Geri" if absf(f) > PI / 2.0 else "Kosu")
+
 func _kosu_ayari(ad: String, h: float):
 	var dogal: float = _dogal.get(_an(ad), 2.0)
 	var tablo: PackedByteArray = _temas.get(_an(ad), PackedByteArray())
@@ -277,11 +287,14 @@ func surus(dt: float, hedef: Vector3, toplu: bool):
 	if hiz.length() > 0.4:
 		var hedef_aci := atan2(hiz.x, hiz.z)
 		var donus := (10.0 if hiz.length() < 6.0 else 6.5) * dt
-		rotation.y = lerp_angle(rotation.y, hedef_aci, clamp(donus, 0.0, 1.0))
+		if not _gk_bak(toplu): rotation.y = lerp_angle(rotation.y, hedef_aci, clamp(donus, 0.0, 1.0))
+	if _gk_bak(toplu): var db := top_yeri - position; rotation.y = lerp_angle(rotation.y, atan2(db.x, db.z), clampf(7.0 * dt, 0.0, 1.0))
 	if kilit <= 0.0:
 		var h := hiz.length()
-		if mevki == "K" and h < 1.5:
+		if mevki == "K" and h < (0.6 if _gk_bak(toplu) else 1.5):
 			oynat("Kaleci_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
+		elif h >= 0.6 and _gk_bak(toplu):
+			model.rotation.y = rotate_toward(model.rotation.y, 0.0, 7.0 * dt); _kosu_ayari(_yon_kosu(h), h)
 		elif h < 0.6:
 			oynat("Atak_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
 		else:
@@ -419,4 +432,4 @@ func ag_poz(p: Vector3, ry: float, h: float, dt: float):
 	if h < 0.6:
 		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
 	else:
-		_kosu_ayari(_kosu_turu(h), h)
+		_kosu_ayari(_yon_kosu(h) if _gk_bak(false) and hiz.length() > 0.3 else _kosu_turu(h), h)

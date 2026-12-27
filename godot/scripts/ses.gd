@@ -863,8 +863,10 @@ func tus():
 
 # ── YAĞMUR SESİ (adım 11b): 2 sn'lik yüksek geçirgen beyaz gürültü döngüsü; efekt sesine bağlı ──
 var _yagmur: AudioStreamPlayer
+var yagmur_izin := false; var yagmur_istek := false
 func yagmur(ac: bool):
-	if not ac:
+	yagmur_istek = ac
+	if not ac or not yagmur_izin:
 		if _yagmur: _yagmur.stop()
 		return
 	if _yagmur == null:
