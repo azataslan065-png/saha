@@ -50,11 +50,13 @@ func _bir(a: String):
 	print("CIKIS %-12s önce(%s) %s" % [a, on, "TEMIZ" if fark.is_empty() else "KÖTÜ " + str(fark)])
 
 func _kapat(k: String):   # sunucudaki çevrimiçi kaydı: maçta → çıkışta
+	while ana.menu == null: await _bek(0.5)
 	ana.veri.kullanici_oturumu = true; if not ana.hizmet._basladi: ana.hizmet.basla()
-	await _bek(2.0); ana._mac_baslat("rastgele"); await _bek(2.0)
+	while not ana.hizmet._basladi: await _bek(0.5)
+	ana._mac_baslat("rastgele"); await _bek(2.0)
 	if ana.oncesi != null and ana.oncesi.acik: ana.oncesi.kapat(); ana._mac_gir("rastgele", "", {})
 	await _bek(1.0); if ana.toren != null and ana.toren.aktif: ana.toren.bitir()
-	await _bek(1.0); ana.hizmet._aktif_yaz(true); await _bek(1.5)
+	await _bek(1.0); ana.hizmet._aktif_yaz(true); await _bek(6.0)
 	print("CIKIS once ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " cevrimici=", await ana.veri._oku("sahaCevrimici/" + ana.veri.profil) != null)
 	match k:
 		"bellek":   # üst üste 10 maç: düğüm, nesne ve bellek artıyor mu
@@ -67,5 +69,5 @@ func _kapat(k: String):   # sunucudaki çevrimiçi kaydı: maçta → çıkışt
 				print("CIKIS bellek maç %d düğüm=%d yetim=%d nesne=%d bellek=%.1f MB doku=%.1f MB" % [i + 1, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), OS.get_static_memory_usage() / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 			get_tree().quit()
 		"kapat": ana.kapat()
-		"cikis": ana._mactan_cik(); await _bek(1.0); print("CIKIS menüde ", await ana.veri._oku("sahaAktif/" + ana.veri.profil)); var p: String = ana.veri.profil; ana._cikis(); await _bek(3.0); print("CIKIS hesaptan sonra ", await ana.veri._oku("sahaAktif/" + p), " cevrimici=", await ana.veri._oku("sahaCevrimici/" + p) != null, " giriş ekranı=", ana.giris_katman != null, " menü=", ana.menu_katman != null, " oyun=", ana.oyun_acik); get_tree().quit()
+		"cikis": ana._mactan_cik(); await _bek(5.0); print("CIKIS menüde ", await ana.veri._oku("sahaAktif/" + ana.veri.profil)); var p: String = ana.veri.profil; ana._cikis(); await _bek(9.0); await ana.veri._oturum(); print("CIKIS hesaptan sonra ", await ana.veri._oku("sahaAktif/" + p), " cevrimici=", await ana.veri._oku("sahaCevrimici/" + p) != null, " giriş ekranı=", ana.giris_katman != null, " menü=", ana.menu_katman != null, " oyun=", ana.oyun_acik); get_tree().quit()
 		"arka": get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); ana.veri.hemen_bekle(3000); print("CIKIS arkada cevap=", ana.veri.kap_sonuc, " ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " duraklı=", get_tree().paused); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); await _bek(1.5); print("CIKIS dönünce ", await ana.veri._oku("sahaAktif/" + ana.veri.profil), " duraklatma ekranı=", ana.mac_katman.visible); get_tree().quit()

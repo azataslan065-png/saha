@@ -58,7 +58,7 @@ func _gorunum_oku():   # günlük ödül penceresini beklemez; ilk maça yetişs
 	if r is Dictionary: reklam = r; reklam_uygula(); _var_ark_yukle()
 
 func durdur():
-	if _basladi: _aktif_yaz(false); veri._yaz("sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE)
+	if veri.profil != "": cevrimdisi_hemen()   # belge silinmeden önce, yavaş ağda da giden yoldan
 	_basladi = false; _duyuru_k = []
 
 func hakem_adi() -> String:

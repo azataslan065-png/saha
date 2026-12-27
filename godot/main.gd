@@ -1783,6 +1783,7 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	else: _macta_sonra(2.6, func(): _s("basla"))
 
 func _cikis(unut := true):
+	hizmet._basladi = false
 	if oyun_acik: _mactan_cik()
 	elif ag_rol != "" or oda_kod != "": oda_cik()
 	hizmet.durdur(); arkadas.durdur(); bakim_ek.girdi = false
@@ -2637,9 +2638,11 @@ var _kapaniyor := false
 func kapat():
 	if _kapaniyor: return
 	_kapaniyor = true; AudioServer.set_bus_mute(0, true)
+	var aktifti: bool = hizmet._basladi; hizmet._basladi = false   # maçtan çıkış "çevrimiçi" yazmasın: yavaş ağda "çevrimdışı"nın üstüne biniyordu
 	if oyun_acik: _mactan_cik()
 	elif ag_rol != "" or oda_kod != "": oda_cik()
-	hizmet.cevrimdisi_hemen(); hizmet._basladi = false; arkadas.durdur()
+	if aktifti: hizmet.cevrimdisi_hemen()
+	arkadas.durdur()
 	var t := Time.get_ticks_msec()
 	while not veri.hemen_bitti() and Time.get_ticks_msec() - t < 2000: await get_tree().process_frame
 	print("KAPAT cevap=%s oyun=%s" % [veri.kap_sonuc, oyun_acik])
