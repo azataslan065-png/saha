@@ -222,7 +222,7 @@ func _anonim_ac(cfg: ConfigFile) -> bool:
 	var y := await _kimlik_istek(KIMLIK + "signUp", {"returnSecureToken": true})
 	if y.ok and y.d.has("idToken"):
 		_belge(y.d.idToken, String(y.d.get("refreshToken", "")))
-		cfg.set_value("o", "yenile", y.d.get("refreshToken", "")); cfg.save(OTURUM_DOSYA)
+		cfg.set_value("o", "yenile", y.d.get("refreshToken", "")); preload("res://scripts/ayarlar.gd").guvenli_kaydet(cfg, OTURUM_DOSYA)
 		return true
 	return false
 
@@ -241,7 +241,7 @@ static func profil_kimligi(isim: String) -> String:
 	return "v_" + cik
 
 func hatirla_oku() -> bool: var c := ConfigFile.new(); c.load(OTURUM_DOSYA); return bool(c.get_value("a", "hatirla", true))
-func hatirla_yaz(a: bool): var c := ConfigFile.new(); c.load(OTURUM_DOSYA); c.set_value("a", "hatirla", a); c.save(OTURUM_DOSYA)
+func hatirla_yaz(a: bool): var c := ConfigFile.new(); c.load(OTURUM_DOSYA); c.set_value("a", "hatirla", a); preload("res://scripts/ayarlar.gd").guvenli_kaydet(c, OTURUM_DOSYA)
 
 func hatirlanan_ad() -> String:
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
@@ -284,13 +284,13 @@ func isim_sakla(hatirla: bool):   # şifresiz eski hesap: yalnız ad hatırlanı
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	if cfg.has_section("k"): cfg.erase_section("k")
 	if hatirla: cfg.set_value("k", "ad", ad)
-	cfg.save(OTURUM_DOSYA)
+	preload("res://scripts/ayarlar.gd").guvenli_kaydet(cfg, OTURUM_DOSYA)
 
 func oturum_sakla(hatirla: bool):   # "Beni hatırla" işaretli değilse isim de oturum da saklanmaz
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
 	if cfg.has_section("k"): cfg.erase_section("k")
 	if hatirla: cfg.set_value("k", "yenile", _yenile_anahtari); cfg.set_value("k", "profil", profil); cfg.set_value("k", "ad", ad)
-	cfg.save(OTURUM_DOSYA)
+	preload("res://scripts/ayarlar.gd").guvenli_kaydet(cfg, OTURUM_DOSYA)
 
 # Yeni hesap (eski şifreden taşıma). E-posta kullanılıyorsa önce aynı şifreyle giriş denenir, olmazsa sürüm artırılır.
 func _hesap_olustur(p: String, pw: String, k: Dictionary) -> Dictionary:
@@ -338,7 +338,7 @@ func giris(isim: String, sifre: String, hatirla := true) -> Dictionary:
 
 func cikis(unut := true):
 	var cfg := ConfigFile.new(); cfg.load(OTURUM_DOSYA)
-	if unut and cfg.has_section("k"): cfg.erase_section("k"); cfg.save(OTURUM_DOSYA)
+	if unut and cfg.has_section("k"): cfg.erase_section("k"); preload("res://scripts/ayarlar.gd").guvenli_kaydet(cfg, OTURUM_DOSYA)
 	_id_token = ""; _yenile_anahtari = ""; kullanici_oturumu = false; profil = ""; ad = ""; uid = ""; profil_kaydi = {}; google_bagli = false; google_ad = null; hata_tur = ""; kayit_yuklendi = false
 
 # Kayıtlı hesapla şifresiz giriş (dokun-başla, saha.html gsDokun). Dönen: {durum: "ok" | "sifre" | "yenile" | "yok" | "ag"}
