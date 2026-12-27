@@ -39,7 +39,7 @@ func kur(v, a):
 	# yöneticinin uygulama içi arka planı (saha.html #oyunArkaplan + koyu geçiş)
 	_ark = TextureRect.new(); _ark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _ark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _ark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; _ark.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ark.visible = false; add_child(_ark)
 	var ag := Gradient.new(); ag.offsets = PackedFloat32Array([0.0, 0.38, 1.0]); ag.colors = PackedColorArray([Color(ZEMIN, 0.86), Color(ZEMIN, 0.7), Color(ZEMIN, 0.92)]); var agt := GradientTexture2D.new(); agt.gradient = ag; agt.fill_to = Vector2(0, 1); agt.width = 8; agt.height = 128
-	var agr := TextureRect.new(); agr.texture = agt; agr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; agr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); agr.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ark.add_child(agr)
+	var agr := TextureRect.new(); agr.texture = agt; agr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; agr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); agr.mouse_filter = Control.MOUSE_FILTER_IGNORE; _ark.add_child(agr); _ark_perde = agr
 	var isik := TextureRect.new(); var gt := GradientTexture2D.new(); var g := Gradient.new()   # üstte hafif yeşil stadyum ışığı
 	g.colors = PackedColorArray([Color(VURGU2, 0.16), Color(VURGU2, 0.0)]); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.0); gt.fill_to = Vector2(0.5, 1.0); gt.width = 256; gt.height = 128
 	isik.texture = gt; isik.stretch_mode = TextureRect.STRETCH_SCALE; isik.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; isik.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); isik.offset_bottom = 330; isik.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(isik)
@@ -244,12 +244,16 @@ func _takim() -> Control:
 # Dikey kaydırmalı sayfa gövdesi; yeniden çizimde kaldığı yer korunur
 var _kay_y := {}
 var _ark: TextureRect
+var _ark_perde: TextureRect
+# Yöneticinin görseli koyu perdeyle, oyunun kendi menü teması (assets/arayuz/menu.jpg) hafif perdeyle gösterilir
+func _ark_koy(t: Texture2D):
+	_ark.texture = t if t != null else load("res://assets/arayuz/menu.jpg"); _ark.visible = true; _ark_perde.modulate.a = 1.0 if t != null else 0.35
 func _gorsel_uygula(logo: TextureRect):
-	var a: Texture2D = veri.gorsel_onbellek("oyunArkaplan"); if a != null: _ark.texture = a; _ark.visible = true
+	_ark_koy(veri.gorsel_onbellek("oyunArkaplan"))
 	var l: Texture2D = veri.gorsel_onbellek("logo"); if l != null: logo.texture = l
 	var a2 = await veri.gorsel_guncelle("oyunArkaplan")
-	if a2 is Texture2D: _ark.texture = a2; _ark.visible = true
-	elif a2 is String: _ark.visible = false
+	if a2 is Texture2D: _ark_koy(a2)
+	elif a2 is String: _ark_koy(null)
 	var l2 = await veri.gorsel_guncelle("logo")
 	if l2 is Texture2D: logo.texture = l2
 	elif l2 is String: logo.texture = preload("res://assets/yazi/saha-logo.png")

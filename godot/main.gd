@@ -129,6 +129,8 @@ func _ready():
 	oyn.m = self
 	demo = OS.get_cmdline_user_args().has("--demo")
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--kam="): _serbest_kam = a.substr(6).split_floats(",")
+		if a == "--hudsuz": set_meta("hudsuz", true)
 		if a.begins_with("--oyn-olc="): _olc = load("res://scripts/oyn_olc.gd").new(); _olc.m = self; _olc.bitis = float(a.split("=")[1])
 	get_tree().node_added.connect(_kaydirma_gecir); RenderingServer.frame_pre_draw.connect(_3b_guncelle)
 	for a in OS.get_cmdline_user_args():
@@ -861,6 +863,7 @@ func _physics_process(dt: float):
 	elif ant_tur != "": _ant_adim(dt)
 	elif not PEN.is_empty(): _pen_atis_adim(dt)
 	_kamera(dt)
+	if has_meta("hudsuz"): hud.visible = false
 	if kontrol != null:
 		halka.position = Vector3(kontrol.position.x, 0.03, kontrol.position.z)
 	hud.kaleci = kontrol != null and kontrol.mevki == "K" and top.sahip != kontrol and not demo
@@ -1117,6 +1120,7 @@ func _kapali(a: Vector3, b: Vector3, rakip: int) -> float:
 # Araya başkası dokunduysa ya da top sekmeyse (blok, göğüs, kafa) alabilir.
 const Oynanis := preload("res://scripts/oynanis.gd")
 var oyn = Oynanis.new()
+var _serbest_kam := PackedFloat64Array()   # test: --kam=x,y,z,hx,hy,hz,fov
 var _olc = null   # test ölçümü (--oyn-olc)
 var _sv := {}   # son bilinçli vuruş: {p, al: hedefteki arkadaş, t}
 func _elle_alabilir(gk, son = null) -> bool:
@@ -1377,6 +1381,7 @@ func _duran_ai(o, dt: float):
 
 # ───────────────────────── KAMERA ─────────────────────────
 func _kamera(dt: float):
+	if _serbest_kam.size() == 7: kamera.position = Vector3(_serbest_kam[0], _serbest_kam[1], _serbest_kam[2]); kamera.look_at(Vector3(_serbest_kam[3], _serbest_kam[4], _serbest_kam[5])); kamera.fov = _serbest_kam[6]; return
 	if _var_kamera(dt): return
 	match test_kam:
 		"kale": kamera.position = Vector3(43.0, 3.2, 10.5); kamera.look_at(Vector3(52.0, 0.8, 0.5)); return
