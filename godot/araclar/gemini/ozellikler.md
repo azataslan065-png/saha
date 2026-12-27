@@ -19,3 +19,6 @@ PUAN TABLOSU (ayrı uygulama): puan durumu, sohbet, haber/video, maç detayı, s
 
 # AZAT'ın kararları (bunlara aykırı öneri sunulmaz)
 Para harcatan hizmet yok, ücretsiz kalır. Maçın sonucu oyuncu gücüne ve beceriye bağlıdır, lig maçında zorluk ayarı olmaz. Kadın karakter ve domuz görseli kullanılmaz. Yüklenen video ve fotoğraflar indirilemez. Tekrar geçişinde logo ve yazı yok. Oyunu yaklaşık 4 kişilik bir arkadaş ligi oynuyor; büyük kitle isteyen fikirler işe yaramaz.
+
+# ŞU AN AÇIK OLAN BÖLÜMLER: Takım (kadro, transfer, forma), Antrenman, Ayarlar, rastgele maç. Lig ve Arkadaş gizli. Kariyer / Ana Lig modu YOK.
+# BEKLETİLEN FİKİRLER (AZAT: "Ana Lig modunda iyi olur, şimdilik bizde yok"; yeniden önerilmez): oyuncu kiralama, basın toplantısı, devre arası konuşması, meydan okuma, altyapı gözlemcisi, lig gazetesi / manşet, oylamalar, kaptan komutu, takım fotoğrafı, ceza seçimi, ekrana çizim. Moral, hikâye ve kulüp yönetimi türü fikirler de bu gruba girer.
