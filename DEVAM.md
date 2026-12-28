@@ -114,3 +114,10 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Akış: denetim.yml (kod paketi) → bulgularda "goruntu" (sahne adı) → aynı iddialar birleştirilir → `godot/araclar/denetim/sahne.sh <klasör> <ad,ad>` (scripts/sahne.gd; jpg + durum.json) → araclar/delil'e commit + gruba upload_asset → aynı iş akışına `delil` listesiyle ikinci paket (iddia, kim, sahne, url, ornek, durum, medya) → Gemini hükmü fotoğrafıyla gruba kendiliğinden düşer.
 - `ornek` (doğru görünüm fotoğrafı) ZORUNLU sayılır: örneksiz, yakın kameraya "geniş açı" dedi; örnekle doğru bildi. Tuzak fotoğraf `sessiz: true` ile gönderilir, gruba yazılmaz.
 - Groq (gpt-oss-120b) görüntü göremez. Gemini ücretsiz hakkı günlük dolabiliyor (429): sahne sayısını az tut, aynı iddiayı bir kez sor.
+
+## (28 Ara) Adım 38: EKRAN KİLİDİ + TRİBÜN KAMERASI
+- Kök neden: `_notification` ağaçta dolaşırken `add_child` reddedilir ("Parent node is busy"); oyun duraklıyor, `mac_katman` hiç eklenmiyordu. KURAL: bildirim içinde ekran açma, `call_deferred` kullan. Godot 4.6 Vulkan'da PAUSED/RESUMED ikişer kez gelir.
+- `_arka_uygun`, `_arka_panel`; bakim.gd'de duraklatma bekçisi; çevrimiçi: `hizmet.ek_yaz` + `ag_ek.arka_kaydi` (rakip hemen görür). Geri tuşu da ertelendi.
+- Kamera: `_tribun_ustu` (5 stadyum ölçümü `--tribun-olc`), `_kadraj` yalnız yükselir; top yakın çizgideyken bakış içeri kayar.
+- Test: `--yasam-test` (/tmp/gt/yasam.sh, 15 kontrol), `--yasam-ag` (iki cihaz). Sanal telefon: `.github/workflows/godot-emu.yml` (araclar/emu değişince kendiliğinden; çıktı sürüm `godot-emu`, REST ile alınır; çok yavaş, ekran görüntüsü siyah, günlüğe bakılır).
+- Denetim paketine "KAPANMIŞ konular, yazma" listesi eklenir.
