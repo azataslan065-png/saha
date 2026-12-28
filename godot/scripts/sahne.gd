@@ -3,7 +3,7 @@ extends Node
 const MENU := {"menu_kadro": "takim", "menu_transfer": "takim", "menu_antrenman": "antrenman", "menu_ayarlar": "ayarlar"}
 var ana; var K := ""; var C := []
 func _k(n: int): for i in n: await get_tree().process_frame
-func dok(p: Vector2, bas: bool): var e := InputEventScreenTouch.new(); e.index = 0; e.position = p; e.pressed = bas; ana.get_viewport().push_input(e, true)
+func dok(p: Vector2, bas: bool, i := 0): var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = bas; ana.get_viewport().push_input(e, true)
 func tik(p: Vector2): dok(p, true); await _k(2); dok(p, false); await _k(2)
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS; var S := []
@@ -33,7 +33,16 @@ func kur(s: String):
 			ana.devre = 2; ana.sure = ana.HALF; ana._baslama_vurusu(1, false); ana._toren().basla("ikinci", func(): ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
 		"devre_arasi": ana.durum = "devre"; ana._devre_paneli(); await _k(8)
 		"duraklat": ana._duraklat(); await _k(8)
-		"duraklat_devam": dok(ana.hud._stick_yer(), true); await _k(3); ana._duraklat(); await _k(8); dok(ana.hud._stick_yer(), false); ana._devam(); await _k(12)
+		"duraklat_devam", "devre_arasi_devam":   # çubuk, Koş ve Şut basılıyken ekran değişir; parmaklar panelde kalkar; panel kapanır
+			var D: Dictionary = ana.hud._dugmeler(); dok(ana.hud._stick_yer(), true, 0); dok(D.kos[0], true, 1); dok(D.sut[0], true, 2); await _k(3)
+			if s == "duraklat_devam": ana._duraklat()
+			else: ana.devre = 2; ana.sure = ana.HALF; ana.durum = "devre"; ana._devre_paneli()
+			await _k(8); dok(ana.hud._stick_yer(), false, 0); dok(D.kos[0], false, 1); dok(D.sut[0], false, 2); await _k(2)
+			if s == "duraklat_devam": ana._devam()
+			else:
+				ana._ikinci_yari(); await _k(3)
+				if ana.toren != null and ana.toren.aktif: await gec()
+			await _k(12)
 		"degisim": get_tree().paused = true; ana._ekran().degisim(func(): pass); await _k(8)
 		"mac_sonu": ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
 		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
@@ -48,5 +57,5 @@ func kur(s: String):
 		_: await _k(40)   # mac: açık oyun
 func cek(s: String):
 	await RenderingServer.frame_post_draw; ana.get_viewport().get_texture().get_image().save_jpg(K + "/" + s + ".jpg", 0.88)
-	var hud = ana.hud; C.append({"sahne": s, "kamera": ana._kam_ad(), "durum": ana.durum, "duraklatilmis": get_tree().paused, "mac_ekrani_gorunur": hud.is_visible_in_tree(), "cubuk_takili": hud._joy_id != -1, "duran_top": ana.duran_tur if ana.durum in ["duran", "baslama"] else "", "topu_kullanan_kontrolde": ana.kontrol == ana.duran_oyuncu})
+	var hud = ana.hud; C.append({"sahne": s, "kamera": ana._kam_ad(), "durum": ana.durum, "duraklatilmis": get_tree().paused, "mac_ekrani_gorunur": hud.is_visible_in_tree(), "cubuk_takili": hud._joy_id != -1, "kos_basili": hud.kos_basili, "sut_basili": hud.sut_basili, "duran_top": ana.duran_tur if ana.durum in ["duran", "baslama"] else "", "topu_kullanan_kontrolde": ana.kontrol == ana.duran_oyuncu})
 	print("SAHNE ", C[-1])
