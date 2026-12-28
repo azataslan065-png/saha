@@ -1412,7 +1412,8 @@ func _duran_ai(o, dt: float):
 	if o == duran_oyuncu:
 		if _atici_geliyor(o, dt): return
 		o.hiz = Vector3.ZERO
-		o.bak(top.position + Vector3(hy(o.takim) * 10.0, 0, -sign(top.position.z) * 10.0), dt)
+		if duran_tur in ["tac", "korner", "kale"]: _atici_bak(o)   # (29 Ara, nöbetçi buldu) kornerde saha dışına dönüyordu
+		else: o.bak(top.position + Vector3(hy(o.takim) * 10.0, 0, -sign(top.position.z) * 10.0), dt)
 		if duran_tur == "serbest" or duran_tur == "penalti": o.bak(Vector3(hy(o.takim) * SAHA_X, 0, 0), dt)
 		if duran_tur == "korner" and durum_sure <= 0.0 and durum_sure > -3.5:   # koşucular yerine varmadan korner kullanılmaz (saha.html _kornerHazir)
 			for q in _korner_rol.keys().slice(0, 3): if q.position.distance_to(_korner_rol[q]) > 3.0: return
@@ -1479,9 +1480,11 @@ func _kamera(dt: float):
 	var fov := clampf(rad_to_deg(2.0 * atan(tan(atan(25.0 / Vector2(zc - bz, yk).length())) / asp)), 22.0, 70.0)
 	var km := _kamera_modu(Vector3(cx, yk, zc), Vector3(cx, 0.6, _kam_bakz - clampf(_kam_bakz - 17.0, 0.0, 17.0) * 0.42), fov)   # top yakın çizgideyken bakış içeri kayar: altta tribün değil saha görünür
 	var yer: Vector3 = km[0]; var bak: Vector3 = km[1]; fov = km[2]
+	var kk: Array = _korner_kadraj(asp, yer) if _kam_korner() and _kam_ad() in ["yayin", "yakin"] else []
+	if not kk.is_empty(): yer = kk[0]; bak = kk[1]; fov = kk[2]
 	# Taç / korner: açı aynı kalır, bakış topu kullanacak oyuncu düğmelerin ve haritanın altında kalmayacak kadar ona döner
 	var ek_h := Vector3.ZERO; var ek_y := Vector3.ZERO
-	if _duran_bekliyor() and ant_tur == "" and duran_tur in ["korner", "tac"]:
+	if _duran_bekliyor() and ant_tur == "" and duran_tur in ["korner", "tac"] and kk.is_empty():
 		var bk: Vector3 = bak - Vector3(0, 0, 1.0) if duran_tur == "tac" and top.position.z > 0.0 and _kam_ad() == "yayin" else bak   # yakın çizgide taç: atıcı altta, saha üstte görünür
 		var kd := _kadraj(yer, bk, fov, Vector3(tp.x if duran_tur == "tac" else clampf(top.position.x, -SAHA_X, SAHA_X), 0.4, clampf(top.position.z, -SAHA_Z, SAHA_Z)), asp); ek_h = kd[0] - bak; ek_y = kd[1] - yer
 	_kam_ekb = ek_h if otur else _kam_ekb.lerp(ek_h, minf(1.0, dt * 3.5)); _kam_eky = ek_y if otur else _kam_eky.lerp(ek_y, minf(1.0, dt * 3.5))
@@ -1505,6 +1508,32 @@ func _kamera(dt: float):
 var _kam_ekb := Vector3.ZERO
 var _kam_eky := Vector3.ZERO
 # p noktası düğmelerin ve haritanın dışındaki bölgeye (yatay ±0,42, alt 0,42) girene kadar kamera aynı yönde geri çekilir; yetmezse bakış hafifçe döner
+# KORNER KADRAJI (29 Ara, AZAT: "vuruş yapılana kadar böyle kalıyor"): atıcıyı düğmelerden kaçırmak için kamera köşeye dönüyor, ekranı tribün
+# dolduruyor, kale görünmüyordu. Artık atıcı, iki direk ve ceza sahası birlikte görünür; açının yönü aynı kalır. Köşe başına bir kez hesaplanır.
+var _kk_on := {}
+func _korner_kadraj(asp: float, yer0: Vector3) -> Array:
+	var sx := signf(top.position.x); var sz := signf(top.position.z); var ad := "%s%d%d%.2f" % [_kam_ad(), sx, sz, asp]
+	if _kk_on.has(ad): return _kk_on[ad]
+	var at := Vector3(sx * 52.4, 0.9, sz * 33.9); var N := [Vector3(sx * SAHA_X, 2.4, -3.7), Vector3(sx * SAHA_X, 2.4, 3.7), Vector3(sx * SAHA_X, 0, -3.7), Vector3(sx * SAHA_X, 0, 3.7), Vector3(sx * 41.5, 0, 0), Vector3(sx * 47.0, 0.9, -sz * 9.0)]
+	var iyi := []; var ep := 1e9
+	for kx in [24.0, 32.0, 40.0]:
+		for ky in ([18.0, 22.0, 26.0] if _kam_ad() == "yayin" else [12.0, 15.0]):
+			var y := _tribun_ustu(Vector3(sx * kx, ky, (50.0 if _kam_ad() == "yayin" else 46.0) if sz > 0 else (30.0 if _kam_ad() == "yayin" else 20.0)))
+			for bx in [30.0, 34.0, 38.0, 42.0, 46.0, 50.0]:
+				for bz in [-18.0, -12.0, -6.0, 0.0, 6.0, 12.0, 18.0]:
+					var b := Vector3(sx * bx, 0.6, bz); if b.z > y.z - 8.0: continue
+					var T := Transform3D(Basis.IDENTITY, y).looking_at(b, Vector3.UP).affine_inverse()
+					for f in [30.0, 35.0, 40.0, 45.0, 50.0, 56.0]:
+						var p: float = f + 45.0 * absf((b - y).normalized().x); if p >= ep: continue
+						var h := tan(deg_to_rad(f * 0.5)); var q := T * at; if q.z > -1.0: continue
+						var u := Vector2(q.x / -q.z / (h * asp), q.y / -q.z / h)   # atıcı: çubuk, harita ve düğmelerin dışında
+						if absf(u.x) > 0.88 or u.y > 0.72 or u.y < -0.86 or (u.y < -0.12 and (u.x < -0.5 or u.x > 0.47)) or (u.y < -0.3 and u.x > -0.24 and u.x < 0.29): continue
+						var ok := true
+						for n in N:
+							var v := T * (n as Vector3); var w := Vector2(v.x / -v.z / (h * asp), v.y / -v.z / h)
+							if v.z > -1.0 or absf(w.x) > 0.92 or w.y > 0.76 or w.y < -0.3 or (w.x > 0.47 and w.y < 0.2): ok = false; break
+						if ok: ep = p; iyi = [y, b, f]
+	_kk_on[ad] = iyi; return iyi
 func _kadraj(yer: Vector3, bak: Vector3, fov: float, p: Vector3, asp: float) -> Array:
 	var b := bak; var y := yer; var geri := Vector3(0, 0.45, 0)   # yalnız YÜKSELİR: geriye çekilince yakın tribünün içine giriyordu (28 Ara, taç)
 	for i in 60:

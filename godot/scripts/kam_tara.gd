@@ -25,6 +25,11 @@ func _ready():
 			var x := rs.randf_range(-48, 48); ana.top.position = Vector3(x, 0.11, rs.randf_range(10, 33.8)); await _k(rs.randi_range(1, 40))
 			ana.top.sahip = null; ana.top.son_dokunan = (ana.ev if i % 2 else ana.dep)[6 + i % 4]; ana.top.hiz = Vector3(rs.randf_range(-14, 14), rs.randf_range(0, 15), rs.randf_range(6, 30))
 			for q in 200: await _k(1); olc("dis")
+	for m in ["yayin", "yakin"]:   # korner kadrajı her ekran oranında ve köşede bulunabiliyor mu
+		ana._kam_mac = m
+		for asp in [1.6, 1.78, 2.0, 2.17, 2.35]:
+			for ks in [Vector3(51.9, 0.11, 33.4), Vector3(51.9, 0.11, -33.4), Vector3(-51.9, 0.11, 33.4), Vector3(-51.9, 0.11, -33.4)]:
+				ana.top.position = ks; if ana._korner_kadraj(asp, Vector3.ZERO).is_empty(): _yaz("mac/korner kadraji bulunamadi %s %.2f" % [m, asp], str(ks))
 	# 2) DOĞAL MAÇ: yapay zekâ oynar, hiçbir şey elle kurulmaz; kurallar her karede denenir
 	ana.sure = ana.HALF * 0.2; ana.devre = 1; var oynanan := 0; var ayni := 0; var son := ""; var DK := int(OS.get_environment("NS")) if OS.has_environment("NS") else 60
 	ana.durum = "oyun"; ana.duran_oyuncu = null; ana.toplayici.sifirla(); ana.top.position = Vector3(0, 0.11, 0); ana.top.hiz = Vector3.ZERO; ana.top.sahip = null; ana.top.disarida = false
@@ -41,6 +46,11 @@ func _ready():
 			if ana.durum == "duran" and ana.duran_tur in ["tac", "korner", "kale"] and at != null and ana._atici == null and ana.durum_sure <= 0.25:
 				var ice: Vector3 = Vector3(0, 0, -signf(t.z)) if ana.duran_tur == "tac" else (Vector3(-signf(t.x), 0, -signf(t.z)) if ana.duran_tur == "korner" else Vector3(-signf(t.x), 0, 0))
 				if (at.position - t).dot(ice) > 0.1 or at.ileri().dot(ice.normalized()) < 0.2: _yaz("mac/atici yanlis yerde ya da tribune donuk " + ana.duran_tur, "atici=%s yuz=%s top=%s" % [at.position.snappedf(0.1), at.ileri().snappedf(0.1), t.snappedf(0.1)])
+			if ana.durum == "duran" and ana.duran_tur == "korner" and at != null and ana._atici == null and ana.durum_sure <= 0.25 and ana._kam_ad() in ["yayin", "yakin"] and not sk:   # kornerde kale ve atıcı birlikte görünür
+				var ek: Vector2 = get_viewport().get_visible_rect().size
+				for nk in [Vector3(signf(t.x) * 52.5, 1.2, -3.6), Vector3(signf(t.x) * 52.5, 1.2, 3.6), at.position + Vector3(0, 1, 0)]:
+					var e2: Vector2 = ana.kamera.unproject_position(nk) / ek
+					if ana.kamera.is_position_behind(nk) or e2.x < 0.0 or e2.x > 1.0 or e2.y < 0.0 or e2.y > 1.0: _yaz("mac/kornerde kale ya da atici gorunmuyor", "nokta=%s ekran=%s" % [nk.snappedf(0.1), e2.snappedf(0.01)]); break
 			for o in ana.ev + ana.dep:
 				if not o.dis and (absf(o.position.x) > 62.0 or absf(o.position.z) > 42.0 or not o.position.is_finite()): _yaz("mac/oyuncu saha disinda", str(o.position.snappedf(0.1)))
 			var im: String = ana.durum + str(t.snappedf(0.2)); ayni = ayni + 1 if im == son and not sk and not get_tree().paused else 0; son = im

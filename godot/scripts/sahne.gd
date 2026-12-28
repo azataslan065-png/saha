@@ -58,6 +58,9 @@ func kur(s: String):
 			for q in 300: await _k(1); if ana.durum == "duran" and ana._atici == null and ana.toplayici.aktif.is_empty(): break
 			await _k(20); if OS.has_environment("TA"): ana.hud.pas_bas = true; await _k(int(OS.get_environment("TA")))
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
+		"kose1", "kose2", "kose3", "kose4":   # dört köşe, gerçek vuruşla (1-2 sağ, 3-4 sol; tek sayı yakın)
+			var sg: float = h if s in ["kose1", "kose2"] else -h; ana.top.sahip = null; ana.top.position = Vector3(sg * 49.0, 0.11, 14.0 if s in ["kose1", "kose3"] else -14.0); ana.top.son_dokunan = ana.dep[5] if sg == h else ana.ev[3]; ana.top.hiz = Vector3(sg * 22.0, 4.0, 0)
+			for q in 200: await _k(1); if ana.durum == "duran" and ana._atici == null and ana.toplayici.aktif.is_empty(): break
 		"korner": ana.top.hiz = Vector3(8 * h, 0, 0); ana._out_oldu(Vector3(h * 53.0, 0.1, 12), r); await _k(70)
 		"kale": ana.top.hiz = Vector3(-8 * h, 0, 0); ana._out_oldu(Vector3(-h * 53.0, 0.1, 12), r); await _k(60)
 		"serbest": ana._duran_baslat("serbest", 1, Vector3(h * 26.0, 0.11, 6)); await _k(60)

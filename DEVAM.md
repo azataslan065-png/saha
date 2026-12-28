@@ -144,3 +144,8 @@ Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın baş�
 - Ölçüm: 200 taçta arkadaşa ulaşan 162 → 160 (aynı). İLK dokunana bak; sahip'e bakmak verkaçı "kendisi" sayar.
 - Nöbetçi: doğal maç artık bitmiyor (süre geri alınır), oynanan kare azsa kendisi hata verir; atıcı yeri/yönü kuralı eklendi, eski kodda taç ve kale vuruşunu yakaladı.
 - Görüntü: /tmp/gt/tv.sh gl_compatibility + --ornek ile çalışır (mobile yöntemi bu makinede kilitleniyor).
+
+## (29 Ara) Adım 42: KORNER KADRAJI (AZAT buldu)
+- Neden: `_kadraj` atıcıyı düğmelerden kaçırmak için kamerayı köşeye çeviriyordu; ekranı tribün dolduruyor, kale görünmüyordu. Çözüm: `_korner_kadraj` (Yayın ve Yakın; atıcı + iki direk + ceza sahası; ekran oranı ve köşe başına bir kez hesaplanır).
+- Nöbetçi yeni kuralla yapay zekânın kornerde saha dışına döndüğünü buldu, düzeldi (`_atici_bak`). Kurallar: kornerde kale/atıcı görünür; 5 ekran oranı × 4 köşe.
+- SAHA Grubu: fotoğraf, metindeki "📷 <kimlik>" satırının yerinde (maddenin altında) çıkar. Mesaj yazarken bu biçim kullanılır.
