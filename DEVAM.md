@@ -136,4 +136,5 @@ Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın baş�
 ## (28 Ara) Adım 40: KALICI DENETİM DÜZENİ
 - Nöbetçi: `godot/araclar/denetim/nobetci.sh` + `.github/workflows/godot-nobetci.yml` (her push'ta; ücretsiz). Dışarı vuruşlar + 4 kamerada doğal maç + 72 duran top + dokunuş + ekran kilidi. godot-apk.yml buna bağlı: temiz geçmeden APK yok. Eski hatalı top.gd'yi doğal maçta yakaladı. KURAL: AZAT'ın bulduğu her hata için önce nöbetçiye onu yakalayan sınama eklenir.
 - Rapor süzgeci (ortak-oyun gemini/denetim.py): satır kodda aranır, `kanit` zorunlu, diğer denetçi çürütür; yalnız ayakta kalan yazılır. `sessiz: true` = tuzaklı sınav. Sınav: hatalı kodda Gemini buldu + Groq doğruladı; temiz kodda 0 yanlış madde.
-- KALAN: iki denetçinin ONAY'ı, APK teslimi.
+- Nöbetçi raporu: saha deposu issue #1 → Gmail → SAHA Grubu (kim: Nöbetçi).
+- Sürüm 39: Gemini ONAY; Groq RET (önce konuk ekranı: denendi, 4.200 kare temiz; sonra gerçek telefon). APK (b34d8fb) AZAT'a telefon denemesi için verildi. KALAN: AZAT'ın telefon sonucu Groq'a yazılıp ONAY istenir; kullanılmayan hazır animasyonlar (taç, elle atış, uzun top...) bağlanacak.
