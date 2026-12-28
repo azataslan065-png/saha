@@ -102,3 +102,9 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Çözüm: `_duran_bekci` (atıcı yenileme, kontrol kilidi, 18 sn üst sınır), `_duran_kullan` (kullanıcı/konuk/bekçi ortak), 9 sn boşta kalırsa pas, 2 sn sonra ipucu, `_atici_yer` en çok 24 m, `_kadraj` (taç/korner).
 - Kamera: her maç Ayarlar'daki açıyla başlar (varsayılan Yayın); maç içi düğme yalnız o maç (`_kam_mac`); `kamSurum` ile eski kayıt bir kez Yayın'a döner.
 - Test: `--duran-test` (/tmp/gt/duran.sh; 72 durum, kilit 11 → 0), `--duran-ag` (iki cihaz).
+
+## (28 Ara) Adım 36: DOKUNUŞ GEÇMESİ + KÖR DENETİM
+- Neden: gizli hud dokunuş alıyordu; törendeki "Geç" kamera/duraklat düğmelerinin üstünde → maç başı ve 2. yarıda açı değişiyordu. Duraklayınca çubuk/Şut/Koş takılı kalıyordu.
+- Çözüm: hud.acik_mi() (yalnız maç ekranı öndeyken basılır), hud.birak() (duraklama, görünürlük, odak kaybı, panel ve tören bitişi). Başlama düdüğü bir kez (`_baslama_vurusu(b, duduk)`).
+- Test: `--dokun-test` (/tmp/gt/dokun.sh; gerçek dokunuş, 16 kontrol: 14 hata → 0). Yeni bir üst ekran eklenince buraya da eklenir.
+- Kör denetim: ortak-oyun `denetim.yml` (paket JSON: istek + tam kod parçaları). Tuzaklı kopya YALNIZ pakette; bu depoya yazılmaz. Karar: en az 2/3 tuzak bulamayanın onayı sayılmaz.

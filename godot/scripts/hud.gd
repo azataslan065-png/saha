@@ -157,13 +157,28 @@ func _ust_dokun(p: Vector2, parmak := 0) -> bool:
 	agirlik_acik = 0.0
 	return false
 
+# (28 Ara) KÖK NEDEN: hud gizliyken de dokunuş alıyordu; törendeki "Geç" düğmesi üstteki kamera/duraklat düğmelerinin üstüne bindiği için
+# açı kendiliğinden değişiyordu. Maç düğmeleri yalnız maç ekranı gerçekten öndeyken basılır.
+func acik_mi() -> bool:
+	if not is_visible_in_tree() or get_tree().paused: return false
+	if ana == null: return true
+	if not ana.oyun_acik or (ana.toren != null and ana.toren.aktif) or (ana.oncesi != null and ana.oncesi.acik): return false
+	return (ana.mac_katman == null or not ana.mac_katman.visible) and not (ana.durum in ["devre", "bitti"])
+# Parmak kalkmadan ekran değişirse (duraklatma, tören, devre arası, uygulamadan çıkma) hiçbir düğme ve çubuk basılı kalmaz
+func birak():
+	_joy_id = -1; joy = Vector2.ZERO; _dugme_id = {}; _kam_dok = []; pas_basili = false; kos_basili = false; sut_basili = false; baski_basili = false; sut_birakti = -1.0; sut_tur = "normal"
+	pas_bas = false; mud_bas = false; kay_bas = false; uzun_bas = false; degistir_bas = false; kamera_bas = false; yeniden_bas = false; gec_bas = false
+func _notification(w):
+	if w == NOTIFICATION_PAUSED or w == NOTIFICATION_VISIBILITY_CHANGED or w == NOTIFICATION_APPLICATION_FOCUS_OUT: birak()
+
 func _input(e):
 	if duzen_modu:
 		_duzen_input(e); return
+	if e is InputEventScreenTouch and e.pressed and not acik_mi(): return
 	if e is InputEventScreenTouch:
 		if e.pressed: kol_modu = false
 		if e.pressed:
-			if _ust_dokun(e.position, e.index): queue_redraw(); return
+			if not tekrar_gizle and not var_ekran and _ust_dokun(e.position, e.index): queue_redraw(); return   # tekrarda üst çubuk çizilmez
 			var hangi := _dugme_bul(e.position)
 			if hangi != "":
 				_dugme_id[e.index] = hangi
@@ -201,6 +216,7 @@ func _dugme_bul(p: Vector2) -> String:
 	return ""
 
 func _bas(ad: String, basili: bool):
+	if basili and not acik_mi(): return
 	match ad:
 		"sut":
 			if basili: sut_basili = true; sut_sure = 0.0

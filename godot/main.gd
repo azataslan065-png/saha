@@ -133,6 +133,7 @@ func _ready():
 		if a.begins_with("--foto-kam="): var ft = load("res://scripts/foto_test.gd").new(); ft.ana = self; ft.L = Array(FileAccess.get_file_as_string(a.substr(11)).strip_edges().split("\n")); add_child(ft)
 		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
 		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
+		if a == "--dokun-test": var dk = load("res://scripts/dokun_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
 		if a == "--duran-test": var du = load("res://scripts/duran_test.gd").new(); du.ana = self; (func(): add_child(du)).call_deferred()
 		if a == "--insan-test": var it = load("res://scripts/insan_test.gd").new(); it.ana = self; (func(): add_child(it)).call_deferred()
 		if a == "--kam-olc": var ka = load("res://scripts/kam_olc.gd").new(); ka.ana = self; (func(): add_child(ka)).call_deferred()
@@ -466,10 +467,10 @@ func _takimlar():
 	kontrol = ev[10]
 
 # ───────────────────────── OYUN AKIŞI ─────────────────────────
-func _baslama_vurusu(baslayan: int):
+func _baslama_vurusu(baslayan: int, duduk := true):   # duduk = false: önce maç öncesi ekranı ya da tören var, düdük santrada çalar
 	if String(get_meta("mac_tur", "")) == "serbest" and ant_tur == "": baslayan = 1
 	if _ilk_baslayan == -1 and devre == 1 and sure <= 0.0: _ilk_baslayan = baslayan
-	if ses: ses.duduk(false)
+	if ses and duduk: ses.duduk(false)
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _atici = null
 	for o in oyuncular:
 		if o.dis: continue
@@ -1837,7 +1838,7 @@ func _mac_baslat(tur: String):
 	_mac_gir(tur, ant, ev_t)
 
 func _baslama_yer():   # maç öncesi ekranında arkada santra dizilişi
-	_atici = null; VK = {}; var d := durum; _baslama_vurusu(-1); durum = d
+	_atici = null; VK = {}; var d := durum; _baslama_vurusu(-1, false); durum = d
 
 func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	hud.duraklat_simge = true
@@ -1850,9 +1851,10 @@ func _mac_gir(tur: String, ant: String, ev_t: Dictionary):
 	ses.ev_slug = Ses.slug(String(ev_t.get("ad", "")))
 	ses.mac_ortami(true); ses.anlatim = ant == ""
 	if ant == "": ses.mac_onu()
-	_baslama_vurusu(-1)
+	var tr: bool = ant == "" and tur == "rastgele" and _toren_uygun()
+	_baslama_vurusu(-1, not tr)
 	oyun_acik = true
-	if ant == "" and tur == "rastgele" and _toren_uygun():
+	if tr:
 		_toren().basla("giris", func(): durum = "baslama"; durum_sure = 1.2; ses.duduk(false); _s("basla")); return
 	if ant == "egitim": _egt_basla()
 	elif ant in HRK_TURLER: _hrk_basla(ant)
@@ -2119,8 +2121,9 @@ func _ikinci_yari():
 	_panel_kapat()
 	_degisim_uygula()
 	for o in oyuncular: if not o.dis: o.visible = true
-	_baslama_vurusu(-_ilk_baslayan)
-	if _toren_uygun(): _toren().basla("ikinci", func(): durum_sure = 1.2; ses.duduk(false))
+	var tr: bool = _toren_uygun()
+	_baslama_vurusu(-_ilk_baslayan, not tr)
+	if tr: _toren().basla("ikinci", func(): durum_sure = 1.2; ses.duduk(false))
 	ses.tribun(0.18, 5.0); ses.stat_anons(["_ikinci"], true); _s("ikinci")
 
 func _mac_bitti():
@@ -2692,6 +2695,7 @@ func _ekran():
 	return _mac_panel
 
 func _panel_kapat():
+	hud.birak()   # paneldeki dokunuş maça taşınmaz
 	if ag_rol != "" and ag_ek.d.get(ag_ek.ben) is Dictionary and ag_ek.d[ag_ek.ben].get("aktif", false): (func(): ag_ek.yaz(false)).call_deferred()
 	elif ag_rol != "": ag_ek._uygula.call_deferred()
 	if mac_katman: mac_katman.visible = false
@@ -4756,7 +4760,7 @@ func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 		kontrol2 = _en_yakin(dep); _uzak_dg = 0
 		_ag_dinle = canli.dinle(kok + "/girdi")
 		_ag_dinle.degisti.connect(_ag_girdi_al)
-		_baslama_vurusu(-1)
+		_baslama_vurusu(-1, false)
 	else:
 		kontrol = null
 		_ag_dinle = canli.dinle(kok + "/durum")
@@ -4774,6 +4778,7 @@ func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
 		hud.goster("%s · %s - %s" % ["LİG MAÇI" if lig_fk != null else "ARKADAŞ MAÇI", String(oda.get("sahipAd", "")), String(oda.get("konukAd", ""))], 2.2)
 		if ag_rol == "host":
 			if _toren_uygun(): _baglam_on(); _toren().basla("giris", func(): durum = "baslama"; durum_sure = 1.2; ses.duduk(false); _s("basla"))
+			else: ses.duduk(false)
 		elif has_meta("ag_test"): print("AG konuk maça girdi")
 	if _geri_don != null or (has_meta("ag_test") and not OS.get_cmdline_user_args().has("--toren")): gir.call()
 	else:

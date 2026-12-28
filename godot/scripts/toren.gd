@@ -151,6 +151,7 @@ func adim(dt: float):
 func bitir():
 	if not aktif: return
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN bitti %s faz=%s t=%.1f" % [tur, faz, t])
+	ana.hud.birak()
 	_kes = false; aktif = false; _katman.visible = false; _kart_kapat(); kart_sira = []; kart_t = -1.0
 	for k in K:
 		k.o.serbest = false; k.o.position = Vector3(k.o.position.x, 0, k.o.position.z); k.o.kilit = 0.0; k.o.hiz = Vector3.ZERO
