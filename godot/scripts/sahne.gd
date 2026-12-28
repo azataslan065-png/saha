@@ -1,0 +1,52 @@
+# Yalnız test (--sahne=ad,ad --sahne-cikti=klasör): denetçilerin istediği ekranı açar, gerçek görüntüsünü ve o anki ölçülen durumu kaydeder
+extends Node
+const MENU := {"menu_kadro": "takim", "menu_transfer": "takim", "menu_antrenman": "antrenman", "menu_ayarlar": "ayarlar"}
+var ana; var K := ""; var C := []
+func _k(n: int): for i in n: await get_tree().process_frame
+func dok(p: Vector2, bas: bool): var e := InputEventScreenTouch.new(); e.index = 0; e.position = p; e.pressed = bas; ana.get_viewport().push_input(e, true)
+func tik(p: Vector2): dok(p, true); await _k(2); dok(p, false); await _k(2)
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS; var S := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sahne="): S = Array(a.substr(8).split(","))
+		if a.begins_with("--sahne-cikti="): K = a.substr(14)
+	while ana.menu == null or ana.veri.takimlar.is_empty(): await _k(5)
+	await _k(30)
+	for s in S.filter(func(x): return MENU.has(x)): ana.menu._alt = "transfer" if s == "menu_transfer" else "kadro"; ana.menu._ac(MENU[s]); await _k(25); await cek(s)
+	S = S.filter(func(x): return not MENU.has(x))
+	if S.size() > 0:
+		ana._mac_baslat("rastgele"); await _k(15)
+		if ana.oncesi != null and ana.oncesi.acik: ana.oncesi.kapat()
+		ana._mac_gir("rastgele", "", {}); await _k(5)
+	for s in S: await kur(s); await cek(s); ana._panel_kapat()
+	var f := FileAccess.open(K + "/durum.json", FileAccess.WRITE); f.store_string(JSON.stringify(C)); f.close(); print("SAHNE bitti ", C.size()); get_tree().quit()
+func temiz():
+	if ana.toren != null and ana.toren.aktif: ana.toren.bitis = Callable(); ana.toren.bitir()
+	ana._panel_kapat(); ana._tekrar_dugme(false); ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.hud.tekrar_gizle = false; ana.hud.var_ekran = false; ana._kam_mac = ""; ana.devre = 1; ana.sure = 60.0; ana.durum = "oyun"; ana.duran_oyuncu = null
+	ana.top.golde = false; ana.top.disarida = false; ana.toplayici.sifirla(); ana.top.sahip = null; ana._kam_otur = true; await _k(6); ana.durum = "oyun"
+func gec(): var r: Rect2 = ana.toren._gec.get_global_rect(); await tik(Vector2(r.position.x + r.size.x * 0.2, r.get_center().y)); ana.toren._gec.pressed.emit(); await _k(12)
+func kur(s: String):
+	await temiz(); var h: float = ana.hy(1); var r = ana.dep[7]
+	match s:
+		"toren_giris", "toren_giris_gec": ana._baslama_vurusu(-1, false); ana._toren().basla("giris", func(): ana.durum = "baslama"; ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
+		"toren_ikinci", "toren_ikinci_gec":
+			ana.devre = 2; ana.sure = ana.HALF; ana._baslama_vurusu(1, false); ana._toren().basla("ikinci", func(): ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
+		"devre_arasi": ana.durum = "devre"; ana._devre_paneli(); await _k(8)
+		"duraklat": ana._duraklat(); await _k(8)
+		"duraklat_devam": dok(ana.hud._stick_yer(), true); await _k(3); ana._duraklat(); await _k(8); dok(ana.hud._stick_yer(), false); ana._devam(); await _k(12)
+		"degisim": get_tree().paused = true; ana._ekran().degisim(func(): pass); await _k(8)
+		"mac_sonu": ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
+		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
+		"korner": ana.top.hiz = Vector3(8 * h, 0, 0); ana._out_oldu(Vector3(h * 53.0, 0.1, 12), r); await _k(70)
+		"kale": ana.top.hiz = Vector3(-8 * h, 0, 0); ana._out_oldu(Vector3(-h * 53.0, 0.1, 12), r); await _k(60)
+		"serbest": ana._duran_baslat("serbest", 1, Vector3(h * 26.0, 0.11, 6)); await _k(60)
+		"penalti": ana._duran_baslat("penalti", 1, Vector3(h * 41.5, 0.11, 0)); await _k(60)
+		"gol_tekrari":
+			await _k(60); ana.top.position = Vector3(h * 53.0, 0.6, 0.5); ana.top.son_dokunan = ana.ev[9]; ana._gol_oldu(int(h)); var n := 0
+			while ana.durum != "tekrar" and n < 150: await _k(1); n += 1
+			await _k(20)
+		_: await _k(40)   # mac: açık oyun
+func cek(s: String):
+	await RenderingServer.frame_post_draw; ana.get_viewport().get_texture().get_image().save_jpg(K + "/" + s + ".jpg", 0.88)
+	var hud = ana.hud; C.append({"sahne": s, "kamera": ana._kam_ad(), "durum": ana.durum, "duraklatilmis": get_tree().paused, "mac_ekrani_gorunur": hud.is_visible_in_tree(), "cubuk_takili": hud._joy_id != -1, "duran_top": ana.duran_tur if ana.durum in ["duran", "baslama"] else "", "topu_kullanan_kontrolde": ana.kontrol == ana.duran_oyuncu})
+	print("SAHNE ", C[-1])
