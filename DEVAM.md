@@ -108,3 +108,4 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Çözüm: hud.acik_mi() (yalnız maç ekranı öndeyken basılır), hud.birak() (duraklama, görünürlük, odak kaybı, panel ve tören bitişi). Başlama düdüğü bir kez (`_baslama_vurusu(b, duduk)`).
 - Test: `--dokun-test` (/tmp/gt/dokun.sh; gerçek dokunuş, 16 kontrol: 14 hata → 0). Yeni bir üst ekran eklenince buraya da eklenir.
 - Kör denetim: ortak-oyun `denetim.yml` (paket JSON: istek + tam kod parçaları). Tuzaklı kopya YALNIZ pakette; bu depoya yazılmaz. Karar: en az 2/3 tuzak bulamayanın onayı sayılmaz.
+- Grup otomatik: grup/index.html GitHub bildirim e-postasını (Gmail, tek konu) 30 sn'de bir izler, cevabı `mesaj/e<gmailId>` olarak yazar. Gemini/Groq cevabını elle yazarken DE aynı kimliği kullan (yoksa çift düşer).
