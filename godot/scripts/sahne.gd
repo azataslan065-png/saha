@@ -35,6 +35,9 @@ func kur(s: String):
 			ana.devre = 2; ana.sure = ana.HALF; ana._baslama_vurusu(1, false); ana._toren().basla("ikinci", func(): ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
 		"devre_arasi": ana.durum = "devre"; ana._devre_paneli(); await _k(8)
 		"duraklat": ana._duraklat(); await _k(8)
+		"kilit", "kilit_devam":   # telefon ekranı kapanıp açılır (gerçek bildirimlerle, ikişer kez)
+			await _k(30); for w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_RESUMED]: get_tree().root.propagate_notification(w)
+			await _k(10); if s == "kilit_devam": ana._devam(); await _k(20)
 		"duraklat_devam", "devre_arasi_devam":   # çubuk, Koş ve Şut basılıyken ekran değişir; parmaklar panelde kalkar; panel kapanır
 			var D: Dictionary = ana.hud._dugmeler(); dok(ana.hud._stick_yer(), true, 0); dok(D.kos[0], true, 1); dok(D.sut[0], true, 2); await _k(3)
 			if s == "duraklat_devam": ana._duraklat()
