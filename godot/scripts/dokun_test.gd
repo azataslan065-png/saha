@@ -35,4 +35,12 @@ func _ready():
 	if ana.toren.aktif: ana.toren.bitir()
 	temiz(); ana.durum = "oyun"; H.tekrar_gizle = true; await tik(Y.kam.get_center()); await _k(3); yaz("gol tekrarında kamera düğmesi", ana._kam_ad() == "yayin", ana._kam_ad()); H.tekrar_gizle = false
 	temiz(); ana.durum = "oyun"; await tik(Y.kam.get_center()); await _k(3); yaz("maçta kamera düğmesi çalışır", ana._kam_ad() == "yakin", ana._kam_ad())
+	temiz(); ana.durum = "oyun"; dok(Y.kam.get_center(), true, 3); await _k(1); ana.toren.basla("ikinci", func(): pass); await _k(2); dok(Y.kam.get_center(), false, 3); await _k(3); ana.toren.bitir(); await _k(5)
+	yaz("kameraya basılıyken tören başlar, parmak törende kalkar", ana._kam_ad() == "yayin", ana._kam_ad())
+	temiz(); ana.durum = "oyun"; dok(Y.kam.get_center(), true, 3); await _k(1); ana._duraklat(); await _k(2); dok(Y.kam.get_center(), false, 3); await _k(3); ana._devam(); await _k(5)
+	yaz("kameraya basılıyken duraklatma açılır, parmak panelde kalkar", ana._kam_ad() == "yayin", ana._kam_ad())
+	temiz(); ana.durum = "oyun"; await tik(Y.kam.get_center()); await _k(3); var once: String = ana._kam_ad(); ana._mactan_cik(); await _k(10); ana._mac_baslat("rastgele"); await _k(40)
+	if ana.oncesi != null and ana.oncesi.acik: ana.oncesi.kapat()
+	ana._mac_gir("rastgele", "", {}); await _k(20)
+	yaz("önceki maçta açı değişti, yeni maç Yayın ile başlar", once == "yakin" and ana._kam_ad() == "yayin", "%s → %s" % [once, ana._kam_ad()])
 	print("DOKUN SONUC hata=%d" % kotu); get_tree().quit()
