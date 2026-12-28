@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  issues: write
 jobs:
   nobet:
     uses: ./.github/workflows/godot-nobetci.yml   # nöbetçi temiz geçmeden APK üretilmez
