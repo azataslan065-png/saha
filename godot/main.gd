@@ -134,9 +134,9 @@ func _ready():
 		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
 		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
-		if a == "--yasam":   # sanal telefon denemesi: maç başladı mı, kareler akıyor mu
-			(func(): while true: await get_tree().create_timer(3.0).timeout; if oyun_acik: print("YASAM mac kare=%d sure=%.1f durak=%s panel=%s" % [Engine.get_frames_drawn(), sure, get_tree().paused, mac_katman != null and mac_katman.visible])).call_deferred()
+		if a == "--yasam": var ys = load("res://scripts/yasam.gd").new(); ys.ana = self; (func(): add_child(ys)).call_deferred()   # sanal telefon denemesi
 		if a == "--tribun-olc": var to = load("res://scripts/tribun_olc.gd").new(); to.ana = self; (func(): add_child(to)).call_deferred()
+		if a == "--yasam-test": var yt = load("res://scripts/yasam_test.gd").new(); yt.ana = self; (func(): add_child(yt)).call_deferred()
 		if a == "--dokun-test": var dk = load("res://scripts/dokun_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
 		if a == "--duran-test": var du = load("res://scripts/duran_test.gd").new(); du.ana = self; (func(): add_child(du)).call_deferred()
 		if a == "--insan-test": var it = load("res://scripts/insan_test.gd").new(); it.ana = self; (func(): add_child(it)).call_deferred()
@@ -1472,11 +1472,12 @@ func _kamera(dt: float):
 	var zc := minf(SAHA_Z + 17.0, bz * 0.5 + 36.0); var yk := 17.5 + maxf(0.0, bz * 0.5 + 36.0 - zc) * 0.18
 	var vp := get_viewport().get_visible_rect().size; var asp: float = vp.x / maxf(1.0, vp.y)
 	var fov := clampf(rad_to_deg(2.0 * atan(tan(atan(25.0 / Vector2(zc - bz, yk).length())) / asp)), 22.0, 70.0)
-	var km := _kamera_modu(Vector3(cx, yk, zc), Vector3(cx, 0.6, _kam_bakz), fov); var yer: Vector3 = km[0]; var bak: Vector3 = km[1]; fov = km[2]
+	var km := _kamera_modu(Vector3(cx, yk, zc), Vector3(cx, 0.6, _kam_bakz - clampf(_kam_bakz - 17.0, 0.0, 17.0) * 0.42), fov)   # top yakın çizgideyken bakış içeri kayar: altta tribün değil saha görünür
+	var yer: Vector3 = km[0]; var bak: Vector3 = km[1]; fov = km[2]
 	# Taç / korner: açı aynı kalır, bakış topu kullanacak oyuncu düğmelerin ve haritanın altında kalmayacak kadar ona döner
 	var ek_h := Vector3.ZERO; var ek_y := Vector3.ZERO
 	if _duran_bekliyor() and ant_tur == "" and duran_tur in ["korner", "tac"]:
-		var bk: Vector3 = bak - Vector3(0, 0, 9.0) if duran_tur == "tac" and top.position.z > 0.0 and _kam_ad() == "yayin" else bak   # yakın çizgide taç: atıcı altta, saha üstte görünür
+		var bk: Vector3 = bak - Vector3(0, 0, 1.0) if duran_tur == "tac" and top.position.z > 0.0 and _kam_ad() == "yayin" else bak   # yakın çizgide taç: atıcı altta, saha üstte görünür
 		var kd := _kadraj(yer, bk, fov, Vector3(top.position.x, 0.4, top.position.z), asp); ek_h = kd[0] - bak; ek_y = kd[1] - yer
 	_kam_ekb = ek_h if otur else _kam_ekb.lerp(ek_h, minf(1.0, dt * 3.5)); _kam_eky = ek_y if otur else _kam_eky.lerp(ek_y, minf(1.0, dt * 3.5))
 	bak += _kam_ekb; yer += _kam_eky
@@ -1488,9 +1489,10 @@ func _kamera(dt: float):
 	if _kam_dg < 0.02: _kam_dg = 0.0
 	elif _kam_dson.size() > 0: yer = yer.lerp(_kam_dson[0], _kam_dg); bak = bak.lerp(_kam_dson[1], _kam_dg); fov = lerpf(fov, _kam_dson[2], _kam_dg)
 	if durum == "oyun": _duran_kam = max(0.0, _duran_kam - dt)
+	yer = _tribun_ustu(yer)
 	if otur: _kam_otur = false; kamera.position = yer; kamera.fov = fov
 	else:
-		kamera.position = kamera.position.lerp(yer, minf(1.0, dt * (3.5 if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7))))
+		kamera.position = _tribun_ustu(kamera.position.lerp(yer, minf(1.0, dt * (3.5 if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7)))))
 		kamera.fov += (fov - kamera.fov) * minf(1.0, dt * (0.9 if _kam_ad() == "yayin" and _kam_dg == 0.0 else 9.0))
 	_kam_hedef = bak; kamera.look_at(bak)
 
@@ -1498,13 +1500,18 @@ var _kam_ekb := Vector3.ZERO
 var _kam_eky := Vector3.ZERO
 # p noktası düğmelerin ve haritanın dışındaki bölgeye (yatay ±0,42, alt 0,42) girene kadar kamera aynı yönde geri çekilir; yetmezse bakış hafifçe döner
 func _kadraj(yer: Vector3, bak: Vector3, fov: float, p: Vector3, asp: float) -> Array:
-	var b := bak; var y := yer; var geri := Vector3(yer.x - bak.x, 0, yer.z - bak.z).normalized() * 0.5 + Vector3(0, 0.3, 0)
+	var b := bak; var y := yer; var geri := Vector3(0, 0.45, 0)   # yalnız YÜKSELİR: geriye çekilince yakın tribünün içine giriyordu (28 Ara, taç)
 	for i in 60:
 		var t := Transform3D(Basis.IDENTITY, y).looking_at(b, Vector3.UP).affine_inverse() * p; var h := tan(deg_to_rad(fov * 0.5))
 		if t.z < -0.5 and absf(t.x / -t.z / (h * asp)) <= 0.42 and -t.y / -t.z / h <= 0.42: break
 		if i < 24: y += geri
 		else: b = b.lerp(p, 0.04)
 	return [b, y]
+# Yakın tribün (z > 43) sıraları ve seyirciler: kamera hiçbir açıda aralarına giremez. Yükseklikler 5 stadyumun ölçümünden (--tribun-olc)
+func _tribun_ustu(p: Vector3) -> Vector3:
+	p.z = minf(p.z, 52.0)
+	if p.z > 40.0: p.y = maxf(p.y, 5.0 + clampf(p.z - 42.0, 0.0, 10.0) * 0.75)
+	return p
 var _kam_otur := true        # bir sonraki karede kamera doğrudan yerine oturur
 var _kam_top := Vector3.ZERO
 var _kam_bakz := 0.0
@@ -2743,8 +2750,22 @@ func _notification(w):
 	if w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_inside_tree(): print("YASAM ", {NOTIFICATION_APPLICATION_PAUSED: "arka", NOTIFICATION_APPLICATION_RESUMED: "on", NOTIFICATION_APPLICATION_FOCUS_IN: "odak+", NOTIFICATION_APPLICATION_FOCUS_OUT: "odak-"}[w], " mac=", oyun_acik, " durum=", durum, " durak=", get_tree().paused)
 	if w == NOTIFICATION_APPLICATION_PAUSED: AudioServer.set_bus_mute(0, true)   # arka planda hiçbir ses kalmaz
 	elif w == NOTIFICATION_APPLICATION_RESUMED and not _kapaniyor: AudioServer.set_bus_mute(0, false)
-	# yapay zekâ maçı arka planda kendi kendine sürmez: dönünce duraklatma ekranı
-	if w == NOTIFICATION_APPLICATION_PAUSED and oyun_acik and ag_rol == "" and not get_tree().paused and not (durum in ["bitti", "devre"]) and not (toren != null and toren.aktif) and ant_tur != "egitim" and mac_katman_hazir(): _duraklat()
+	# EKRAN KAPANDI / UYGULAMA ARKAYA GİTTİ: maç durur, dönünce DURAKLATILDI ekranı açılır; "Devam et" kaldığı yerden sürdürür.
+	# KÖK NEDEN (28 Ara, sanal telefonda görüldü): bildirim ağaçta dolaşırken add_child reddedilir; oyun durur ama duraklatma ekranı hiç eklenemezdi.
+	# Bu yüzden burada yalnız durdurulur, ekran bir sonraki adımda (call_deferred) açılır; dönüşte bir kez daha bakılır.
+	if w == NOTIFICATION_APPLICATION_PAUSED and _arka_uygun():
+		_arka = true
+		if ag_rol == "": get_tree().paused = true
+		else: hizmet.ek_yaz = ag_ek.arka_kaydi()   # çevrimiçi: rakip "maçı duraklattı" ekranını hemen görür
+		_arka_panel.call_deferred()
+	elif w == NOTIFICATION_APPLICATION_RESUMED: _arka_panel.call_deferred()
+var _arka := false
+func _arka_uygun() -> bool: return oyun_acik and not _arka and not _kapaniyor and not get_tree().paused and not (durum in ["bitti", "devre"]) and (ag_rol != "" or not (toren != null and toren.aktif)) and ant_tur != "egitim" and mac_katman_hazir()
+func _arka_panel():
+	if not _arka or _kapaniyor: return
+	_arka = false
+	if not oyun_acik or durum == "bitti": get_tree().paused = false; return
+	if mac_katman_hazir(): _duraklat()
 func mac_katman_hazir() -> bool: return not demo and (mac_katman == null or not mac_katman.visible)
 func _mactan_cik():
 	if toren != null and toren.aktif: toren.bitis = Callable(); toren.bitir()

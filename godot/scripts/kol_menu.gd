@@ -38,6 +38,8 @@ func _input(e):
 	if aktif and (e is InputEventScreenTouch or (e is InputEventMouseButton and e.pressed)): aktif = false; odak = null; _ciz.queue_redraw()
 func _notification(n):   # Android geri tuşu (__appGeri): açık pencere kapanır → maç duraklar / sürer → "Maça dön" → ana sekme → çıkış sorusu
 	if n != NOTIFICATION_WM_GO_BACK_REQUEST or ana == null: return
+	_geri_tusu.call_deferred()   # bildirim dolaşırken ekrana yeni pencere eklenemez
+func _geri_tusu():
 	if ana.bakim_ek and ana.bakim_ek.acik(): return
 	if ana.hud and ana.hud.duzen_modu: ana.hud.duzen_vazgec(); return
 	var k := _kapsam(); if k and _geri(k): return

@@ -15,6 +15,7 @@ var _mesaj: Label
 var _zaman: Label
 var _t := 0.0
 var _durdurdum := false
+var _bos_n := 0
 
 func _ready(): layer = 94; process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -103,4 +104,8 @@ func _process(dt):
 	_t += dt
 	if _t < 2.0: return
 	_t = 0.0; _dinle()
+	# DURAKLATMA BEKÇİSİ: oyun duruyor ama üstünde hiçbir ekran yoksa duraklatma ekranı açılır; oyuncu "donmuş" oyunda kalmaz
+	var bos: bool = ana.oyun_acik and ana.ag_rol == "" and get_tree().paused and ana.mac_katman_hazir() and not acik() and not (ana.menu_katman != null and ana.menu_katman.visible) and not (ana.hud and ana.hud.duzen_modu)
+	_bos_n = _bos_n + 1 if bos else 0
+	if _bos_n >= 2: _bos_n = 0; print("BEKCI duraklatma ekranı yoktu, açıldı"); ana._duraklat()
 	if girdi: uygula()   # 'auto' kipinde karar saate bağlı

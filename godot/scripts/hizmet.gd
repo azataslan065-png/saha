@@ -100,7 +100,10 @@ func _notification(w):
 	if w == NOTIFICATION_APPLICATION_PAUSED and _basladi: cevrimdisi_hemen()
 	elif w == NOTIFICATION_APPLICATION_RESUMED and _basladi: _aktif_yaz(true)
 	elif w == NOTIFICATION_WM_CLOSE_REQUEST and _basladi: cevrimdisi_hemen(); veri.hemen_bekle()
-func cevrimdisi_hemen(): veri.hemen_yaz([["sahaAktif/" + veri.profil, {"online": false, "macta": false, "lastSeen": {".sv": "timestamp"}}, HTTPClient.METHOD_PATCH], ["sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE]])
+var ek_yaz := []   # arka plana geçerken aynı bağlantıyla yazılacak ek kayıt (çevrimiçi maçta duraklatma)
+func cevrimdisi_hemen():
+	var ek := ek_yaz; ek_yaz = []
+	veri.hemen_yaz(ek + [["sahaAktif/" + veri.profil, {"online": false, "macta": false, "lastSeen": {".sv": "timestamp"}}, HTTPClient.METHOD_PATCH], ["sahaCevrimici/" + veri.profil, null, HTTPClient.METHOD_DELETE]])
 func aktif_simdi(): if _basladi: _aktif_t = 20.0; _aktif_yaz(true)
 
 func _aktif_yaz(on: bool):

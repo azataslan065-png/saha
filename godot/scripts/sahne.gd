@@ -27,6 +27,8 @@ func temiz():
 func gec(): var r: Rect2 = ana.toren._gec.get_global_rect(); await tik(Vector2(r.position.x + r.size.x * 0.2, r.get_center().y)); ana.toren._gec.pressed.emit(); await _k(12)
 func kur(s: String):
 	await temiz(); var h: float = ana.hy(1); var r = ana.dep[7]
+	if s.contains("@"):   # tac@naimspor@yakin : stadyum ve kamera seçimi
+		var P := s.split("@"); s = P[0]; ana._stat_uygula(P[1]); ana._kam_mac = P[2] if P.size() > 2 else ""; await _k(8)
 	match s:
 		"toren_giris", "toren_giris_gec": ana._baslama_vurusu(-1, false); ana._toren().basla("giris", func(): ana.durum = "baslama"; ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
 		"toren_ikinci", "toren_ikinci_gec":
@@ -46,6 +48,7 @@ func kur(s: String):
 		"degisim": get_tree().paused = true; ana._ekran().degisim(func(): pass); await _k(8)
 		"mac_sonu": ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
 		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
+		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
 		"korner": ana.top.hiz = Vector3(8 * h, 0, 0); ana._out_oldu(Vector3(h * 53.0, 0.1, 12), r); await _k(70)
 		"kale": ana.top.hiz = Vector3(-8 * h, 0, 0); ana._out_oldu(Vector3(-h * 53.0, 0.1, 12), r); await _k(60)
 		"serbest": ana._duran_baslat("serbest", 1, Vector3(h * 26.0, 0.11, 6)); await _k(60)

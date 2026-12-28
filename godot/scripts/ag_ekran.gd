@@ -58,9 +58,13 @@ func balon(x: int, benim: bool):
 # ── DURAKLATMA: her taraf kendi kaydını yazar; ikisinden biri duraklattıysa maç durur ──
 func _rakip() -> Dictionary: var x = d.get("konuk" if ben == "host" else "host"); return x if x is Dictionary and x.get("aktif", false) else {}
 func durakli() -> bool: return kod != "" and (not _rakip().is_empty() or (d.get(ben) is Dictionary and d[ben].get("aktif", false)))
+func arka_kaydi() -> Array:   # uygulama arkaya giderken: durum yerelde işaretlenir, sunucuya ayrı iş parçacığı yazar
+	if kod == "": return []
+	d[ben] = _kayit(true); return [["sahaOdalar/%s/net/duraklat/%s" % [kod, ben], d[ben], HTTPClient.METHOD_PUT]]
+func _kayit(aktif: bool) -> Dictionary: return {"aktif": aktif, "ad": String(ana.veri.kayit.get("ad", ana.veri.ad if ana.veri.ad != "" else "Rakip")), "sebep": "ayar" if aktif else "", "t": int(ana.veri.simdi_ms())}
 func yaz(aktif: bool):
 	if kod == "": return
-	d[ben] = {"aktif": aktif, "ad": String(ana.veri.kayit.get("ad", ana.veri.ad if ana.veri.ad != "" else "Rakip")), "sebep": "ayar" if aktif else "", "t": int(ana.veri.simdi_ms())}
+	d[ben] = _kayit(aktif)
 	ana.canli.yaz("sahaOdalar/%s/net/duraklat/%s" % [kod, ben], d[ben], false); _uygula()
 func _uygula():
 	if ana.has_meta("ag_test"): print("AG duraklı=%s rakip=%s" % [durakli(), not _rakip().is_empty()])
