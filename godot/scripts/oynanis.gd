@@ -38,6 +38,9 @@ func yer_mesafe(v0: float, vs: float) -> float:
 func yer_pas_hizi(u: float, vs: float) -> float:   # hedefe vs hızıyla varacak ilk hız (kapalı çözüm)
 	var a: float = Top.YUVARLANMA * m.top.surt_k; var k := Top.HAVA
 	return minf(70.0, sqrt(maxf(0.0, ((a + k * vs * vs) * exp(2.0 * k * u) - a) / k)))
+const _rsk := 0.7    # rakip yarı sahada ileri pasta göze alınan risk (28 Ara denetimi, ölçümle)
+const _hf := 0.8     # rakip yarı sahada sıkışınca ileri oynama payı (kalanı geriye pas / top saklama)
+const _mrj := -0.8   # koşuya pasta rakibe tanınan pay (sn)
 static func pas_varis(u: float, np := -1.0) -> float:
 	return minf(14.0, 8.0 + u * 0.18) * (1.0 if np < 0.0 else 0.86 + 0.14 * clampf((np - 0.58) / 0.76, 0.0, 1.4))
 static func lob_sure(u: float) -> float: return 0.75 + u * 0.03
@@ -213,7 +216,13 @@ func hedef(o) -> Vector3:
 				var dx: float = r.position.x - o.position.x; var dz: float = r.position.z - o.position.z; var dd := sqrt(dx * dx + dz * dz)
 				if dd < rd and dx * d > -0.5: rd = dd; rz = dz
 			if rz != INF: zs = (-1.0 if rz > 0.0 else 1.0) * (7.0 - rd)
-			return Vector3(clampf(o.position.x + d * 14.0, -HLX + 4, HLX - 4), 0, clampf(bp.z + zs, -HWZ + 4, HWZ - 4))
+			var tx: float = o.position.x + d * 14.0; var tz: float = bp.z + zs
+			# SON BÖLGE (28 Ara denetimi): düz çizgide koşup dip çizgide sıkışıyordu; kaleye 34 m kala kale ağzına yönelir, kaçınma payı korunur
+			var kx: float = o.position.x * d; var ic := clampf((kx - 18.5) / 10.0, 0.0, 1.0)
+			if ic > 0.0:
+				var gz: float = clampf(o.position.z * 0.25, -5.0, 5.0); var gu := Vector2(HLX - 5.0 - kx, gz - o.position.z)
+				var gn := gu.normalized() * 14.0; tx = lerpf(tx, o.position.x + d * maxf(gn.x, 1.0), ic); tz = lerpf(tz, o.position.z + gn.y + zs * 0.55, ic)
+			return Vector3(clampf(tx, -HLX + 4, HLX - 4), 0, clampf(tz, -HWZ + 4, HWZ - 4))
 		if suren != null and suren.takim != o.takim:   # sürücünün gideceği yere, arkadaysa önüne geçecek açıyla
 			var tl := minf(0.8, ds / 9.0); var hx: float = bp.x + suren.hiz.x * tl; var hz: float = bp.z + suren.hiz.z * tl
 			var gx := -d * HLX; var yk := signf(gx - suren.position.x)
@@ -247,7 +256,7 @@ func blok(o, dene_faz := 9) -> Vector3:
 	if biz: arka = clampf(bx - 28.0, -38.0, 4.0); on = maxf(arka + 22.0, minf(arka + 30.0, bx + 14.0))
 	elif onlar: arka = clampf(bx - 17.0, -41.0, -2.0); on = arka + 24.0
 	else: arka = clampf(bx - 21.0, -40.0, 4.0); on = arka + 28.0
-	var oran: float = (o.taban.x * d - B.x) / (B.y - B.x) if B.y - B.x > 0.5 else 0.5
+	var oran: float = (o.taban.x * d - B.x) / (B.y - B.x) if B.y - B.x > 0.5 else 0.8
 	var ileri: float = (float(m.ayarlar.al("agirlik", 0)) if not m.demo else 0.0) if o.takim == 1 else b_ileri
 	var gen := 1.12 if biz else (0.72 if onlar else 0.9); var kay := 0.18 if biz else (0.42 if onlar else 0.3)
 	var hz: float = o.taban.z; var yan := signf(hz) if hz != 0.0 else 1.0
@@ -344,7 +353,10 @@ func oyna(o, dt: float):
 	elif uz > 10.0: spd = 7.0
 	spd *= o.hiz_kat * toplu_kat(o) * (0.5 if o.toparlan > 0.0 else 1.0)
 	var istek := Vector3.ZERO
-	if uz > 0.35:
+	# varınca durur, hedef belirgin uzaklaşınca yeniden yürür (dur-kalk titremesi olmasın)
+	if o.yuru and uz <= 0.35: o.yuru = false
+	elif not o.yuru and uz > (0.4 if kovalar or baskida else 1.1): o.yuru = true
+	if o.yuru:
 		if not kovalar and not baskida: spd = minf(spd, 0.9 + uz * 1.6)
 		istek = f / uz * spd
 	if o.vs_t > 0.0: istek = _vurus_sonrasi(o, istek, dt)
@@ -362,7 +374,10 @@ func _vurus_sonrasi(o, istek: Vector3, dt: float) -> Vector3:   # duran topu kul
 # YAPAY ZEKÂ VURUŞ KARARI (aiVurus)
 func vurus(o):
 	var top = m.top
+	if o.karar > 0.0 and top.sahip == o and d2(top.position, o.position) < 0.9 and m.durum == "oyun" and o.vurus_bekle <= 0.0 and not insan_takimi(o.takim) and z - o.kosu_bak > 0.3:   # sürerken başlayan koşuyu görür
+		o.kosu_bak = z; if takim(o.takim).any(func(q): return q != o and q.kosu_bit > z + 0.9) and randf() < 0.45 and _kosuya(o): o.karar = 0.0; return
 	if o.vurus_bekle > 0.0 or o.karar > 0.0 or insan_takimi(o.takim) or m.durum != "oyun" or top.position.y > 1.8: return
+	if top.sahip == o and d2(top.position, o.position) > 1.0: return   # top ayağından açıkken vuramaz; önce yetişir
 	if top.sahip != o:   # ilk vuruş: gelen top ayağa ulaştıysa
 		if top.sahip != null or kilit > 0.0 or top.position.y > 0.95 or d2(top.position, o.position) > 0.8 or m._son_sut_takim != 0 or top.hiz.length() > 21.0: return
 		if not pa.is_empty() and pa.pasor == o: return
@@ -377,18 +392,36 @@ func vurus(o):
 	var sapma: float = (2.0 - (m.zor_kat if o.takim == -1 else 1.0)) * 1.2
 	var kz: float = (randf() - 0.5) * Top.KALE_YARI * sapma * (1.35 - o.nIsb * 0.7)
 	var uzak := Vector2(d * HLX - o.position.x, kz - o.position.z).length()
-	var ss := (0.7 if uzak < 16.0 else (0.38 if uzak < 24.0 else 0.12)) if baski else (0.5 if uzak < 14.0 else (0.28 if uzak < 24.0 else (0.1 if uzak < 27.0 else 0.05)))
+	var ss := (0.7 if uzak < 16.0 else (0.38 if uzak < 24.0 else 0.18)) if baski else (0.5 if uzak < 14.0 else (0.28 if uzak < 24.0 else 0.12))
+	# KALE ÖNÜNDE KARAR (28 Ara denetimi): kararlar 0,8-1,6 sn arayla verildiği için hücumların çoğu kaleciye / savunmacıya sürülerek bitiyordu.
+	# 26 m içinde 0,35 sn'de bir düşünür (şans buna göre bölünür); kaleci önünü kapatmadan vurur.
+	if uzak < 26.0:
+		ss = (0.70 if uzak < 16.0 else (0.46 if uzak < 21.0 else 0.30)) if baski else (0.60 if uzak < 14.0 else (0.44 if uzak < 19.0 else 0.30))
+		var kl = null
+		for r in rakipler(o): if r.mevki == "K" and not r.dis: kl = r
+		if uzak < 20.0 and kl != null and d2(kl.position, o.position) < 7.5 and (kl.position.x - o.position.x) * d > 0.0: ss = 0.95
 	if uzak < 31.0 and randf() < ss: m._sut(o, 0.6, Vector3(0, 0, kz)); return
+	if o.position.x * d > HLX - 19.0 and absf(o.position.z) > 15.0 and randf() < (0.5 if baski else 0.3):   # kanattan orta: yerden ceza sahasına, yoksa havadan
+		if m._pas(o, Vector3.ZERO, "yerdenOrta"): o.karar = 0.0; return
 	var sur: float = o.nSur; var sikisti := er < 1.8 or baskidakiler(o, 2.6) >= 2
 	if takim(o.takim).any(func(q): return q != o and q.kosu_bit > z) and randf() < 0.35 + 0.35 * clampf((o.nPas - 0.6) / 0.6, 0.0, 1.0):
-		if m._pas(o, Vector3.ZERO, "kosu"): o.karar = 0.0; return
+		if _kosuya(o): o.karar = 0.0; return
 	var sans := clampf(0.1 + (sur - 1.0) * 0.4, 0.05, 0.2) if sikisti else (clampf(0.22 + (sur - 1.0) * 0.8, 0.12, 0.4) if baski else (0.85 if onbos else minf(0.75, 0.55 + (sur - 1.0) * 0.5)))
-	if randf() < sans: o.karar = 0.5 + randf() * 0.4 if baski else 0.8 + randf() * 0.8; return
+	if randf() < sans:
+		o.karar = 0.5 + randf() * 0.4 if baski else 0.8 + randf() * 0.8
+		if uzak < 26.0: o.karar = minf(o.karar, 0.35)
+		return
 	if m._pas(o, Vector3.ZERO): return
 	if not baski: o.karar = 0.4; return
+	# RAKİP YARI SAHADA TOP DİKİLMEZ (28 Ara denetimi): önce geriye / yana kısa pas, o da yoksa topu saklar. Uzaklaştırma yalnız kendi yarısında.
+	if o.position.x * d > -8.0 and randf() > _hf:
+		if m._pas(o, Vector3.ZERO, "geri"): o.karar = 0.0; return
+		o.karar = 0.3; return
 	var y := signf(o.position.z); if y == 0.0: y = 1.0
 	o.tek("Pas", 0.45, 1.3); o.vurus_bekle = 0.4; kilit = 0.3
 	top.vur(Vector3(d * 19.0, 4.0, y * (4.0 + randf() * 6.0)), Vector3.ZERO, o); m._ofs_temizle(); m.ses.vurus(0.4)
+
+func _kosuya(o) -> bool: return m._pas(o, Vector3.ZERO, "kosu") or m._pas(o, Vector3.ZERO, "kosuUst")
 
 # ───────────── PAS ─────────────
 # pasVer: alıcı seçimi ve topun hızı. {al, v} döner; uygun arkadaş yoksa boş.
@@ -397,11 +430,19 @@ func pas_sec(o, tercih: Vector3, tur: String) -> Dictionary:
 	var rk := rakipler(o).filter(func(q): return not q.dis and q.mevki != "K"); var ad := []; var ara_var := false
 	for q in takim(o.takim):
 		if q == o or q.dis or q.mevki == "K": continue
+		if (tur == "kosu" or tur == "kosuUst") and q.kosu_bit <= z: continue
+		if q.kosu_bit > z and not insan_takimi(o.takim):   # koşana pas: top vardığında olacağı yere (kaleci alanına girmeden), üç adımda yaklaşır
+			var hp: Vector3 = q.position; var kv: Vector3 = Vector3(d * 7.6, 0, clampf((q.kosu_z - q.position.z) * 0.5, -3.0, 3.0))
+			for i in 3: hp = q.position + kv * clampf(d2(hp, P) / (13.5 if tur != "kosuUst" else 15.0) + 0.15, 0.4, 2.6)
+			var T := clampf(d2(hp, P) / (13.5 if tur != "kosuUst" else 15.0) + 0.15, 0.4, 2.6); var uy: float = d2(hp, P)
+			if absf(hp.x) < HLX - 7.0 and uy < (30.0 if tur != "kosuUst" else 42.0) and not rakipler(o).any(func(r): return not r.dis and d2(r.position, hp) / (7.0 if r.mevki == "K" else 7.8) < T + (0.15 if r.mevki == "K" else _mrj)):
+				ad.append([q, hp.x, hp.z, true]); ara_var = true; continue   # rakip (kaleci dahil) oraya daha önce varamıyorsa
+			if tur == "kosu" or tur == "kosuUst": continue
 		var tv := minf(1.6, d2(q.position, P) / 13.0) * 0.6
 		ad.append([q, q.position.x + q.hiz.x * tv, q.position.z + q.hiz.z * tv, false])
 		if (q.position.x - P.x) * d > 4.0:
 			var ox: float = q.position.x + d * 6.0; var oz: float = q.position.z
-			if absf(ox) < HLX - 3.0 and not rk.any(func(r): return Vector2(r.position.x - ox, r.position.z - oz).length() < 4.5): ad.append([q, ox, oz, true]); ara_var = true
+			if absf(ox) < HLX - (3.0 if insan_takimi(o.takim) else 9.0) and not rk.any(func(r): return Vector2(r.position.x - ox, r.position.z - oz).length() < 4.5): ad.append([q, ox, oz, true]); ara_var = true
 	var xs := []
 	for r in rakipler(o):
 		if not r.dis: xs.append(r.position.x * d)
@@ -416,14 +457,20 @@ func pas_sec(o, tercih: Vector3, tur: String) -> Dictionary:
 		var px: float = q.position.x * d; var ofs: bool = px > cz + 0.4 and px > otx + 0.4 and px > 0.0
 		if ofs and yz and (px - cz > 0.9 or randf() > clampf(0.45 - (o.nPas - 0.7) * 0.5, 0.12, 0.45)): continue
 		var vx := hx - P.x; var vz := hz - P.z; var u := sqrt(vx * vx + vz * vz)
-		if u > (55.0 if tur == "uzun" else 40.0) or u < (16.0 if tur == "uzun" else 3.5): continue
+		if u > (55.0 if tur == "uzun" else (42.0 if tur == "kosuUst" else 40.0)) or u < (16.0 if tur in ["uzun", "kosuUst"] else 3.5): continue
 		var s := vx * d * 1.5 - u * 0.45
-		if tur == "uzun": s += u * 0.6
+		if tur == "uzun" or tur == "kosuUst": s += u * 0.6
 		if a[3]: s += 6.0
 		if q.kosu_bit > z and not ofs: s += 10.0
 		if ofs and not yz: s -= 15.0
-		if vx * d < -3.0: s -= 6.0
-		if tercih != Vector3.ZERO: s += (vx * tercih.x + vz * tercih.z) / u * 26.0
+		if tur == "geri": s = -u * 0.6
+		elif vx * d < -3.0: s -= 6.0
+		if tercih != Vector3.ZERO:
+			if not yz:   # KULLANICI PASI (28 Ara denetimi): çubuğun gösterdiği yön belirler; "ileri gitsin" puanı yönün önüne geçmez
+				var ac := rad_to_deg(acos(clampf((vx * tercih.x + vz * tercih.z) / u, -1.0, 1.0)))
+				if ac > (50.0 if tur == "" else 60.0): continue
+				s = 40.0 - ac * 1.5 - absf(u - (30.0 if tur == "uzun" else 14.0)) * (0.5 if tur == "uzun" else 0.9) + (5.0 if a[3] and tur == "ara" else (-6.0 if a[3] else 0.0)) - (12.0 if ofs else 0.0)
+			else: s += (vx * tercih.x + vz * tercih.z) / u * 26.0
 		var kes := 0.0; var mk := 99.0; var vo := maxf(8.0, 7.0 + u * 0.35)
 		for r in rk:
 			var rx: float = r.position.x - P.x; var rz: float = r.position.z - P.z; var t := (rx * vx + rz * vz) / (u * u)
@@ -431,11 +478,15 @@ func pas_sec(o, tercih: Vector3, tur: String) -> Dictionary:
 				var yolu := absf(rx * vz - rz * vx) / u; var pay := 1.25 + maxf(0.0, t * u / vo - 0.2) * 5.5
 				if yolu < pay: kes = maxf(kes, 1.0 - yolu / pay)
 			mk = minf(mk, Vector2(r.position.x - hx, r.position.z - hz).length())
-		s -= kes * (8.0 if tur == "uzun" else 55.0)
+		if tur == "kosuUst": kes = maxf(0.0, 1.0 - mk / 4.0)   # savunmanın üstünden: yalnız düşeceği yerdeki rakip önemli
+		s -= kes * (8.0 if tur == "uzun" else (55.0 if yz or tercih == Vector3.ZERO else 22.0))
 		if mk < 2.5: s -= (2.5 - mk) * 7.0
 		s += minf(6.0, mk) * 1.2
 		if s > bs: bs = s; en = q; bh = Vector3(hx, 0, hz); risk = kes
-	if en == null or (yz and risk > 0.45): return {}
+	var ilr: bool = (bh.x - P.x) * d > 5.0 and P.x * d > -6.0   # rakip yarı sahada ileri pasta biraz daha cesur
+	if en == null or (yz and risk > (0.7 if tur == "geri" else (_rsk if ilr else 0.45))): return {}
+	if tur == "kosuUst":   # yere koşanın gerisinde düşer, sekip önüne yuvarlanır
+		var yn := Vector3(bh.x - P.x, 0, bh.z - P.z).normalized(); return {"al": en, "v": pas_hizi(o, bh - yn * clampf(d2(bh, P) * 0.22, 4.0, 8.0), "uzun"), "hedef": bh, "u": d2(bh, bp)}
 	return {"al": en, "v": pas_hizi(o, bh, tur), "hedef": bh, "u": d2(bh, bp)}
 
 func pas_hizi(o, h: Vector3, tur: String) -> Vector3:

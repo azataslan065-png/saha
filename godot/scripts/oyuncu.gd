@@ -47,7 +47,7 @@ var kosu_bit := 0.0; var kosu_bek := 0.0; var kosu_karar := 0.0; var kosu_z := 0
 var dok_t := 0.0; var dok_ayak := 1.0; var sur_d := 0.0; var sur_f := Vector3.ZERO; var surus_t := -9.0; var ilk := false; var evre0 := -1.0
 var vs_t := 0.0; var vs_uzak := 0.0
 var yz_hedef := Vector3.ZERO; var yz_yeni := true
-var hareketli := false; var hizli := false
+var kosu_bak := 0.0; var yuru := false; var _an_h := 0.0; var _an_t := 0.0; var hareketli := false; var hizli := false
 var gh := Vector3.ZERO     # gerçek yer değiştirme hızı (dönüşte istenen hızdan az)
 var vurus_bekle := 0.0   # topa yeniden dokunamama süresi
 var kilit := 0.0         # tek seferlik animasyon sürüyor
@@ -233,7 +233,9 @@ func _yon_kosu(h: float) -> String:
 	if absf(f) > 2.3 - (e if simdiki == "Geri" else 0.0): return "Geri" if tip >= 0 else "Kosu_Geri"
 	return ("Yan_Sag" if f > 0.0 else "Yan_Sol") if tip >= 0 else ("Kosu_Geri" if absf(f) > PI / 2.0 else "Kosu")
 
+# Koşu türü en az 0,3 sn kalır; ani hızlanmada ve duruştan kalkışta hemen değişir
 func _kosu_ayari(ad: String, h: float):
+	if ad != simdiki and _an_t < 0.3 and simdiki in KOSULAR and absf(h - _an_h) < 1.8 and ap.has_animation(simdiki): ad = simdiki
 	var dogal: float = _dogal.get(_an(ad), 2.0)
 	var tablo: PackedByteArray = _temas.get(_an(ad), PackedByteArray())
 	var a: Animation = ap.get_animation(ad)
@@ -270,6 +272,7 @@ func ileri() -> Vector3:
 func oynat(ad: String, karisim := 0.18, hizi := 1.0):
 	if ap == null: return
 	if simdiki != ad:
+		_an_t = 0.0; _an_h = hiz.length()
 		ap.play(ad, karisim, 1.0)
 		simdiki = ad
 	ap.speed_scale = hizi
@@ -324,7 +327,7 @@ func surus(dt: float, hedef: Vector3, toplu: bool, ham := false):
 		hedef = hedef.limit_length(azami * hiz_kat)
 	_ivmele(dt, hedef)
 	var sp := sqrt(hiz.x * hiz.x + hiz.z * hiz.z); var hiza := 1.0
-	if sp > 0.3 and not _gk_bak(toplu):   # dönüş ataleti: gövde yeni yöne dönene kadar hız düşer
+	if sp > (0.3 if insan or toplu else 0.6) and not _gk_bak(toplu):   # dönüş ataleti: gövde yeni yöne dönene kadar hız düşer
 		var fark := wrapf(atan2(hiz.x, hiz.z) - rotation.y, -PI, PI)
 		rotation.y += fark * minf(1.0, dt * (11.0 if insan else 9.0))
 		if ham: hiza = maxf(0.72, 1.0 - absf(fark) * 0.28) if insan else maxf(0.45, 1.0 - absf(fark) * 0.45)
@@ -332,13 +335,17 @@ func surus(dt: float, hedef: Vector3, toplu: bool, ham := false):
 	position += gh * dt
 	_sinirla(); insan = false
 	if _gk_bak(toplu): var db := top_yeri - position; rotation.y = lerp_angle(rotation.y, atan2(db.x, db.z), clampf(7.0 * dt, 0.0, 1.0))
+	_an_t += dt
 	if kilit <= 0.0:
-		var h := hiz.length()
-		if mevki == "K" and h < (0.6 if _gk_bak(toplu) else 1.5):
+		var h := hiz.length(); var bekler := simdiki in ["Atak_Bekleme", "Kaleci_Bekleme"]   # duruş ve yürüyüş en az 0,3 sn sürer (sınırda gidip gelmesin)
+		if _an_t < 0.3 and not toplu and h < 1.6 and (bekler or simdiki in KOSULAR):
+			if bekler: h = 0.0
+			else: h = maxf(h, 0.62)
+		if mevki == "K" and h < ((0.8 if simdiki == "Kaleci_Bekleme" else 0.5) if _gk_bak(toplu) else 1.5):
 			oynat("Kaleci_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
-		elif h >= 0.6 and _gk_bak(toplu):
+		elif mevki == "K" and _gk_bak(toplu):
 			model.rotation.y = rotate_toward(model.rotation.y, 0.0, 7.0 * dt); _kosu_ayari(_yon_kosu(h), h)
-		elif h < 0.6:
+		elif h < (0.75 if simdiki == "Atak_Bekleme" else 0.45):
 			oynat("Atak_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
 		else:
 			var yb := _bakis(h, toplu, dt)

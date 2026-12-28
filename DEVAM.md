@@ -92,3 +92,7 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Üst çubuk güç düğmesi = uygulamayı kapatır (`kapat()`), hesaptan çıkış Ayarlar > Hesap. `ses.kapan()` müzik dahil susturur; arka planda ana ses kısılır.
 - Mobilde 60 fps sınırı. `gorunum.KAD` basamakları (çözünürlük + MSAA) — ışık/doku/tribün değişmez; `--kad=N` test. Yük ölçümü `--hiz-olc` (GPU süresi, taban dönüşümlü), işlemci `--cpu-olc`. Oranlar: msaa2 %72, 0,85 çözünürlük %80, FSR yalnız Forward+.
 - KARAR: maçta kamera seçilen açıdan çıkmaz; atıcı arkası yalnız penaltı ve antrenman. Ölçüm `--kam-olc`. Kamera düğmesi kısa dokunuş ister.
+
+## (28 Ara) Adım 34: OYNANIŞ DENETİMİ
+- Araçlar: `--denet=SN` (scripts/denet.gd, yapay zekâ maçı: hata + istatistik), `--insan-test` (çubuk/düğme; SR, SUTT), özet /tmp/gt/swo.py. Kök kıyas: 100 sn'de ~2,4 şut (küçük örnek), %80 pas.
+- Düzelenler: kullanıcının kale vuruşu kilitleniyordu; "Arkadan" açısında çubuk ekrana uymuyordu (`_cubuk`); kullanıcı pası çubuk yönüne (46° → 11°); animasyon titremesi (900 sn'de 2014 → ~10); topun ayağa ışınlanması; son bölgede kaleye yönelme, koşuya pas (`_kosuya`, kosuUst), rakip yarıda gelişigüzel uzaklaştırma yok; kaleci uzak şut/gövde payı; 12 sn dokunulmayan duran top kendiliğinden kullanılır; konukta Arkadan kamera yönü.
