@@ -132,6 +132,8 @@ func _ready():
 		if a.begins_with("--kam="): _serbest_kam = a.substr(6).split_floats(",")
 		if a.begins_with("--foto-kam="): var ft = load("res://scripts/foto_test.gd").new(); ft.ana = self; ft.L = Array(FileAccess.get_file_as_string(a.substr(11)).strip_edges().split("\n")); add_child(ft)
 		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
+		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
+		if a == "--duran-test": var du = load("res://scripts/duran_test.gd").new(); du.ana = self; (func(): add_child(du)).call_deferred()
 		if a == "--insan-test": var it = load("res://scripts/insan_test.gd").new(); it.ana = self; (func(): add_child(it)).call_deferred()
 		if a == "--kam-olc": var ka = load("res://scripts/kam_olc.gd").new(); ka.ana = self; (func(): add_child(ka)).call_deferred()
 		if a.begins_with("--denet="): _dnt = load("res://scripts/denet.gd").new(); _dnt.m = self; _dnt.bitis = float(a.substr(8))
@@ -838,6 +840,7 @@ func _physics_process(dt: float):
 		"baslama", "duran":
 			durum_sure -= dt
 			if not toplayici.aktif.is_empty(): durum_sure = maxf(durum_sure, 0.05)   # top gelmeden duran top kullanılmaz
+			_duran_bekci(dt)
 		"devre":
 			durum_sure -= dt
 			if (demo or has_meta("ikinci_oto")) and durum_sure <= 0.0: _ikinci_yari()
@@ -882,6 +885,46 @@ func _physics_process(dt: float):
 func hy(t: int) -> float:
 	return float(t * yon_k)
 
+# DURAN TOP BEKÇİSİ: taç, korner, kale vuruşu, serbest vuruş, penaltı ve başlama vuruşu hiçbir koşulda kilitlenmez.
+# 1) Topu kullanacak oyuncu oyundan çıktıysa (kart, değişiklik, sakatlık) yerine yenisi geçer. 2) Sıra kullanıcıdaysa kontrol hep topu kullanacak oyuncudadır.
+# 3) Ne olursa olsun DURAN_EN sn sonra top oyuna sokulur.
+const DURAN_EN := 18.0
+var _duran_top_t := 0.0
+func _duran_bekci(dt: float):
+	if ant_tur != "" or not PEN.is_empty() or _serbest(): _duran_top_t = 0.0; return
+	if duran_oyuncu == null or duran_oyuncu.dis:
+		var tk: int = duran_oyuncu.takim if duran_oyuncu != null else 1
+		var en = null; var ed := 1e9
+		for o in (ev if tk == 1 else dep):
+			if o.dis or (duran_tur == "kale") != (o.mevki == "K"): continue
+			var d: float = o.position.distance_to(top.position)
+			if d < ed: ed = d; en = o
+		if en == null:
+			for o in (ev if tk == 1 else dep):
+				if not o.dis: en = o; break
+		if en == null: return
+		var yer: Vector3 = _atici[1] if _atici != null else Vector3(top.position.x - hy(tk) * 0.5, 0, top.position.z)
+		duran_oyuncu = en; _atici_yer(en, yer); _duran_top_t = 0.0
+		if _penalti_vurucu != null: _penalti_vurucu = en
+	if duran_oyuncu.takim == 1 and not demo and not has_meta("oto") and kontrol != duran_oyuncu: kontrol = duran_oyuncu
+	_duran_top_t = _duran_top_t + dt if durum_sure <= 0.0 else 0.0
+	if _duran_top_t < DURAN_EN: return
+	_duran_top_t = 0.0; _atici = null
+	print("DURAN BEKCI ", duran_tur, " ", duran_oyuncu.takim)
+	_duran_kullan(duran_oyuncu, Vector3.ZERO, 0.6 if duran_tur == "penalti" else -1.0, 0.0)
+
+# Duran topu oyuna sokar (kullanıcı, çevrimiçi konuk ve bekçi aynı yoldan geçer). g: şut gücü, -1 = pas
+func _duran_kullan(o, yon: Vector3, g: float, pen_yan: float, tur := "", st := "normal"):
+	_duran_bos = 0.0; _duran_top_t = 0.0
+	durum = "oyun"; _duran_kam = 1.2
+	if duran_tur == "penalti": _penalti_vur(o, true, pen_yan, g if g >= 0.0 else 0.5)   # penaltıda yalnız şut
+	elif duran_tur == "korner" and o.takim == 1 and _korner_var != "" and g < 0.0: _korner_vur(o, _korner_var)
+	elif duran_tur == "serbest" and g >= 0.0 and _dolayli == null and st == "normal" and not get_meta("baraj", []).is_empty(): _serbest_vur(o, yon, "ust" if g > 0.3 else "alt")
+	elif duran_tur == "kale" and g >= 0.0: _kaleci_uzak(o, 18.0, 60.0, 24.0 + g * 30.0, yon.normalized() if yon.length() > 0.25 else Vector3.ZERO, 0.8 + g * 0.3, false)
+	elif g >= 0.0: _sut(o, g, yon, false, st)
+	else: _pas(o, yon, tur)
+	if duran_tur in ["tac", "korner", "kale"]: _ofs_temizle()
+
 func _duran_bekliyor() -> bool:
 	return durum == "baslama" or durum == "duran"
 
@@ -903,7 +946,7 @@ func _kullanici(dt: float):
 	_verkac_adim(dt)
 	if hud.degistir_bas:
 		hud.degistir_bas = false
-		_oyuncu_degistir()
+		if not (_duran_bekliyor() and kontrol == duran_oyuncu): _oyuncu_degistir()   # duran topta kontrol topu kullanacak oyuncudan ayrılmaz
 	var toplu: bool = top.sahip == kontrol
 	if ant_tur == "kafa" and not toplu:   # top havadayken Şut = kafa isteği (top baş hizasına gelince vurulur)
 		if hud.sut_birakti >= 0.0 or hud.sut_basili or hud.pas_bas: HRK.kafaIstek = true
@@ -923,20 +966,13 @@ func _kullanici(dt: float):
 			if _atici_geliyor(kontrol, dt): hud.pas_bas = false; hud.sut_birakti = -1.0; return
 			kontrol.hiz = Vector3.ZERO
 			if yon.length() > 0.2: kontrol.rotation.y = atan2(yon.x, yon.z)
-			_duran_bos = _duran_bos + dt if durum_sure <= 0.0 and yon.length() < 0.2 and not hud.sut_basili else 0.0
-			if _duran_bos > 12.0 and duran_tur != "penalti" and ant_tur == "": hud.pas_bas = true   # 12 sn hiç dokunulmazsa en uygun arkadaşa oynanır (maç kilitlenmesin)
+			_duran_bos = _duran_bos + dt if durum_sure <= 0.0 and not hud.sut_basili else 0.0
+			if ant_tur == "" and _duran_bos >= 2.0 and _duran_bos - dt < 2.0: hud.goster({"penalti": "Penaltı sende · Şut'a bas", "korner": "Korner sende · Pas ya da Şut'a bas", "tac": "Taç sende · Pas'a bas", "kale": "Kale vuruşu sende · Pas ya da Şut'a bas", "serbest": "Serbest vuruş sende · Pas ya da Şut'a bas"}.get(duran_tur, "Başlama vuruşu sende · Pas'a bas"), 3.0, true)
+			if _duran_bos > 9.0 and duran_tur != "penalti" and ant_tur == "": hud.pas_bas = true   # 9 sn hiç dokunulmazsa en uygun arkadaşa oynanır (maç kilitlenmesin)
 			if durum_sure <= 0.0 and (hud.pas_bas or hud.sut_birakti >= 0.0):
-				_duran_bos = 0.0
 				var g: float = hud.sut_birakti
 				hud.pas_bas = false; hud.sut_birakti = -1.0
-				durum = "oyun"; _duran_kam = 1.2
-				if duran_tur == "penalti": _penalti_vur(kontrol, true, _kamera_dunya(hud.joy).z, g if g >= 0.0 else 0.5)   # penaltıda yalnız şut
-				elif duran_tur == "korner" and _korner_var != "" and g < 0.0: _korner_vur(kontrol, _korner_var)
-				elif duran_tur == "serbest" and g >= 0.0 and _dolayli == null and hud.sut_tur == "normal" and not get_meta("baraj", []).is_empty(): _serbest_vur(kontrol, yon, "ust" if g > 0.3 else "alt")
-				elif duran_tur == "kale" and g >= 0.0: _kaleci_uzak(kontrol, 18.0, 60.0, 24.0 + g * 30.0, yon.normalized() if yon.length() > 0.25 else Vector3.ZERO, 0.8 + g * 0.3, false)
-				elif g >= 0.0: _sut(kontrol, g, yon)
-				else: _pas(kontrol, yon)
-				if duran_tur in ["tac", "korner", "kale"]: _ofs_temizle()
+				_duran_kullan(kontrol, yon, g, _kamera_dunya(hud.joy).z if duran_tur == "penalti" else 0.0, "", hud.sut_tur)
 		else:
 			hud.pas_bas = false; hud.sut_birakti = -1.0
 		return
@@ -1370,7 +1406,7 @@ func _duran_ai(o, dt: float):
 		o.hiz = Vector3.ZERO
 		o.bak(top.position + Vector3(hy(o.takim) * 10.0, 0, -sign(top.position.z) * 10.0), dt)
 		if duran_tur == "serbest" or duran_tur == "penalti": o.bak(Vector3(hy(o.takim) * SAHA_X, 0, 0), dt)
-		if duran_tur == "korner" and durum_sure <= 0.0 and durum_sure > -7.0:   # koşucular yerine varmadan korner kullanılmaz (saha.html _kornerHazir)
+		if duran_tur == "korner" and durum_sure <= 0.0 and durum_sure > -3.5:   # koşucular yerine varmadan korner kullanılmaz (saha.html _kornerHazir)
 			for q in _korner_rol.keys().slice(0, 3): if q.position.distance_to(_korner_rol[q]) > 3.0: return
 		if durum_sure <= 0.0 and (o.takim == -1 or demo or has_meta("oto")):
 			durum = "oyun"; _duran_kam = 1.2
@@ -1432,6 +1468,13 @@ func _kamera(dt: float):
 	var vp := get_viewport().get_visible_rect().size; var asp: float = vp.x / maxf(1.0, vp.y)
 	var fov := clampf(rad_to_deg(2.0 * atan(tan(atan(25.0 / Vector2(zc - bz, yk).length())) / asp)), 22.0, 70.0)
 	var km := _kamera_modu(Vector3(cx, yk, zc), Vector3(cx, 0.6, _kam_bakz), fov); var yer: Vector3 = km[0]; var bak: Vector3 = km[1]; fov = km[2]
+	# Taç / korner: açı aynı kalır, bakış topu kullanacak oyuncu düğmelerin ve haritanın altında kalmayacak kadar ona döner
+	var ek_h := Vector3.ZERO; var ek_y := Vector3.ZERO
+	if _duran_bekliyor() and ant_tur == "" and duran_tur in ["korner", "tac"]:
+		var bk: Vector3 = bak - Vector3(0, 0, 9.0) if duran_tur == "tac" and top.position.z > 0.0 and _kam_ad() == "yayin" else bak   # yakın çizgide taç: atıcı altta, saha üstte görünür
+		var kd := _kadraj(yer, bk, fov, Vector3(top.position.x, 0.4, top.position.z), asp); ek_h = kd[0] - bak; ek_y = kd[1] - yer
+	_kam_ekb = ek_h if otur else _kam_ekb.lerp(ek_h, minf(1.0, dt * 3.5)); _kam_eky = ek_y if otur else _kam_eky.lerp(ek_y, minf(1.0, dt * 3.5))
+	bak += _kam_ekb; yer += _kam_eky
 	# DURAN TOP: penaltı, serbest vuruş ve kornerde kamera atıcının arkasına harmanlanır, vuruştan sonra seçilen açıya döner
 	var dk := _duran_kamera() if _duran_bekliyor() else []
 	if dk.size() > 0: _kam_dson = dk
@@ -1443,9 +1486,20 @@ func _kamera(dt: float):
 	if otur: _kam_otur = false; kamera.position = yer; kamera.fov = fov
 	else:
 		kamera.position = kamera.position.lerp(yer, minf(1.0, dt * (3.5 if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7))))
-		kamera.fov += (fov - kamera.fov) * minf(1.0, dt * (0.9 if String(ayarlar.al("kamera", "yayin")) == "yayin" and _kam_dg == 0.0 else 9.0))
+		kamera.fov += (fov - kamera.fov) * minf(1.0, dt * (0.9 if _kam_ad() == "yayin" and _kam_dg == 0.0 else 9.0))
 	_kam_hedef = bak; kamera.look_at(bak)
 
+var _kam_ekb := Vector3.ZERO
+var _kam_eky := Vector3.ZERO
+# p noktası düğmelerin ve haritanın dışındaki bölgeye (yatay ±0,42, alt 0,42) girene kadar kamera aynı yönde geri çekilir; yetmezse bakış hafifçe döner
+func _kadraj(yer: Vector3, bak: Vector3, fov: float, p: Vector3, asp: float) -> Array:
+	var b := bak; var y := yer; var geri := Vector3(yer.x - bak.x, 0, yer.z - bak.z).normalized() * 0.5 + Vector3(0, 0.3, 0)
+	for i in 60:
+		var t := Transform3D(Basis.IDENTITY, y).looking_at(b, Vector3.UP).affine_inverse() * p; var h := tan(deg_to_rad(fov * 0.5))
+		if t.z < -0.5 and absf(t.x / -t.z / (h * asp)) <= 0.42 and -t.y / -t.z / h <= 0.42: break
+		if i < 24: y += geri
+		else: b = b.lerp(p, 0.04)
+	return [b, y]
 var _kam_otur := true        # bir sonraki karede kamera doğrudan yerine oturur
 var _kam_top := Vector3.ZERO
 var _kam_bakz := 0.0
@@ -1743,6 +1797,7 @@ func _menu_goster():
 		menu_katman.visible = true; menu.tazele()
 
 func _mac_baslat(tur: String):
+	_kam_mac = ""
 	var ant := ""; var rm := {}
 	if tur.begins_with("rm:"): rm = JSON.parse_string(tur.substr(3)); tur = "rastgele"
 	remove_meta("hizli_mac")
@@ -2541,6 +2596,8 @@ var _atici = null
 func _atici_yer(o, yer: Vector3):
 	_atici = null; o.hiz = Vector3.ZERO
 	if ant_tur != "" or not PEN.is_empty() or o.position.distance_to(yer) < 1.2: o.position = yer; return
+	var u: Vector3 = o.position - yer; u.y = 0   # sahanın öbür ucundaki oyuncu: kalan yolu 3-4 sn'de alacağı uzaklıktan başlar (oyun 9 sn beklemesin)
+	if u.length() > 24.0: o.position = yer + u.normalized() * 24.0
 	_atici = [o, yer, 0.0]
 
 func _atici_geliyor(o, dt: float) -> bool:
@@ -2549,7 +2606,7 @@ func _atici_geliyor(o, dt: float) -> bool:
 	if a[0] != o: _atici = null; return false
 	a[2] += dt
 	var d: Vector3 = a[1] - o.position; d.y = 0
-	if d.length() < 0.45 or a[2] > 9.0: o.position = a[1]; o.hiz = Vector3.ZERO; _atici = null; return false
+	if d.length() < 0.45 or a[2] > 5.0: o.position = a[1]; o.hiz = Vector3.ZERO; _atici = null; return false
 	o.surus(dt, d.normalized() * minf(8.6 if d.length() > 4.0 else 6.0, d.length() * 3.0 + 1.0), false, true)
 	durum_sure = maxf(durum_sure, 0.7); return true
 
@@ -2891,7 +2948,7 @@ func _kam_ileri() -> float: return hy(1) * (-1.0 if ag_rol == "konuk" else 1.0)
 func _cubuk(j: Vector2) -> Vector2:
 	if j == Vector2.ZERO: return j
 	if _kam_dg > 0.5 and _duran_bekliyor(): var w := _kamera_dunya(j); return Vector2(w.x, w.z)
-	if String(ayarlar.al("kamera", "yayin")) != "arkadan": return j
+	if _kam_ad() != "arkadan": return j
 	var f := _kam_ileri()
 	return Vector2(-j.y * f, j.x * f)
 
@@ -3485,7 +3542,7 @@ func _pas_manuel(o, yon: Vector3):
 func _kam_korner() -> bool: return ant_tur == "" and duran_tur == "korner" and _duran_bekliyor()
 # KAMERA MODLARI (saha.html kameraModUygula): Yayın / Yakın / Arkadan / Kuşbakışı; görüş açısı kameranın gerçek uzaklığına göre
 func _kamera_modu(yer: Vector3, bak: Vector3, fov: float) -> Array:
-	var m: String = ayarlar.al("kamera", "yayin")
+	var m: String = _kam_ad()
 	if m == "yayin": return [yer, bak, fov]
 	var b: Vector3 = top.position; var bz: float = clamp(b.z, -SAHA_Z, SAHA_Z); var s := 1.0
 	var gen := 32.0
@@ -4450,13 +4507,15 @@ func _talimat_test():
 
 # kameraDegistir: sıradaki kamera açısı (yayın → yakın → arkadan → kuşbakışı), adı kısa süre görünür
 const KAM_SIRA := [["yayin", "Yayın"], ["yakin", "Yakın"], ["arkadan", "Arkadan"], ["kus", "Kuşbakışı"]]
+var _kam_mac := ""   # maç içinde düğmeyle seçilen açı: yalnız o maç; her maç Ayarlar'daki kamerayla (varsayılan geniş açılı Yayın) başlar
+func _kam_ad() -> String: return _kam_mac if _kam_mac != "" else String(ayarlar.al("kamera", "yayin"))
 func _kamera_degistir():
-	var su := String(ayarlar.al("kamera", "yayin"))
+	var su := _kam_ad()
 	var i := 0
 	for j in KAM_SIRA.size():
 		if KAM_SIRA[j][0] == su: i = j
 	var y: Array = KAM_SIRA[(i + 1) % KAM_SIRA.size()]
-	ayarlar.yaz("kamera", y[0])
+	_kam_mac = y[0]
 	hud.goster("Kamera: " + String(y[1]), 1.3)
 
 # Ayarlar > Dokunmatik kontroller > Kontrol yerleşimini düzenle: menü gizlenir, maç ekranı düğmeleri sürüklenir
@@ -4660,6 +4719,7 @@ func _ag_kur():
 
 # oda: sahaOdalar/<kod> verisi; sahibim: odayı ben mi kurdum
 func ag_mac_baslat(kod: String, oda: Dictionary, sahibim: bool):
+	_kam_mac = ""
 	_ag_kur()
 	if String(oda.get("simHost", "sahip")) == "konuk":   # GÜÇLÜ CİHAZ YÖNETİR: yöneten giren cihazsa A takımı onundur (saha.html _odaTers / _odaAlan)
 		oda = oda.duplicate(); for x in ["", "Ad", "Takim", "Taraf", "Kadro", "Puan"]: var g = oda.get("sahip" + x); oda["sahip" + x] = oda.get("konuk" + x); oda["konuk" + x] = g
@@ -4810,7 +4870,7 @@ func _uzak_oyuncu(dt: float):
 	var pas := _uzak_yeni(c, "pas"); var ara := _uzak_yeni(c, "ara"); var mud := _uzak_yeni(c, "mud"); var kay := _uzak_yeni(c, "kay")
 	var bec := _uzak_yeni(c, "bec"); var deg := _uzak_yeni(c, "deg"); var uzun := _uzak_yeni(c, "uzun"); var kal := _uzak_yeni(c, "kal")
 	var st := String(u.get("st", "")); if st == "": st = "normal"
-	if deg > 0:
+	if deg > 0 and not (_duran_bekliyor() and k == duran_oyuncu):
 		var en2 = null; var ed2 := 1e9
 		for q in dep:
 			if q == k or q.mevki == "K" or q.dis: continue
@@ -4819,14 +4879,10 @@ func _uzak_oyuncu(dt: float):
 		if en2: kontrol2 = en2; k = en2
 	if durum == "duran" and duran_tur == "penalti" and duran_oyuncu != null and duran_oyuncu.takim == 1 and yon.length() > 0.25: set_meta("pen_secim2", clampf(yon.z, -1.0, 1.0))   # konuk kalecisinin atlayacağı yan
 	if durum != "oyun":
-		if durum == "duran" and duran_oyuncu != null and duran_oyuncu.takim == -1 and duran_oyuncu != k and duran_oyuncu.mevki != "K": kontrol2 = duran_oyuncu; k = duran_oyuncu   # konuğun duran topunu kullanan oyuncu konukta
+		if _duran_bekliyor() and duran_oyuncu != null and duran_oyuncu.takim == -1 and duran_oyuncu != k and duran_oyuncu.mevki != "K": kontrol2 = duran_oyuncu; k = duran_oyuncu   # konuğun duran topunu kullanan oyuncu konukta
 		if durum == "duran" and duran_oyuncu == k and _atici_geliyor(k, dt): return
 		if (durum == "duran" or durum == "baslama") and duran_oyuncu == k and durum_sure <= 0.0 and (pas > 0 or ara > 0 or uzun > 0 or kay > 0 or sut_g >= 0.0):   # başlama vuruşu / duran top: konuk kullanır
-			if duran_tur == "penalti": _penalti_vur(k, true, yon.z, sut_g if sut_g >= 0.0 else 0.5)
-			elif sut_g >= 0.0: _sut(k, sut_g, yon, false, st)
-			elif uzun > 0: _pas(k, yon, "uzun")
-			elif ara > 0 or kay > 0: _pas(k, yon, "ara")
-			else: _pas(k, yon)
+			_duran_kullan(k, yon, sut_g, yon.z, "uzun" if uzun > 0 else ("ara" if ara > 0 or kay > 0 else ""), st)
 		return
 	var toplu: bool = top.sahip == k
 	if toplu and not _uzak_tampon.is_empty():   # top gelmeden basılan şut: ilk vuruş / kafa
@@ -6166,7 +6222,7 @@ func _duran_panel():
 		hud.get_parent().add_child(_ds_panel)
 	for c in _ds_panel.get_children(): _ds_panel.remove_child(c); c.queue_free()
 	_ds_say = null
-	_ds_panel.visible = tur != ""; _ds_panel.reset_size()
+	_ds_panel.visible = tur != ""; _ds_panel.offset_left = 0.0; _ds_panel.offset_right = 0.0; _ds_panel.offset_bottom = _ds_panel.offset_top   # hep ortada (reset_size her yenilemede sola kaydırıyordu)
 	if tur == "": return
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); _ds_panel.add_child(h)
 	var et := Label.new(); et.add_theme_font_size_override("font_size", 14); et.add_theme_color_override("font_color", Color(1, 1, 1, 0.75)); et.text = "KORNER" if tur == "korner" else "BARAJ"; h.add_child(et)

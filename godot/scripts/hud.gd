@@ -425,7 +425,7 @@ func _draw():
 	if fps_goster and not tekrar_gizle: draw_string(_font, Vector2(size.x - 420 * _olc() / 1.4 - 60, 24 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(13 * o), Color(1, 1, 1, 0.7))
 	# mesaj
 	if mesaj != "" and (kod[0] == "" or mesaj_zorla):
-		var ms := int(54 * o)
+		var ms := int((54 if mesaj.length() < 24 else 30) * o)   # uzun ipucu oyunu kapatmaz
 		var w := _font.get_string_size(mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms).x
 		var p := Vector2((size.x - w) / 2.0, size.y * 0.36)
 		draw_string_outline(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, int(8 * o), Color(0, 0, 0, 0.6))

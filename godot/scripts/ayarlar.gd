@@ -3,7 +3,10 @@ extends Node
 signal degisti(anahtar: String, deger)
 const DOSYA := "user://ayarlar.cfg"
 var _c := ConfigFile.new()
-func _ready(): _c.load(DOSYA)
+func _ready():
+	_c.load(DOSYA)
+	if int(al("kamSurum", 0)) < 1:   # eski sürümlerde kamera düğmesine yanlışlıkla değince seçim kalıcı oluyordu: bir kez geniş açılı Yayın'a dönülür
+		_c.set_value("a", "kamera", "yayin"); _c.set_value("a", "kamSurum", 1); guvenli_kaydet(_c, DOSYA)
 func al(k: String, v = null): return _c.get_value("a", k, v)
 func yaz(k: String, v):
 	_c.set_value("a", k, v); guvenli_kaydet(_c, DOSYA); emit_signal("degisti", k, v)

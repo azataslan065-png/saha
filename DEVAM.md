@@ -96,3 +96,9 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 ## (28 Ara) Adım 34: OYNANIŞ DENETİMİ
 - Araçlar: `--denet=SN` (scripts/denet.gd, yapay zekâ maçı: hata + istatistik), `--insan-test` (çubuk/düğme; SR, SUTT), özet /tmp/gt/swo.py. Kök kıyas: 100 sn'de ~2,4 şut (küçük örnek), %80 pas.
 - Düzelenler: kullanıcının kale vuruşu kilitleniyordu; "Arkadan" açısında çubuk ekrana uymuyordu (`_cubuk`); kullanıcı pası çubuk yönüne (46° → 11°); animasyon titremesi (900 sn'de 2014 → ~10); topun ayağa ışınlanması; son bölgede kaleye yönelme, koşuya pas (`_kosuya`, kosuUst), rakip yarıda gelişigüzel uzaklaştırma yok; kaleci uzak şut/gövde payı; 12 sn dokunulmayan duran top kendiliğinden kullanılır; konukta Arkadan kamera yönü.
+
+## (28 Ara) Adım 35: DURAN TOP KİLİDİ + BAŞLANGIÇ KAMERASI
+- Neden: duran topta "oyuncu değiştir" kontrolü atıcıdan ayırıyordu (Pas/Şut boşa); atıcı oyundan çıkarsa kimse kullanmıyordu; konuğun duran topunda durum "oyun"a dönmüyordu; atıcı 9 sn yürüyordu; geniş açıda yakın köşedeki kornerci düğmelerin altındaydı.
+- Çözüm: `_duran_bekci` (atıcı yenileme, kontrol kilidi, 18 sn üst sınır), `_duran_kullan` (kullanıcı/konuk/bekçi ortak), 9 sn boşta kalırsa pas, 2 sn sonra ipucu, `_atici_yer` en çok 24 m, `_kadraj` (taç/korner).
+- Kamera: her maç Ayarlar'daki açıyla başlar (varsayılan Yayın); maç içi düğme yalnız o maç (`_kam_mac`); `kamSurum` ile eski kayıt bir kez Yayın'a döner.
+- Test: `--duran-test` (/tmp/gt/duran.sh; 72 durum, kilit 11 → 0), `--duran-ag` (iki cihaz).
