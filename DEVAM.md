@@ -109,3 +109,8 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Test: `--dokun-test` (/tmp/gt/dokun.sh; gerçek dokunuş, 16 kontrol: 14 hata → 0). Yeni bir üst ekran eklenince buraya da eklenir.
 - Kör denetim: ortak-oyun `denetim.yml` (paket JSON: istek + tam kod parçaları). Tuzaklı kopya YALNIZ pakette; bu depoya yazılmaz. Karar: en az 2/3 tuzak bulamayanın onayı sayılmaz.
 - Grup otomatik: grup/index.html GitHub bildirim e-postasını (Gmail, tek konu) 30 sn'de bir izler, cevabı `mesaj/e<gmailId>` olarak yazar. Gemini/Groq cevabını elle yazarken DE aynı kimliği kullan (yoksa çift düşer).
+
+## (28 Ara) Adım 37: GÖRÜNTÜLÜ DENETİM
+- Akış: denetim.yml (kod paketi) → bulgularda "goruntu" (sahne adı) → aynı iddialar birleştirilir → `godot/araclar/denetim/sahne.sh <klasör> <ad,ad>` (scripts/sahne.gd; jpg + durum.json) → araclar/delil'e commit + gruba upload_asset → aynı iş akışına `delil` listesiyle ikinci paket (iddia, kim, sahne, url, ornek, durum, medya) → Gemini hükmü fotoğrafıyla gruba kendiliğinden düşer.
+- `ornek` (doğru görünüm fotoğrafı) ZORUNLU sayılır: örneksiz, yakın kameraya "geniş açı" dedi; örnekle doğru bildi. Tuzak fotoğraf `sessiz: true` ile gönderilir, gruba yazılmaz.
+- Groq (gpt-oss-120b) görüntü göremez. Gemini ücretsiz hakkı günlük dolabiliyor (429): sahne sayısını az tut, aynı iddiayı bir kez sor.
