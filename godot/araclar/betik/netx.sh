@@ -1,0 +1,3 @@
+#!/bin/bash
+# ekranlı konuk: netx.sh args...
+timeout ${T:-80} xvfb-run -a -s "-screen 0 1280x600x24" /opt/godot/Godot_v4.6.1-stable_linux.x86_64 --rendering-method gl_compatibility --disable-vsync --resolution 420x197 --path /home/claude/saha/godot -- --db=http://127.0.0.1:8765 --profil=${PR:-v_azat_aslan} --menu-goster "$@" 2>&1 | grep -v "^Godot\|^$\|at: \|resources still\|ALSA"

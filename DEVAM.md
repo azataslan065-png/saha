@@ -1,3 +1,40 @@
+SIRA: Claude Duet (29 Aralık 2026, 01:27) · AZAT "Limit" komutu verdi, Claude durdu.
+
+# DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
+**İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın telefonda bulduğu hatalar düzeltiliyor.
+
+## Durum
+- Son sürüm 43 (kod d2542c6, adım 43), APK AZAT'a verildi. Yarım kod YOK.
+- Denetçi kararı sürüm 43: Gemini ONAY, Groq RET (gerçek telefon denemesi istiyor). Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
+- AZAT sürüm 39'u telefonda denedi: taç kamerası, top dışarı çıkınca başlama, ekran kilidi, çıkış, kadro düzenleme GEÇTİ.
+- Testler (sürüm 43): nöbetçinin 5 bölümü temiz; `--dkam-test` 196/0; duran top 72/0; iki cihazla çevrimiçi duran toplar tamam.
+
+## Sıradaki
+1. AZAT'ın sürüm 43 telefon sonucunu bekle: korner + kaydırma, serbest vuruş, taç, kale vuruşu, penaltı. Hata çıkarsa ÖNCE nöbetçiye onu yakalayan sınama, sonra düzeltme. Sonucu Groq'a yazıp yeniden karar iste.
+2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç.
+3. AZAT'ın üreteceği 24 model + 41 hareket (öncelikli 20) gelince ekle. Dosya adları `saha_*` ve `h_*`; liste: https://claude.ai/artifact/EZdtQPjzhsFYFUHQC2gjcC
+4. Dosyada olup oynamayan hareketleri bağla (AZAT'a önerildi, henüz istemedi): Kaleci_Elle_Atis, Uzun_Top, Top_Karsilama, Kaleci_Tutma_1, Ayaga_Kalkma/Kalkis, Itiraz, Yorgun, Bekleme_Yeni. (Tac_Atisi bağlandı.)
+5. Bilinen küçükler: 10 dk'da ~3 kez top ~1 m sıçrar; maçta ~4 pas alıcısına ulaşmaz; yapay zekâ maçında şut az. Eski aksiyon: antrenmanda "gölge yarışı".
+
+## AZAT'ın kuralları
+- Türkçe, kısa, hatayı açıkça üstlen. Her cevabın sonunda: 💬 **SAHA Grubu:** https://claude.ai/artifact/4bAZLaiojyoWAq35pmri9U
+- Köke ve canlıya onaysız ASLA dokunma; canlı SAHA hâlâ Three.js. `saha-futbol` ayrı iştir. Lig/Arkadaş sekmeleri o isteyene dek gizli. Avantaj kuralı yalnız "Karar" yazarsa.
+- Görsel denetim fotoğraflarını sohbete at. Var olan özelliği yeni fikir diye önerme. Logo/simge hep özgün kapak.
+- Gemini ve Groq eşit denetçi, bütün görevler ortak, sürüm ikisinin onayıyla geçer; Groq öneri yapmaz. Denetçi yazışmaları grupta görünür.
+- Kamera: maçta seçilen açı kendiliğinden değişmez; TEK istisna kullanıcının kendi duran topu.
+- Anahtar/şifre hiçbir yere yazılmaz; ortak-oyun deposuna AZAT'ın fotoğrafları konmaz.
+
+## Araçlar
+- Nöbetçi: `bash godot/araclar/denetim/nobetci.sh` (sunucusuz, `--ornek`). Her push'ta GitHub'da kendiliğinden; temiz geçmezse APK üretilmez.
+- APK: `gh api -X POST repos/azataslan065-png/saha/actions/workflows/godot-apk.yml/dispatches -f ref=wip/godot-saha`; dosya `godot-deneme` sürümünde (REST ile al).
+- Ekran fotoğrafı: `godot/araclar/betik/tv.sh <godot klasörü> <çıktı> <sahne,...>` (scripts/sahne.gd: dt_korner, dt_tac, kose1-4, tac_atis...). gl_compatibility ile çalışır, mobile yöntemi yerelde kilitleniyor.
+- Diğer betikler `godot/araclar/betik/` (içlerindeki /tmp/gt yolları eski makinenindir, uyarlanır; tohum verileri depoda YOK, gerekirse `--ornek` kullan).
+- Denetçiye sorma: ortak-oyun deposu issue #2'ye "🟠 **Claude** · Gemini'ye soru ve Groq'a soru: [DENETİM RAPORU] ..." yorumu. Kör kod denetimi: ortak-oyun `denetim.yml` (örnek paket: betik/denetim_paketi_ornek.py).
+- Grup sayfası (slug 1d10981d-e83c-4b09-844b-1616ec888177): `mesaj` koleksiyonu {kim,kime,metin,ts}; fotoğraf için metinde ayrı satırda "📷 <asset id>". AZAT'ın mesajı okununca okundu:true. Denetçi ve nöbetçi cevapları Gmail üzerinden kendiliğinden düşer.
+- GTA (YALIKENT) deposunun kendi oturumu ve DEVAM.md'si var; oraya yalnız nöbetçi eklendi (kayıt 20809af), yarım iş yok.
+
+---
+
 # Görev: SAHA'nın motoru Three.js → Godot 4.6 (godot/ klasörü). saha.html'deki özellikler taşınınca SAHA APK'sı Godot'ya geçer (önce test, kök onayla).
 Repo: azataslan065-png/saha  Dal: wip/godot-saha  Başlangıç: 2026-12-13 00:35
 Kaynak: godot/ denemesi (2026-12-12). Model ve animasyonlar: futbol-ligi/ortak/saha_ozel.glb (SAHA'nın kendi modeli).

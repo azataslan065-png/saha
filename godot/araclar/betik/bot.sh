@@ -1,0 +1,2 @@
+cd /home/claude/saha/godot; rm -rf /tmp/bot /tmp/xb; mkdir -p /tmp/bot; python3 /tmp/gt/tohum_uret.py; bash /tmp/gt/kt.sh /tmp/gt/tohum_calis.json
+XDG_DATA_HOME=/tmp/xb timeout ${T:-110} xvfb-run -a -s "-screen 0 1280x600x24" /opt/godot/Godot_v4.6.1-stable_linux.x86_64 --rendering-method gl_compatibility --resolution 1280x600 --path . -- --db=http://127.0.0.1:8765 --kimlik=http://127.0.0.1:8765/kimlik --giris-goster --bot=$1 $EK 2>&1 | grep "BOT\|SCRIPT\|at: "
