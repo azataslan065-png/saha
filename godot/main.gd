@@ -135,6 +135,7 @@ func _ready():
 		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
 		if a == "--yasam": var ys = load("res://scripts/yasam.gd").new(); ys.ana = self; (func(): add_child(ys)).call_deferred()   # sanal telefon denemesi
+		if a == "--dkam-test": var dk = load("res://scripts/dkam_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
 		if a == "--kam-tara": var kt = load("res://scripts/kam_tara.gd").new(); kt.ana = self; (func(): add_child(kt)).call_deferred()
 		if a == "--tribun-olc": var to = load("res://scripts/tribun_olc.gd").new(); to.ana = self; (func(): add_child(to)).call_deferred()
 		if a == "--yasam-test": var yt = load("res://scripts/yasam_test.gd").new(); yt.ana = self; (func(): add_child(yt)).call_deferred()
@@ -881,7 +882,7 @@ func _physics_process(dt: float):
 	if has_meta("hudsuz"): hud.visible = false
 	if kontrol != null:
 		halka.position = Vector3(kontrol.position.x, 0.03, kontrol.position.z)
-	hud.kaleci = kontrol != null and kontrol.mevki == "K" and top.sahip != kontrol and not demo
+	hud.kaleci = kontrol != null and kontrol.mevki == "K" and top.sahip != kontrol and not demo and not (_duran_bekliyor() and kontrol == duran_oyuncu)
 	_oto_kontrol()
 	var tp: bool = kontrol != null and top.sahip == kontrol
 	hud.etiket = {"sut": "Baskı" if _baski_kosulu() else "Şut", "pas": "Kaleci" if _kaleci_cik_kosulu() else "Pas",
@@ -973,6 +974,7 @@ func _kullanici(dt: float):
 		if kontrol == duran_oyuncu:
 			if _atici_geliyor(kontrol, dt): hud.pas_bas = false; hud.sut_birakti = -1.0; return
 			kontrol.hiz = Vector3.ZERO
+			if yon.length() <= 0.2 and _dk_bak() != Vector3.ZERO: yon = _dk_bak()   # ekranı kaydırdıysa baktığı yöne kullanır
 			if yon.length() > 0.2: kontrol.rotation.y = atan2(yon.x, yon.z)
 			_duran_bos = _duran_bos + dt if durum_sure <= 0.0 and not hud.sut_basili else 0.0
 			if ant_tur == "" and _duran_bos >= 2.0 and _duran_bos - dt < 2.0: hud.goster({"penalti": "Penaltı sende · Şut'a bas", "korner": "Korner sende · Pas ya da Şut'a bas", "tac": "Taç sende · Pas'a bas", "kale": "Kale vuruşu sende · Pas ya da Şut'a bas", "serbest": "Serbest vuruş sende · Pas ya da Şut'a bas"}.get(duran_tur, "Başlama vuruşu sende · Pas'a bas"), 3.0, true)
@@ -1490,7 +1492,7 @@ func _kamera(dt: float):
 	_kam_ekb = ek_h if otur else _kam_ekb.lerp(ek_h, minf(1.0, dt * 3.5)); _kam_eky = ek_y if otur else _kam_eky.lerp(ek_y, minf(1.0, dt * 3.5))
 	bak += _kam_ekb; yer += _kam_eky
 	# DURAN TOP: penaltı, serbest vuruş ve kornerde kamera atıcının arkasına harmanlanır, vuruştan sonra seçilen açıya döner
-	var dk := _duran_kamera() if _duran_bekliyor() else []
+	var dk := _duran_kamera()
 	if dk.size() > 0: _kam_dson = dk
 	_kam_dg += ((1.0 if dk.size() > 0 else 0.0) - _kam_dg) * minf(1.0, dt * (3.2 if dk.size() > 0 else 5.5))
 	if otur: _kam_dg = 1.0 if dk.size() > 0 else 0.0
@@ -1500,7 +1502,7 @@ func _kamera(dt: float):
 	yer = _tribun_ustu(yer)
 	if otur: _kam_otur = false; kamera.position = yer; kamera.fov = fov
 	else:
-		kamera.position = _tribun_ustu(kamera.position.lerp(yer, minf(1.0, dt * (3.5 if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7)))))
+		kamera.position = _tribun_ustu(kamera.position.lerp(yer, minf(1.0, dt * ((9.0 if _kam_dg > 0.97 else 4.0) if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7)))))
 		kamera.fov += (fov - kamera.fov) * minf(1.0, dt * (0.9 if _kam_ad() == "yayin" and _kam_dg == 0.0 else 9.0))
 	if _kam_dg == 0.0 and _kam_ad() != "arkadan": bak.z = minf(bak.z, kamera.position.z - (kamera.position.y - bak.y) * (0.25 if _kam_ad() == "kus" else 0.55))   # hiçbir durumda dik aşağı / tribüne dönmez
 	_kam_hedef = bak; kamera.look_at(bak)
@@ -1553,13 +1555,35 @@ var _kam_bakz := 0.0
 var _kam_acil := false
 var _kam_dg := 0.0           # duran top kamerasının ağırlığı
 var _kam_dson := []
+# DURAN TOP KAMERASI (29 Ara, AZAT: "Korner dahil duran top kullanırken kamera oyuncunun arkasındaki açıya geçer ve kullanıcı ekranı sağa sola
+# kaydırabilmeli"). Yalnız topu KULLANICI kullanırken (çevrimiçi konukta da); rakibin duran topunda seçilen açı korunur. Vuruştan sonra seçilen açıya döner.
+var _dk_aci := 0.0          # ekranı kaydırarak verilen dönüş (rad)
+var _dk_anahtar := ""
+var _konuk_duran := {}      # konuk: yöneten cihazdan gelen duran top {tip, takim}
+const DK := {"korner": [9.0, 6.6, 50.0, 0.9], "tac": [7.5, 6.0, 54.0, 1.25], "kale": [10.0, 7.0, 50.0, 1.1], "serbest": [10.0, 6.2, 48.0, 1.3], "penalti": [12.5, 6.2, 42.0, 0.45]}   # geri, yükseklik, görüş, en çok dönüş
+func _dk_tur() -> String:   # kullanıcının kullanacağı duran topun türü; yoksa ""
+	if ag_rol == "konuk": return String(_konuk_duran.get("tip", "")) if int(_konuk_duran.get("takim", 0)) == 1 and DK.has(String(_konuk_duran.get("tip", ""))) else ""
+	if durum != "duran" or duran_oyuncu == null or not DK.has(duran_tur): return ""
+	if duran_tur == "penalti" or ant_tur != "": return duran_tur if duran_tur in ["korner", "penalti", "serbest"] else ""   # penaltıda rakip atarken de (kaleci sensin)
+	return duran_tur if duran_oyuncu.takim == 1 and not demo and not has_meta("oto") else ""
+func _dk_yon(tur: String) -> Vector3:   # kaydırmadan önceki bakış yönü
+	var tp := Vector3(top.position.x, 0, top.position.z); var h: float = hy(-1 if ag_rol == "konuk" else (duran_oyuncu.takim if duran_oyuncu != null else 1)); var hd := Vector3(h * SAHA_X, 0, 0)
+	match tur:
+		"korner": hd = Vector3(signf(tp.x) * (SAHA_X - 7.0), 0, 0)
+		"tac": hd = Vector3(tp.x + h * 9.0, 0, 0)
+		"kale": hd = Vector3(0, 0, 0)
+	var u := hd - tp; return u.normalized() if u.length() > 0.5 else Vector3(h, 0, 0)
+func _dk_bak() -> Vector3:   # kaydırılmışsa kameranın baktığı yön (çubuğa dokunulmadan pas oraya gider)
+	var t := _dk_tur(); return _dk_yon(t).rotated(Vector3.UP, _dk_aci) if t != "" and t != "penalti" and absf(_dk_aci) > 0.03 else Vector3.ZERO
 func _duran_kamera() -> Array:
-	# (28 Ara, kullanıcı: "Kamera açısı hâlâ kendiliğinden değişiyor") Maçta her faulde ve kornerde atıcının arkasına geçiyordu. Artık maçta seçilen
-	# açı korunur; atıcının arkası yalnız penaltıda ve nişan çalışılan duran top antrenmanlarında kullanılır.
-	if duran_oyuncu == null or not (duran_tur in ["korner", "penalti", "serbest"]) or (duran_tur != "penalti" and ant_tur == ""): return []
-	var tp := Vector3(top.position.x, 0, top.position.z); var u := Vector3(hy(duran_oyuncu.takim) * (SAHA_X - (5.5 if duran_tur == "korner" else 0.0)), 0, 0) - tp; u = u.normalized()
-	var k := tp - u * (12.5 if duran_tur == "penalti" else 12.0)
-	return [Vector3(clampf(k.x, -SAHA_X - 7.0, SAHA_X + 7.0), 5.0 if duran_tur == "penalti" else 6.2, clampf(k.z, -SAHA_Z - 7.0, SAHA_Z + 7.0)), tp + u * 14.0 + Vector3(0, 1.4, 0), 42.0]
+	var t := _dk_tur(); hud.kaydir_acik = t != "" and hud.is_visible_in_tree()
+	if t == "": _dk_anahtar = ""; _dk_aci = 0.0; hud.kaydir = 0.0; return []
+	var tp := Vector3(top.position.x, 0, top.position.z); var ky := "%s%d%d" % [t, roundi(tp.x), roundi(tp.z)]
+	if ky != _dk_anahtar: _dk_anahtar = ky; _dk_aci = 0.0; hud.kaydir = 0.0
+	var D: Array = DK[t]; _dk_aci = clampf(_dk_aci - hud.kaydir * 2.2, -D[3], D[3]); hud.kaydir = 0.0
+	var u := _dk_yon(t).rotated(Vector3.UP, _dk_aci); var k: Vector3 = tp - u * float(D[0])
+	var y: Vector3 = Vector3(clampf(k.x, -SAHA_X - 7.0, SAHA_X + 7.0), D[1], clampf(k.z, -SAHA_Z - 7.0, SAHA_Z + 7.0))
+	return [y, tp + u * 7.5, D[2]]   # atıcı haritanın üstünde kalsın, ekranı tribün değil saha doldursun
 
 func _senaryo(ad: String):
 	match ad:
@@ -5080,6 +5104,7 @@ func _ag_girdi_yaz():
 	var n := _ag_n
 	_ag_girdi_t = 0.0
 	var j: Vector2 = get_meta("ag_joy_test") if has_meta("ag_joy_test") else _cubuk(hud.joy)   # konuk kendi açısına göre çevirip yollar
+	if j.length() < 0.1 and _dk_bak() != Vector3.ZERO: j = Vector2(_dk_bak().x, _dk_bak().z)
 	canli.yaz("sahaOdalar/%s/net/girdi" % ag_kod, {"x": _y2(j.x), "y": _y2(j.y), "kos": 1 if hud.kos_basili else 0, "sut": 1 if hud.sut_basili else 0, "bk": 1 if hud.baski_basili else 0,
 		"c": n.duplicate(), "st": _ag_st, "dg": _ag_dg, "e": _ag_son_t, "eh": roundi((_zaman() - _ag_son_al) * 1000.0), "q": ag_ol.qB, "ts": Time.get_unix_time_from_system() * 1000.0})
 
@@ -5201,6 +5226,7 @@ func _konuk_adim(dt: float):
 		_mac_sonu_paneli()
 		_mac_sonu_kayit()
 		if has_meta("ag_test"): print("AG konuk bitti skor %s" % [skor])
+	_konuk_duran = S.duran if S.get("duran") is Dictionary else {}
 	var vy = S.get("vy")
 	var vg := int(S.get("vg", 0))
 	if vg != _konuk_vg:   # VAR yayınına giriş / çıkış: geçiş konukta da oynar, bölmeler bantlar kapanınca değişir

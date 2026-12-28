@@ -1,15 +1,17 @@
 # Yalnız test (--duran-ag, iki cihaz): konuğun duran topları; konuk Pas'a basınca oyun kaç saniyede başlıyor
 extends Node
-var ana; var _nk := 0; var _kk := 0; var i := -1; var t := 0.0; var bas := 0.0; var top0 := 0.0
+var ana; var _kd := {}; var _nk := 0; var _kk := 0; var i := -1; var t := 0.0; var bas := 0.0; var top0 := 0.0
 const T := ["tac", "korner", "kale", "serbest", "penalti", "tac", "korner"]
 func _physics_process(dt: float):
 	if ana.ag_rol == "": return
 	t += dt
 	if ana.ag_rol == "konuk":
+		var dt_: String = ana._dk_tur()   # konuğun duran topunda kamera onun atıcısının arkasında
+		if dt_ != "": _kd[dt_] = maxf(float(_kd.get(dt_, 0.0)), ana._kam_dg)
 		if ana.durum in ["oyun", "duran", "baslama"] and ana.TEK.is_empty() and ana.VAR.is_empty():   # konuğun ekranı da sahaya bakmalı
 			var k: Camera3D = ana.kamera; var f := -k.global_basis.z; var c := k.global_position + f * (k.global_position.y / maxf(0.02, -f.y)); _nk += 1
 			if absf(c.z) > 37.0 or rad_to_deg(asin(clampf(-f.y, -1, 1))) > 72.0: _kk += 1; if _kk % 30 == 1: print("KONUKKAM KOTU ", ana.durum, ":", ana.duran_tur, " kam=", k.global_position.snappedf(0.1), " bak=", c.snappedf(0.1), " top=", ana.top.position.snappedf(0.1))
-			if _nk % 600 == 0: print("KONUKKAM kare=", _nk, " kotu=", _kk)
+			if _nk % 600 == 0: print("KONUKKAM kare=", _nk, " kotu=", _kk, " duran top kamerasi=", _kd)
 		bas += dt
 		if bas > 1.5 and ana.durum in ["duran", "baslama"]: bas = 0.0; ana.hud.pas_bas = true
 		return

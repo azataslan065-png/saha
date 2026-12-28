@@ -149,3 +149,9 @@ Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın baş�
 - Neden: `_kadraj` atıcıyı düğmelerden kaçırmak için kamerayı köşeye çeviriyordu; ekranı tribün dolduruyor, kale görünmüyordu. Çözüm: `_korner_kadraj` (Yayın ve Yakın; atıcı + iki direk + ceza sahası; ekran oranı ve köşe başına bir kez hesaplanır).
 - Nöbetçi yeni kuralla yapay zekânın kornerde saha dışına döndüğünü buldu, düzeldi (`_atici_bak`). Kurallar: kornerde kale/atıcı görünür; 5 ekran oranı × 4 köşe.
 - SAHA Grubu: fotoğraf, metindeki "📷 <kimlik>" satırının yerinde (maddenin altında) çıkar. Mesaj yazarken bu biçim kullanılır.
+
+## (29 Ara) Adım 43: DURAN TOP KAMERASI (AZAT kararı, 01:01)
+- "Korner dahil duran top kullanırken kamera oyuncunun arkasındaki açıya geçer ve kullanıcı ekranı sağa sola kaydırabilmeli." Yalnız topu KULLANICI kullanırken; rakibinkinde seçilen açı korunur, vuruştan sonra seçilen açıya döner. (28 Ara'daki "maçta açı kendiliğinden değişmez" kuralının tek istisnası.)
+- `DK` (geri, yükseklik, görüş, en çok dönüş), `_dk_tur`, `_dk_yon`, `_dk_bak`, `_duran_kamera`; hud `kaydir_acik/kaydir/_kay_id`; konukta `_konuk_duran`. Çubuk boşken pas/kale vuruşu kameranın baktığı yöne. Bu sırada radar gizli.
+- Kale vuruşunda düğmelerde "Atla" yazıyordu, düzeldi (hud.kaleci).
+- Test: `--dkam-test` (196 kontrol), nöbetçide; konuk `--duran-ag` KONUKKAM satırında duran top ağırlıkları.

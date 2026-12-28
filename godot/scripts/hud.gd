@@ -75,6 +75,9 @@ var skor_gizli := false      # eğitimde skorbord gizli
 var tekrar_gizle := false    # gol tekrarında dokunmatik düğmeler gizli (Pas/Şut ile geçilir)
 
 var _joy_id := -1
+var kaydir_acik := false     # duran top kullanılırken ekranın boş yeri sağa sola kaydırılır (kamera döner)
+var kaydir := 0.0            # okunmamış kaydırma (ekran genişliğine oran)
+var _kay_id := -1
 var _joy_merkez := Vector2.ZERO
 var _joy_uc := Vector2.ZERO
 var _dugme_id := {}          # dokunuş id → düğme adı
@@ -166,7 +169,7 @@ func acik_mi() -> bool:
 	return (ana.mac_katman == null or not ana.mac_katman.visible) and not (ana.durum in ["devre", "bitti"])
 # Parmak kalkmadan ekran değişirse (duraklatma, tören, devre arası, uygulamadan çıkma) hiçbir düğme ve çubuk basılı kalmaz
 func birak():
-	_joy_id = -1; joy = Vector2.ZERO; _dugme_id = {}; _kam_dok = []; pas_basili = false; kos_basili = false; sut_basili = false; baski_basili = false; sut_birakti = -1.0; sut_tur = "normal"
+	_joy_id = -1; _kay_id = -1; kaydir = 0.0; joy = Vector2.ZERO; _dugme_id = {}; _kam_dok = []; pas_basili = false; kos_basili = false; sut_basili = false; baski_basili = false; sut_birakti = -1.0; sut_tur = "normal"
 	pas_bas = false; mud_bas = false; kay_bas = false; uzun_bas = false; degistir_bas = false; kamera_bas = false; yeniden_bas = false; gec_bas = false
 func _notification(w):
 	if w == NOTIFICATION_PAUSED or w == NOTIFICATION_VISIBILITY_CHANGED or w == NOTIFICATION_APPLICATION_FOCUS_OUT: birak()
@@ -184,12 +187,15 @@ func _input(e):
 				_dugme_id[e.index] = hangi
 				if hangi == "sut": _sut_bas_yer = e.position
 				_bas(hangi, true)
+			elif kaydir_acik and e.position.distance_to(_stick_yer()) > 110.0 * clamp(size.y / 600.0, 0.8, 1.6) * boyut:   # çubuğun kendisi dışında her boş yer
+				if _kay_id == -1: _kay_id = e.index
 			elif _stick_bolgesi(e.position) and _joy_id == -1:
 				_joy_id = e.index; _joy_merkez = e.position; _joy_uc = e.position; joy = Vector2.ZERO
 		else:
 			if _kam_dok.size() > 0 and _kam_dok[0] == e.index:
 				if Time.get_ticks_msec() - _kam_dok[1] < 450 and e.position.distance_to(_kam_dok[2]) < size.y * 0.06 and _dugme_id.is_empty(): kamera_bas = true
 				_kam_dok = []
+			if e.index == _kay_id: _kay_id = -1
 			if e.index == _joy_id:
 				_joy_id = -1; joy = Vector2.ZERO
 			if _dugme_id.has(e.index):
@@ -200,6 +206,7 @@ func _input(e):
 				_bas(_dugme_id[e.index], false); _dugme_id.erase(e.index)
 		queue_redraw()
 	elif e is InputEventScreenDrag:
+		if e.index == _kay_id: kaydir += e.relative.x / maxf(1.0, size.x)
 		if e.index == _joy_id:
 			var r: float = 70.0 * clamp(size.y / 600.0, 0.8, 1.6) * boyut
 			var d: Vector2 = e.position - _joy_merkez
@@ -394,7 +401,7 @@ func _isimler():
 
 # RADAR (saha.html #radar 186×120, altta ortada)
 func _radar_ciz():
-	if ana == null or not ana.oyun_acik or not ana.ayarlar.al("radar", true) or not duraklat_simge or ana.ant_tur != "": return
+	if ana == null or not ana.oyun_acik or not ana.ayarlar.al("radar", true) or not duraklat_simge or ana.ant_tur != "" or kaydir_acik: return
 	var k := _olc(); var W := 186.0 * k; var H := 120.0 * k; var r := Rect2((size.x - W) / 2, size.y - H - 10 * k, W, H); var pd := 5.0 * k
 	_yuv_kutu(r, Color(0.03, 0.078, 0.047, 0.5), 14 * k, Color(1, 1, 1, 0.18))
 	var ic := r.grow(-pd); draw_rect(ic, Color(1, 1, 1, 0.35), false, 1.4); draw_line(Vector2(r.get_center().x, ic.position.y), Vector2(r.get_center().x, ic.end.y), Color(1, 1, 1, 0.35), 1.4); draw_arc(r.get_center(), 12 * k, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.4, true)
