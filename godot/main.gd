@@ -135,6 +135,7 @@ func _ready():
 		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
 		if a == "--yasam": var ys = load("res://scripts/yasam.gd").new(); ys.ana = self; (func(): add_child(ys)).call_deferred()   # sanal telefon denemesi
+		if a == "--kam-tara": var kt = load("res://scripts/kam_tara.gd").new(); kt.ana = self; (func(): add_child(kt)).call_deferred()
 		if a == "--tribun-olc": var to = load("res://scripts/tribun_olc.gd").new(); to.ana = self; (func(): add_child(to)).call_deferred()
 		if a == "--yasam-test": var yt = load("res://scripts/yasam_test.gd").new(); yt.ana = self; (func(): add_child(yt)).call_deferred()
 		if a == "--yasam-ag": var ya = load("res://scripts/yasam_ag.gd").new(); ya.ana = self; (func(): add_child(ya)).call_deferred()
@@ -1461,6 +1462,7 @@ func _kamera(dt: float):
 	var tp: Vector3 = top.position
 	if ant_tur == "egitim" and kontrol != null and not EGT.is_empty() and EGT.get("hedef") != null: tp = (kontrol.position + EGT.hedef) * 0.5   # eğitimde hareket/koşu: oyuncu ve hedef halkası kadrajda
 	elif top.sahip != null and not top.sahip.has_meta("elde_t"): tp = top.sahip.position   # süren oyuncu izlenir: dokunuş salınımı görüntüyü titretmez
+	tp = Vector3(clampf(tp.x, -SAHA_X - 2.0, SAHA_X + 2.0), minf(tp.y, 6.0), clampf(tp.z, -SAHA_Z - 1.5, SAHA_Z + 1.5))   # kamera sahanın dışına giden topun peşinden gitmez
 	if _kam_korner(): tp = tp.lerp(Vector3(signf(tp.x) * (SAHA_X - 11.0), 0, 0), 0.45)   # korner: kadraj top ile ceza sahasının arasına
 	if otur or _duran_bekliyor() or absf(tp.x - _kam_top.x) > 14.0 or absf(tp.z - _kam_top.z) > 14.0: _kam_top = tp
 	else: _kam_top = _kam_top.lerp(tp, 1.0 - exp(-dt * 9.0))
@@ -1479,7 +1481,7 @@ func _kamera(dt: float):
 	var ek_h := Vector3.ZERO; var ek_y := Vector3.ZERO
 	if _duran_bekliyor() and ant_tur == "" and duran_tur in ["korner", "tac"]:
 		var bk: Vector3 = bak - Vector3(0, 0, 1.0) if duran_tur == "tac" and top.position.z > 0.0 and _kam_ad() == "yayin" else bak   # yakın çizgide taç: atıcı altta, saha üstte görünür
-		var kd := _kadraj(yer, bk, fov, Vector3(top.position.x, 0.4, top.position.z), asp); ek_h = kd[0] - bak; ek_y = kd[1] - yer
+		var kd := _kadraj(yer, bk, fov, Vector3(tp.x if duran_tur == "tac" else clampf(top.position.x, -SAHA_X, SAHA_X), 0.4, clampf(top.position.z, -SAHA_Z, SAHA_Z)), asp); ek_h = kd[0] - bak; ek_y = kd[1] - yer
 	_kam_ekb = ek_h if otur else _kam_ekb.lerp(ek_h, minf(1.0, dt * 3.5)); _kam_eky = ek_y if otur else _kam_eky.lerp(ek_y, minf(1.0, dt * 3.5))
 	bak += _kam_ekb; yer += _kam_eky
 	# DURAN TOP: penaltı, serbest vuruş ve kornerde kamera atıcının arkasına harmanlanır, vuruştan sonra seçilen açıya döner
@@ -1495,6 +1497,7 @@ func _kamera(dt: float):
 	else:
 		kamera.position = _tribun_ustu(kamera.position.lerp(yer, minf(1.0, dt * (3.5 if _kam_dg > 0.0 else (5.0 if _kam_acil else 1.7)))))
 		kamera.fov += (fov - kamera.fov) * minf(1.0, dt * (0.9 if _kam_ad() == "yayin" and _kam_dg == 0.0 else 9.0))
+	if _kam_dg == 0.0 and _kam_ad() != "arkadan": bak.z = minf(bak.z, kamera.position.z - (kamera.position.y - bak.y) * (0.25 if _kam_ad() == "kus" else 0.55))   # hiçbir durumda dik aşağı / tribüne dönmez
 	_kam_hedef = bak; kamera.look_at(bak)
 
 var _kam_ekb := Vector3.ZERO

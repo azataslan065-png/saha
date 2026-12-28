@@ -80,8 +80,9 @@ func adim(dt: float):
 		if p.y > KALE_H - 0.1: p.y = KALE_H - 0.1; v.y = min(v.y, 0.0)
 		v *= exp(-2.5 * dt)
 	elif not disarida and (abs(p.x) > SAHA_X + 0.5 or abs(p.z) > SAHA_Z + 0.5):
-		disarida = true
+		disarida = true; var eski := position; hiz = v
 		emit_signal("out_oldu", p, son_dokunan)
+		if position != eski: _gorsel_dondur(dt); return   # top taç/korner noktasına kondu: aşağıdaki yazma onu geri alıyordu, görünmeyen top tribünde uçuyor, kamera peşinden dönüyordu (28 Ara)
 	hiz = v
 	position = p
 	_gorsel_dondur(dt)

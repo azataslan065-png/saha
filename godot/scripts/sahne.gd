@@ -51,6 +51,8 @@ func kur(s: String):
 		"degisim": get_tree().paused = true; ana._ekran().degisim(func(): pass); await _k(8)
 		"mac_sonu": ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
 		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
+		"tac_vurus":   # top gerçekten dışarı vurulur (doğrudan _out_oldu çağırmak topun uçmasını gizliyordu)
+			ana.top.position = Vector3(-9.0, 0.11, 32.0); await _k(8); ana.top.son_dokunan = ana.ev[7]; ana.top.hiz = Vector3(1.5, 7.0, 24.0); await _k(int(OS.get_environment("TV")) if OS.has_environment("TV") else 22)
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
 		"korner": ana.top.hiz = Vector3(8 * h, 0, 0); ana._out_oldu(Vector3(h * 53.0, 0.1, 12), r); await _k(70)
 		"kale": ana.top.hiz = Vector3(-8 * h, 0, 0); ana._out_oldu(Vector3(-h * 53.0, 0.1, 12), r); await _k(60)

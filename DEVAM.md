@@ -121,3 +121,13 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Kamera: `_tribun_ustu` (5 stadyum ölçümü `--tribun-olc`), `_kadraj` yalnız yükselir; top yakın çizgideyken bakış içeri kayar.
 - Test: `--yasam-test` (/tmp/gt/yasam.sh, 15 kontrol), `--yasam-ag` (iki cihaz). Sanal telefon: `.github/workflows/godot-emu.yml` (araclar/emu değişince kendiliğinden; çıktı sürüm `godot-emu`, REST ile alınır; çok yavaş, ekran görüntüsü siyah, günlüğe bakılır).
 - Denetim paketine "KAPANMIŞ konular, yazma" listesi eklenir.
+
+## KURAL: "limit" / "Limit" / "LİMİT" komutu (AZAT, 28 Ara)
+İş hemen durur; yarım kod bu dala kaydedilir; bu dosyaya ayrıntılı devir yazılır (biten, yarım, neden, dosyalar, testler, sıradaki adım, kurallar); kullanıcıya bağlantı ve Claude Duet'e yapıştırılacak metin verilir. Devamını Claude Duet yapar. Köke/canlıya dokunulmaz.
+
+## (28 Ara) Adım 39: TAÇTA KAMERA TRİBÜNE DÖNÜYORDU (kök neden)
+- Neden: top.gd adim(): `out_oldu` sinyali topu noktaya koyuyor, aynı karede `position = p; hiz = v` geri yazıyordu. Görünmeyen top tribünde 73 m'ye uçuyor, kamera (`_kam_bakz`, `_kadraj`) izliyordu. Adım 35/38 düzeltmeleri yalnız belirtiydi.
+- Çözüm: top.gd'de sinyal topu taşıdıysa erken dönüş; `_kamera`da tp ve `_kadraj` noktası saha içine sınırlı; bakış kameranın altına inemez.
+- Test: `--kam-tara` (araclar/denetim/kamtara.sh; top GERÇEKTEN dışarı vurulur). Eski kod: binlerce hatalı kare; yeni: 0. Kural: duran top testi `_out_oldu`yu doğrudan çağırmasın.
+- Denetim kuralı: Gemini ve Groq eşit denetçi, bütün görevler ortak, sürüm için İKİSİNİN onayı gerekir. Groq öneri yapmaz.
+- KALAN: duran.sh, reg.sh, dokun.sh, bot.sh; ekran fotoğrafı (sahne `tac_vurus`; önbellek boşsa Godot görüntülü açılışta kilitleniyor, tv.sh dolu önbellekle açar); iki denetçi onayı; APK (godot-apk.yml).
