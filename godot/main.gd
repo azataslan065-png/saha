@@ -633,7 +633,7 @@ func _out_oldu(p: Vector3, son):
 	var atc = _duran_atici(duran_tur, alan)
 	if atc != null: en = atc
 	duran_oyuncu = en
-	_atici_yer(en, Vector3(nokta.x, 0, nokta.z) - Vector3(sign(nokta.x) * 0.6 if duran_tur != "tac" else 0.0, 0, sign(nokta.z) * 0.6 if duran_tur == "tac" else 0.0))
+	_atici_yer(en, _atici_nokta(duran_tur, nokta))
 	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
 	if ant_tur == "": toplayici.basla(nokta, duran_tur, p, cikis_hiz)
 	if alan == 1 and not demo: kontrol = en
@@ -910,7 +910,7 @@ func _duran_bekci(dt: float):
 			for o in (ev if tk == 1 else dep):
 				if not o.dis: en = o; break
 		if en == null: return
-		var yer: Vector3 = _atici[1] if _atici != null else Vector3(top.position.x - hy(tk) * 0.5, 0, top.position.z)
+		var yer: Vector3 = _atici[1] if _atici != null else (_atici_nokta(duran_tur, top.position) if duran_tur in ["tac", "korner", "kale"] else Vector3(top.position.x - hy(tk) * 0.5, 0, top.position.z))
 		duran_oyuncu = en; _atici_yer(en, yer); _duran_top_t = 0.0
 		if _penalti_vurucu != null: _penalti_vurucu = en
 	if duran_oyuncu.takim == 1 and not demo and not has_meta("oto") and kontrol != duran_oyuncu: kontrol = duran_oyuncu
@@ -930,6 +930,7 @@ func _duran_kullan(o, yon: Vector3, g: float, pen_yan: float, tur := "", st := "
 	elif duran_tur == "kale" and g >= 0.0: _kaleci_uzak(o, 18.0, 60.0, 24.0 + g * 30.0, yon.normalized() if yon.length() > 0.25 else Vector3.ZERO, 0.8 + g * 0.3, false)
 	elif g >= 0.0: _sut(o, g, yon, false, st)
 	else: _pas(o, yon, tur)
+	_tac_at(o)
 	if duran_tur in ["tac", "korner", "kale"]: _ofs_temizle()
 
 func _duran_bekliyor() -> bool:
@@ -1201,7 +1202,7 @@ func _top_kontrol(dt: float):
 	if top.position.y > 2.6: return
 	var en = null; var ed := 1e9
 	for o in oyuncular:
-		if o.dis or o.vurus_bekle > 0.0 or o.kayiyor > 0.0: continue
+		if o.dis or o.vurus_bekle > 0.0 or o.kayiyor > 0.0 or _iki_dokunus(o): continue
 		if not _sv.is_empty() and _sv.p == o and _sv.al != null and _sv.al != o and top.son_dokunan == o and _zaman() - float(_sv.t) < 1.6 and not _sv.al.dis: continue   # pas yoldayken pasör topu geri almaz
 		var d: float = Vector2(o.position.x - top.position.x, o.position.z - top.position.z).length()
 		var menzil := 1.45; var hzy := Vector2(top.hiz.x, top.hiz.z).length()
@@ -1422,13 +1423,14 @@ func _duran_ai(o, dt: float):
 				"korner":
 					if _korner_var != "": _korner_vur(o, _korner_var)
 					else: _pas(o, Vector3(0, 0, -signf(o.position.z)))
+					_tac_at(o)
 				"penalti": _penalti_vur(o, false, 0.0, 0.0)
 				"serbest":
 					_s("serbest", o)
 					if _dolayli == null and not get_meta("baraj", []).is_empty() and abs(o.position.z) < 20.0: _serbest_vur(o, Vector3.ZERO, ["ust", "ust", "alt", "yan"][randi() % 4])
 					elif _dolayli == null and o.position.distance_to(kale) < 30.0 and abs(o.position.z) < 20.0: _sut(o, randf_range(0.65, 0.85), Vector3(0, 0, randf_range(-1, 1)))
 					else: _pas(o, (kale - o.position).normalized().lerp(Vector3(0, 0, randf_range(-1, 1)), 0.35))
-				_: _pas(o, Vector3(hy(o.takim), 0, 0))
+				_: _pas(o, Vector3(hy(o.takim), 0, 0)); _tac_at(o)
 			if duran_tur in ["tac", "korner", "kale"]: _ofs_temizle()   # Kural 11: taç, korner ve kale vuruşundan ofsayt olmaz
 		return
 	var hedef: Vector3 = oyn.duran_yer(o, duran_oyuncu.takim if duran_oyuncu != null else 0)
@@ -2611,9 +2613,27 @@ func _duran_atici(tip: String, takim: int):
 
 # Atıcı topun başına ışınlanmaz, koşarak gelir (saha.html _aticiyiYaklastir); varana dek vuruş yapılmaz, en çok 9 sn
 var _atici = null
+# Taç, korner ve kale vuruşunda atıcı TOPUN DIŞ tarafında durur, yüzü sahaya dönüktür (28 Ara, Gemini buldu: içeride durup tribüne bakıyordu)
+func _atici_nokta(tur: String, n: Vector3) -> Vector3:
+	match tur:
+		"tac": return Vector3(n.x, 0, signf(n.z) * (SAHA_Z + 0.35))
+		"korner": return Vector3(n.x + signf(n.x) * 0.5, 0, n.z + signf(n.z) * 0.5)
+	return Vector3(n.x + signf(n.x) * 0.7, 0, n.z)   # kale vuruşu
+func _atici_bak(o):
+	if ant_tur != "" or not (duran_tur in ["tac", "korner", "kale"]): return
+	var h := Vector3(o.position.x, 0, 0) if duran_tur == "tac" else (Vector3(signf(o.position.x) * 44.0, 0, 0) if duran_tur == "korner" else Vector3.ZERO)
+	h -= o.position; o.rotation.y = atan2(h.x, h.z)
+# Taç, korner ve kale vuruşunu kullanan, başkası dokunmadan topa yeniden dokunamaz (en çok 5 sn; top ortada kalırsa oyun kilitlenmesin)
+var _iki := [null, 0.0]
+func _iki_dokunus(o) -> bool: return _iki[0] == o and top.son_dokunan == o and _zaman() < float(_iki[1])
+func _tac_at(o):   # taç elle atılır (önceden ayakla pas vuruşu oynuyordu)
+	if ant_tur == "" and duran_tur in ["tac", "korner", "kale"]: _iki = [o, _zaman() + 5.0]
+	if duran_tur != "tac" or ant_tur != "": return
+	o.tek("Tac_Atisi", 0.8, 1.2); o.ap.seek(1.4, true)   # eller tepede; bırakma anı 1,5 sn
+	var uc := maxf(0.5, 2.0 * top.hiz.y / 9.8); top.position.y = 1.9; top.hiz.y = maxf(top.hiz.y - 1.8 / uc, -0.5)   # top elden çıkar, aynı yere düşer
 func _atici_yer(o, yer: Vector3):
 	_atici = null; o.hiz = Vector3.ZERO
-	if ant_tur != "" or not PEN.is_empty() or o.position.distance_to(yer) < 1.2: o.position = yer; return
+	if ant_tur != "" or not PEN.is_empty() or o.position.distance_to(yer) < 1.2: o.position = yer; _atici_bak(o); return
 	var u: Vector3 = o.position - yer; u.y = 0   # sahanın öbür ucundaki oyuncu: kalan yolu 3-4 sn'de alacağı uzaklıktan başlar (oyun 9 sn beklemesin)
 	if u.length() > 24.0: o.position = yer + u.normalized() * 24.0
 	_atici = [o, yer, 0.0]
@@ -2624,7 +2644,7 @@ func _atici_geliyor(o, dt: float) -> bool:
 	if a[0] != o: _atici = null; return false
 	a[2] += dt
 	var d: Vector3 = a[1] - o.position; d.y = 0
-	if d.length() < 0.45 or a[2] > 5.0: o.position = a[1]; o.hiz = Vector3.ZERO; _atici = null; return false
+	if d.length() < 0.45 or a[2] > 5.0: o.position = a[1]; o.hiz = Vector3.ZERO; _atici = null; _atici_bak(o); return false
 	o.surus(dt, d.normalized() * minf(8.6 if d.length() > 4.0 else 6.0, d.length() * 3.0 + 1.0), false, true)
 	durum_sure = maxf(durum_sure, 0.7); return true
 
@@ -6031,7 +6051,7 @@ func _hava_topu() -> bool:
 	var en = null; var ed := 1e9; var ep := 1e9
 	var uzan: float = 1.45 - 0.6 * clampf((h3 - 12.0) / 12.0, 0.0, 1.0)
 	for o in oyuncular:
-		if o.dis or o.mevki == "K" or o.vurus_bekle > 0.0 or o.kayiyor > 0.0 or not o.visible or o.zip > 0.0 and y < 0.45: continue
+		if o.dis or o.mevki == "K" or _iki_dokunus(o) or o.vurus_bekle > 0.0 or o.kayiyor > 0.0 or not o.visible or o.zip > 0.0 and y < 0.45: continue
 		var rx: float = top.position.x - o.position.x; var rz: float = top.position.z - o.position.z
 		var d := Vector2(rx, rz).length()
 		if d < uzan:

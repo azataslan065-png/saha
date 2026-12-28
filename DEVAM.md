@@ -138,3 +138,9 @@ Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın baş�
 - Rapor süzgeci (ortak-oyun gemini/denetim.py): satır kodda aranır, `kanit` zorunlu, diğer denetçi çürütür; yalnız ayakta kalan yazılır. `sessiz: true` = tuzaklı sınav. Sınav: hatalı kodda Gemini buldu + Groq doğruladı; temiz kodda 0 yanlış madde.
 - Nöbetçi raporu: saha deposu issue #1 → Gmail → SAHA Grubu (kim: Nöbetçi).
 - Sürüm 39: Gemini ONAY; Groq RET (önce konuk ekranı: denendi, 4.200 kare temiz; sonra gerçek telefon). APK (b34d8fb) AZAT'a telefon denemesi için verildi. KALAN: AZAT'ın telefon sonucu Groq'a yazılıp ONAY istenir; kullanılmayan hazır animasyonlar (taç, elle atış, uzun top...) bağlanacak.
+
+## (29 Ara) Adım 41: TAÇ / KORNER / KALE VURUŞU ATICISI (Gemini buldu, haklıydı)
+- Neden: `_atici_yer` farkı ters işaretliydi; atıcı topun iç tarafında, yüzü tribüne. Çözüm: `_atici_nokta` (topun dışı), `_atici_bak` (yüz sahaya), `_tac_at` (Tac_Atisi hareketi, top 1,9 m'den elden çıkar), `_iki_dokunus` (atan, başkası dokunmadan yeniden dokunamaz, en çok 5 sn).
+- Ölçüm: 200 taçta arkadaşa ulaşan 162 → 160 (aynı). İLK dokunana bak; sahip'e bakmak verkaçı "kendisi" sayar.
+- Nöbetçi: doğal maç artık bitmiyor (süre geri alınır), oynanan kare azsa kendisi hata verir; atıcı yeri/yönü kuralı eklendi, eski kodda taç ve kale vuruşunu yakaladı.
+- Görüntü: /tmp/gt/tv.sh gl_compatibility + --ornek ile çalışır (mobile yöntemi bu makinede kilitleniyor).

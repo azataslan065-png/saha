@@ -8,7 +8,7 @@ dene(){ # ad, ne yaptı, beklenen satır, süre, argümanlar
 	if grep -qE "$3" /tmp/nb.txt && ! grep -qE "SCRIPT ERROR|Parse Error" /tmp/nb.txt; then printf '✅ %s\n%s%s Süre %s sn.\n\n' "$1" "$2" "${kare:+ $kare kareye baktım, hata yok.}" $s
 	else K=1; printf '❌ %s\n%s Süre %s sn. Bulduğum:\n%s\n\n' "$1" "$2" $s "$( (grep -E "SCRIPT ERROR|Parse Error|at: .*\.gd|^KAMTARA|HATA|KİLİT|kilitlenen=[1-9]" /tmp/nb.txt || echo "Test sonuna gelemedi (oyun dondu ya da kapandı).") | awk '!g[$0]++' | cut -c1-260 | head -10)"; fi | tee -a "$R"
 	grep -q "^❌" "$R" && K=1; }
-dene "Kamera ve top" "Topu 240 kez sahanın dışına vurdum, sonra 4 kamera açısının her birinde 1 dakika maç oynattım. Kamera sahaya bakıyor mu, top yerinde mi, oyun 25 saniye donuyor mu diye izledim." "KAMTARA BITTI .* hata=0 " ${KS:-900} --kam-tara
+dene "Kamera ve top" "Topu 240 kez sahanın dışına vurdum, sonra 4 kamera açısının her birinde 1 dakika maç oynattım. Kamera sahaya bakıyor mu, top yerinde mi, oyun 25 saniye donuyor mu, taç, korner ve kale vuruşunu atan doğru yerde ve yüzü sahaya dönük mü diye izledim." "KAMTARA BITTI .* hata=0 " ${KS:-900} --kam-tara
 dene "Duran toplar" "Taç, korner, kale vuruşu, serbest vuruş, penaltı ve santrayı 72 farklı durumda denedim; oyun kilitleniyor mu diye baktım." "DURAN SONUC kilitlenen=0" 600 --duran-test
 dene "Dokunuşlar" "Düğmelere, çubuğa ve menülere gerçek dokunuş gönderdim." "DOKUN SONUC hata=0" 300 --dokun-test
 dene "Ekran kilidi ve geri tuşu" "Maçta ekranı kapatıp açtım, geri tuşuna bastım, Devam et'i denedim." "YASAMT SONUC hata=0" 300 --yasam-test

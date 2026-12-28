@@ -26,21 +26,29 @@ func _ready():
 			ana.top.sahip = null; ana.top.son_dokunan = (ana.ev if i % 2 else ana.dep)[6 + i % 4]; ana.top.hiz = Vector3(rs.randf_range(-14, 14), rs.randf_range(0, 15), rs.randf_range(6, 30))
 			for q in 200: await _k(1); olc("dis")
 	# 2) DOĞAL MAÇ: yapay zekâ oynar, hiçbir şey elle kurulmaz; kurallar her karede denenir
-	var ayni := 0; var son := ""; var DK := int(OS.get_environment("NS")) if OS.has_environment("NS") else 60
+	ana.sure = ana.HALF * 0.2; ana.devre = 1; var oynanan := 0; var ayni := 0; var son := ""; var DK := int(OS.get_environment("NS")) if OS.has_environment("NS") else 60
 	ana.durum = "oyun"; ana.duran_oyuncu = null; ana.toplayici.sifirla(); ana.top.position = Vector3(0, 0.11, 0); ana.top.hiz = Vector3.ZERO; ana.top.sahip = null; ana.top.disarida = false
 	for m in ["yayin", "yakin", "arkadan", "kus"]:
 		ana._kam_mac = m; ana._kam_otur = true
 		for q in DK * 60:
-			await _k(1); if ana.sure > 2000.0: ana.sure = 300.0
+			await _k(1); ana.devre = 1; ana.uzatma_verildi = false
+			if ana.sure > ana.HALF * 0.7: ana.sure = ana.HALF * 0.2   # maç bitmesin: doğal oyun hep sürsün
+			oynanan += 1 if ana.durum in ["oyun", "duran"] else 0
 			var t: Vector3 = ana.top.position; var sk: bool = not (ana.TEK.is_empty() and ana.VAR.is_empty() and ana.PEN.is_empty()) or (ana.toren != null and ana.toren.aktif) or ana.durum == "gol"
 			if not t.is_finite() or t.y < -0.3: _yaz("mac/top gecersiz", str(t))
 			if ana.durum == "duran" and (absf(t.x) > 53.2 or absf(t.z) > 34.7): _yaz("mac/duran topta top saha disinda " + ana.duran_tur, str(t.snappedf(0.1)))
+			var at = ana.duran_oyuncu   # taç / korner / kale vuruşu: atıcı topun dışında, yüzü sahaya
+			if ana.durum == "duran" and ana.duran_tur in ["tac", "korner", "kale"] and at != null and ana._atici == null and ana.durum_sure <= 0.25:
+				var ice: Vector3 = Vector3(0, 0, -signf(t.z)) if ana.duran_tur == "tac" else (Vector3(-signf(t.x), 0, -signf(t.z)) if ana.duran_tur == "korner" else Vector3(-signf(t.x), 0, 0))
+				if (at.position - t).dot(ice) > 0.1 or at.ileri().dot(ice.normalized()) < 0.2: _yaz("mac/atici yanlis yerde ya da tribune donuk " + ana.duran_tur, "atici=%s yuz=%s top=%s" % [at.position.snappedf(0.1), at.ileri().snappedf(0.1), t.snappedf(0.1)])
 			for o in ana.ev + ana.dep:
 				if not o.dis and (absf(o.position.x) > 62.0 or absf(o.position.z) > 42.0 or not o.position.is_finite()): _yaz("mac/oyuncu saha disinda", str(o.position.snappedf(0.1)))
 			var im: String = ana.durum + str(t.snappedf(0.2)); ayni = ayni + 1 if im == son and not sk and not get_tree().paused else 0; son = im
 			if ayni == 1500: _yaz("mac/25 sn kilit " + ana.durum + ":" + ana.duran_tur, str(t.snappedf(0.1)))
 			if not sk: olc("mac")
-	for a in en.keys(): if not a.begins_with("mac/") and en[a] < 8: en.erase(a)   # testin topu ışınladığı andaki birkaç kare (0,1 sn) sayılmaz
+	if oynanan < DK * 60 * 2: _yaz("mac/dogal mac yeterince oynanmadi", str(oynanan))   # nöbetçi boşa "temiz" demesin
+	print("KAMTARA oynanan=", oynanan)
+	for a in en.keys(): if not a.begins_with("mac/") and en[a] < 30: en.erase(a)   # testin topu ışınladığı anda kameranın yetişmesi (0,5 sn altı) sayılmaz
 	print("KAMTARA BITTI kare=", n, " hata=", en.size(), " ", en); get_tree().quit()
 func _yaz(a: String, ek: String):
 	en[a] = int(en.get(a, 0)) + 1

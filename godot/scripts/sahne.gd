@@ -53,6 +53,10 @@ func kur(s: String):
 		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
 		"tac_vurus":   # top gerçekten dışarı vurulur (doğrudan _out_oldu çağırmak topun uçmasını gizliyordu)
 			ana.top.position = Vector3(-9.0, 0.11, 32.0); await _k(8); ana.top.son_dokunan = ana.ev[7]; ana.top.hiz = Vector3(1.5, 7.0, 24.0); await _k(int(OS.get_environment("TV")) if OS.has_environment("TV") else 22)
+		"tac_atis":   # atıcı yerinde bekler / topu elle atar (TA=1)
+			ana.kontrol = ana.ev[7]; ana.top.position = Vector3(-9.0, 0.11, -32.0 if OS.get_environment("TZ_") == "uzak" else 32.0); ana.top.sahip = null; ana.top.son_dokunan = ana.dep[7]; ana.top.hiz = Vector3(1.0, 5.0, signf(ana.top.position.z) * 20.0); await _k(20)
+			for q in 300: await _k(1); if ana.durum == "duran" and ana._atici == null and ana.toplayici.aktif.is_empty(): break
+			await _k(20); if OS.has_environment("TA"): ana.hud.pas_bas = true; await _k(int(OS.get_environment("TA")))
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
 		"korner": ana.top.hiz = Vector3(8 * h, 0, 0); ana._out_oldu(Vector3(h * 53.0, 0.1, 12), r); await _k(70)
 		"kale": ana.top.hiz = Vector3(-8 * h, 0, 0); ana._out_oldu(Vector3(-h * 53.0, 0.1, 12), r); await _k(60)
