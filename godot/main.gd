@@ -134,6 +134,8 @@ func _ready():
 		if a == "--hiz-olc": var ho = load("res://scripts/hiz_olc.gd").new(); ho.ana = self; (func(): add_child(ho)).call_deferred()
 		if a == "--duran-ag": var dg = load("res://scripts/duran_ag.gd").new(); dg.ana = self; (func(): add_child(dg)).call_deferred()
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
+		if a == "--yasam":   # sanal telefon denemesi: maç başladı mı, kareler akıyor mu
+			(func(): while true: await get_tree().create_timer(3.0).timeout; if oyun_acik: print("YASAM mac kare=%d sure=%.1f durak=%s panel=%s" % [Engine.get_frames_drawn(), sure, get_tree().paused, mac_katman != null and mac_katman.visible])).call_deferred()
 		if a == "--dokun-test": var dk = load("res://scripts/dokun_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
 		if a == "--duran-test": var du = load("res://scripts/duran_test.gd").new(); du.ana = self; (func(): add_child(du)).call_deferred()
 		if a == "--insan-test": var it = load("res://scripts/insan_test.gd").new(); it.ana = self; (func(): add_child(it)).call_deferred()
@@ -2737,6 +2739,7 @@ func kapat():
 static var _bekci: Thread
 static func _bekci_is(): OS.delay_msec(1200); OS.kill(OS.get_process_id())
 func _notification(w):
+	if w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_inside_tree(): print("YASAM ", {NOTIFICATION_APPLICATION_PAUSED: "arka", NOTIFICATION_APPLICATION_RESUMED: "on", NOTIFICATION_APPLICATION_FOCUS_IN: "odak+", NOTIFICATION_APPLICATION_FOCUS_OUT: "odak-"}[w], " mac=", oyun_acik, " durum=", durum, " durak=", get_tree().paused)
 	if w == NOTIFICATION_APPLICATION_PAUSED: AudioServer.set_bus_mute(0, true)   # arka planda hiçbir ses kalmaz
 	elif w == NOTIFICATION_APPLICATION_RESUMED and not _kapaniyor: AudioServer.set_bus_mute(0, false)
 	# yapay zekâ maçı arka planda kendi kendine sürmez: dönünce duraklatma ekranı
