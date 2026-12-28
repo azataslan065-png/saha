@@ -1,17 +1,18 @@
-SIRA: Claude Duet (29 Aralık 2026, 01:27) · AZAT "Limit" komutu verdi, Claude durdu.
+SIRA: Claude Duet (29 Aralık 2026, 01:55) · Claude Duet devraldı; sürüm 43 telefon denemesi geçti, yarım kod yok.
 
 # DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
 **İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın telefonda bulduğu hatalar düzeltiliyor.
 
 ## Durum
 - Son sürüm 43 (kod d2542c6, adım 43), APK AZAT'a verildi. Yarım kod YOK.
-- Denetçi kararı sürüm 43: Gemini ONAY, Groq RET (gerçek telefon denemesi istiyor). Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
+- AZAT sürüm 43'ü telefonda denedi (29 Ara 01:48): korner + kaydırma, serbest vuruş, taç, kale vuruşu, penaltı BAŞARILI, hata yok.
+- Denetçi kararı (telefon sonrası, ortak-oyun #2): Gemini ONAY; Groq RET ama "test sürümü olarak kalmalı" diyor, canlı için iki gerçek telefonla çevrimiçi maç ve rakip ekranında parmakla kaydırma istiyor. Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
 - AZAT sürüm 39'u telefonda denedi: taç kamerası, top dışarı çıkınca başlama, ekran kilidi, çıkış, kadro düzenleme GEÇTİ.
 - Testler (sürüm 43): nöbetçinin 5 bölümü temiz; `--dkam-test` 196/0; duran top 72/0; iki cihazla çevrimiçi duran toplar tamam.
 
 ## Sıradaki
-1. AZAT'ın sürüm 43 telefon sonucunu bekle: korner + kaydırma, serbest vuruş, taç, kale vuruşu, penaltı. Hata çıkarsa ÖNCE nöbetçiye onu yakalayan sınama, sonra düzeltme. Sonucu Groq'a yazıp yeniden karar iste.
-2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç.
+1. (BİTTİ 29 Ara) Sürüm 43 telefon sonucu başarılı; Groq'a yazıldı, karar yukarıda. Groq'un kalan şartı için AZAT iki telefonla çevrimiçi maç yapmalı.
+2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç. Otomatik sınama için: duran_ag.gd konuk tarafına kaydırma kontrolü (dkam_test.gd kay() gibi) eklenebilir; iki cihaz kurulumu (sahte_firebase.py + iki Godot) depoda betik olarak YOK, nöbetçiye eklenmesi gerekir. Bu makinede Godot kurulu değil.
 3. AZAT'ın üreteceği 24 model + 41 hareket (öncelikli 20) gelince ekle. Dosya adları `saha_*` ve `h_*`; liste: https://claude.ai/artifact/EZdtQPjzhsFYFUHQC2gjcC
 4. Dosyada olup oynamayan hareketleri bağla (AZAT'a önerildi, henüz istemedi): Kaleci_Elle_Atis, Uzun_Top, Top_Karsilama, Kaleci_Tutma_1, Ayaga_Kalkma/Kalkis, Itiraz, Yorgun, Bekleme_Yeni. (Tac_Atisi bağlandı.)
 5. Bilinen küçükler: 10 dk'da ~3 kez top ~1 m sıçrar; maçta ~4 pas alıcısına ulaşmaz; yapay zekâ maçında şut az. Eski aksiyon: antrenmanda "gölge yarışı".
