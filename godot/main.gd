@@ -136,6 +136,7 @@ func _ready():
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
 		if a == "--yasam":   # sanal telefon denemesi: maç başladı mı, kareler akıyor mu
 			(func(): while true: await get_tree().create_timer(3.0).timeout; if oyun_acik: print("YASAM mac kare=%d sure=%.1f durak=%s panel=%s" % [Engine.get_frames_drawn(), sure, get_tree().paused, mac_katman != null and mac_katman.visible])).call_deferred()
+		if a == "--tribun-olc": var to = load("res://scripts/tribun_olc.gd").new(); to.ana = self; (func(): add_child(to)).call_deferred()
 		if a == "--dokun-test": var dk = load("res://scripts/dokun_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
 		if a == "--duran-test": var du = load("res://scripts/duran_test.gd").new(); du.ana = self; (func(): add_child(du)).call_deferred()
 		if a == "--insan-test": var it = load("res://scripts/insan_test.gd").new(); it.ana = self; (func(): add_child(it)).call_deferred()
