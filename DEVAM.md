@@ -122,8 +122,8 @@ KALAN BÜYÜK İŞ (adım 29): maçın yapay zekâsı ve hareketi Godot'ta SADEL
 - Test: `--yasam-test` (/tmp/gt/yasam.sh, 15 kontrol), `--yasam-ag` (iki cihaz). Sanal telefon: `.github/workflows/godot-emu.yml` (araclar/emu değişince kendiliğinden; çıktı sürüm `godot-emu`, REST ile alınır; çok yavaş, ekran görüntüsü siyah, günlüğe bakılır).
 - Denetim paketine "KAPANMIŞ konular, yazma" listesi eklenir.
 
-## KURAL: "limit" / "Limit" / "LİMİT" komutu (AZAT, 28 Ara)
-İş hemen durur; yarım kod bu dala kaydedilir; bu dosyaya ayrıntılı devir yazılır (biten, yarım, neden, dosyalar, testler, sıradaki adım, kurallar); kullanıcıya bağlantı ve Claude Duet'e yapıştırılacak metin verilir. Devamını Claude Duet yapar. Köke/canlıya dokunulmaz.
+## KURAL: "limit" komutu (yalnız tek kelimelik mesaj)
+Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın başına SIRA satırı yazılır.
 
 ## (28 Ara) Adım 39: TAÇTA KAMERA TRİBÜNE DÖNÜYORDU (kök neden)
 - Neden: top.gd adim(): `out_oldu` sinyali topu noktaya koyuyor, aynı karede `position = p; hiz = v` geri yazıyordu. Görünmeyen top tribünde 73 m'ye uçuyor, kamera (`_kam_bakz`, `_kadraj`) izliyordu. Adım 35/38 düzeltmeleri yalnız belirtiydi.
