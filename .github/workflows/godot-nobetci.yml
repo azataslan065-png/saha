@@ -1,0 +1,23 @@
+# NÖBETÇİ: her Godot değişikliğinde oyunu gerçekten oynatıp sınar (ücretsiz, yapay zekâ kullanmaz). Hata bulursa iş kırmızı biter, GitHub e-posta atar.
+name: Godot nöbetçi
+on:
+  push:
+    branches: ['wip/godot-saha', main]
+    paths: ['godot/**', '.github/workflows/godot-nobetci.yml']
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nobet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          cd "$RUNNER_TEMP"; curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/4.6.1-stable/Godot_v4.6.1-stable_linux.x86_64.zip"
+          unzip -q g.zip && mv Godot_v4.6.1-stable_linux.x86_64 godot && chmod +x godot
+          cd "$GITHUB_WORKSPACE/godot" && ("$RUNNER_TEMP/godot" --headless --import > /dev/null 2>&1 || true)
+      - name: Sına
+        run: GODOT="$RUNNER_TEMP/godot" XD="$RUNNER_TEMP/nb" bash godot/araclar/denetim/nobetci.sh | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

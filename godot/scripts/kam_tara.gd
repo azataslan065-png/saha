@@ -25,4 +25,23 @@ func _ready():
 			var x := rs.randf_range(-48, 48); ana.top.position = Vector3(x, 0.11, rs.randf_range(10, 33.8)); await _k(rs.randi_range(1, 40))
 			ana.top.sahip = null; ana.top.son_dokunan = (ana.ev if i % 2 else ana.dep)[6 + i % 4]; ana.top.hiz = Vector3(rs.randf_range(-14, 14), rs.randf_range(0, 15), rs.randf_range(6, 30))
 			for q in 200: await _k(1); olc("dis")
-	print("KAMTARA BITTI kare=", n, " ", en); get_tree().quit()
+	# 2) DOĞAL MAÇ: yapay zekâ oynar, hiçbir şey elle kurulmaz; kurallar her karede denenir
+	var ayni := 0; var son := ""; var DK := int(OS.get_environment("NS")) if OS.has_environment("NS") else 60
+	ana.durum = "oyun"; ana.duran_oyuncu = null; ana.toplayici.sifirla(); ana.top.position = Vector3(0, 0.11, 0); ana.top.hiz = Vector3.ZERO; ana.top.sahip = null; ana.top.disarida = false
+	for m in ["yayin", "yakin", "arkadan", "kus"]:
+		ana._kam_mac = m; ana._kam_otur = true
+		for q in DK * 60:
+			await _k(1); if ana.sure > 2000.0: ana.sure = 300.0
+			var t: Vector3 = ana.top.position; var sk: bool = not (ana.TEK.is_empty() and ana.VAR.is_empty() and ana.PEN.is_empty()) or (ana.toren != null and ana.toren.aktif) or ana.durum == "gol"
+			if not t.is_finite() or t.y < -0.3: _yaz("mac/top gecersiz", str(t))
+			if ana.durum == "duran" and (absf(t.x) > 53.2 or absf(t.z) > 34.7): _yaz("mac/duran topta top saha disinda " + ana.duran_tur, str(t.snappedf(0.1)))
+			for o in ana.ev + ana.dep:
+				if not o.dis and (absf(o.position.x) > 62.0 or absf(o.position.z) > 42.0 or not o.position.is_finite()): _yaz("mac/oyuncu saha disinda", str(o.position.snappedf(0.1)))
+			var im: String = ana.durum + str(t.snappedf(0.2)); ayni = ayni + 1 if im == son and not sk and not get_tree().paused else 0; son = im
+			if ayni == 1500: _yaz("mac/25 sn kilit " + ana.durum + ":" + ana.duran_tur, str(t.snappedf(0.1)))
+			if not sk: olc("mac")
+	for a in en.keys(): if not a.begins_with("mac/") and en[a] < 8: en.erase(a)   # testin topu ışınladığı andaki birkaç kare (0,1 sn) sayılmaz
+	print("KAMTARA BITTI kare=", n, " hata=", en.size(), " ", en); get_tree().quit()
+func _yaz(a: String, ek: String):
+	en[a] = int(en.get(a, 0)) + 1
+	if en[a] == 1: print("KAMTARA ", a, " ", ek, " durum=", ana.durum, " kamera=", ana._kam_ad(), " sure=", snappedf(ana.sure, 0.1))

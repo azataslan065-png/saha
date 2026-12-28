@@ -131,3 +131,9 @@ Ayrıntı: CLAUDE.md. Devir iki yönlü: Claude ↔ Claude Duet; dosyanın baş�
 - Test: `--kam-tara` (araclar/denetim/kamtara.sh; top GERÇEKTEN dışarı vurulur). Eski kod: binlerce hatalı kare; yeni: 0. Kural: duran top testi `_out_oldu`yu doğrudan çağırmasın.
 - Denetim kuralı: Gemini ve Groq eşit denetçi, bütün görevler ortak, sürüm için İKİSİNİN onayı gerekir. Groq öneri yapmaz.
 - KALAN: duran.sh, reg.sh, dokun.sh, bot.sh; ekran fotoğrafı (sahne `tac_vurus`; önbellek boşsa Godot görüntülü açılışta kilitleniyor, tv.sh dolu önbellekle açar); iki denetçi onayı; APK (godot-apk.yml).
+- Testler (adım 39): kam-tara 0, duran 0/72, dokun 0, yasam 0, reg 26 temiz, bot mac 15/0.
+
+## (28 Ara) Adım 40: KALICI DENETİM DÜZENİ
+- Nöbetçi: `godot/araclar/denetim/nobetci.sh` + `.github/workflows/godot-nobetci.yml` (her push'ta; ücretsiz). Dışarı vuruşlar + 4 kamerada doğal maç + 72 duran top + dokunuş + ekran kilidi. godot-apk.yml buna bağlı: temiz geçmeden APK yok. Eski hatalı top.gd'yi doğal maçta yakaladı. KURAL: AZAT'ın bulduğu her hata için önce nöbetçiye onu yakalayan sınama eklenir.
+- Rapor süzgeci (ortak-oyun gemini/denetim.py): satır kodda aranır, `kanit` zorunlu, diğer denetçi çürütür; yalnız ayakta kalan yazılır. `sessiz: true` = tuzaklı sınav. Sınav: hatalı kodda Gemini buldu + Groq doğruladı; temiz kodda 0 yanlış madde.
+- KALAN: iki denetçinin ONAY'ı, APK teslimi.

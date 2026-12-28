@@ -9,7 +9,10 @@ on:
 permissions:
   contents: write
 jobs:
+  nobet:
+    uses: ./.github/workflows/godot-nobetci.yml   # nöbetçi temiz geçmeden APK üretilmez
   apk:
+    needs: nobet
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
