@@ -12,6 +12,6 @@ tur(){ # ad kapali_sn
   adb shell input keyevent 223; sleep $2; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; adb shell input keyevent 82; sleep 20; cek $1_acildi
   W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); a=${W%x*}; b=${W#*x}; g=$(( a>b ? a : b )); y=$(( a>b ? b : a )); adb shell input tap $((g/2)) $((y*85/100)); sleep 20; cek $1_devam; }
 tur 10_kilit 8; tur 20_kisa 1; tur 30_uzun 45
-adb shell input keyevent 3; sleep 6; ac; sleep 20; cek 40_ana_ekran_donus for i in $(seq -w 1 20); do adb exec-out run-as $P cat files/y_$i.jpg > $O/y_$i.jpg 2>/dev/null; [ $(stat -c %s $O/y_$i.jpg) -gt 2000 ] || rm -f $O/y_$i.jpg; done
+adb shell input keyevent 3; sleep 6; ac; sleep 20; cek 40_ana_ekran_donus; for i in $(seq -w 1 20); do adb exec-out run-as $P cat files/y_$i.jpg > $O/y_$i.jpg 2>/dev/null; [ $(stat -c %s $O/y_$i.jpg) -gt 2000 ] || rm -f $O/y_$i.jpg; done
 adb logcat -d > $O/logcat.txt; grep -aE "YASAM|SCRIPT ERROR|godot.*(ERROR|WARN)|VkThread|Vulkan|OnPause|OnResume|OnStop|OnStart" $O/logcat.txt | tail -150 > $O/ozet.txt; cat $O/ozet.txt | cut -c1-220
 adb shell pidof $P || echo "UYGULAMA KAPANMIS"
