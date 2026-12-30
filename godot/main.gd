@@ -4145,6 +4145,14 @@ func _var_baslat(tur: String, onay: Callable, iptal: Callable, karar: Dictionary
 	if has_meta("test_ant") or has_meta("dyaz") or has_meta("var_test"): print("VAR basla tur=%s karar=%s neden=%s" % [tur, karar.karar, karar.get("neden", "")])
 
 var _monitor: Node3D
+var _mon_vp: SubViewport; var _mon_kam: Camera3D; var _mon_ekran: MeshInstance3D; var _mon_mat: ShaderMaterial; var _mon_yazi: Label3D
+const MON_DON := 3   # modelin ekran UV'si 90° dönük: görüntü düz dursun diye çevrilir
+# Monitör canlı görüntüsü: açıkken tekrar kamerasını izler; kapalıyken ekran karanlık ve "VAR" yazar
+func _mon_canli(ac: bool):
+	if _mon_vp == null: return
+	_mon_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if ac else SubViewport.UPDATE_DISABLED
+	_mon_mat.set_shader_parameter("t", _mon_vp.get_texture() if ac else null); _mon_mat.set_shader_parameter("acik", ac)
+	_mon_yazi.visible = not ac
 func _var_monitor_kur():
 	if _monitor: _monitor.visible = true; return
 	_monitor = Node3D.new(); add_child(_monitor)
@@ -4153,7 +4161,16 @@ func _var_monitor_kur():
 	var vm: Node3D = preload("res://scripts/insan.gd").nesne("var_monitor")
 	if vm != null:
 		vm.rotation.y = PI; _monitor.add_child(vm)
-		var vy := Label3D.new(); vy.text = "VAR"; vy.font_size = 64; vy.modulate = Color("#c4b5fd"); vy.position = Vector3(0, 1.18, -0.36); vy.rotation.y = PI; vy.outline_size = 0; _monitor.add_child(vy)
+		_mon_yazi = Label3D.new(); _mon_yazi.text = "VAR"; _mon_yazi.font_size = 64; _mon_yazi.modulate = Color("#c4b5fd"); _mon_yazi.position = Vector3(0, 1.18, -0.36); _mon_yazi.rotation.y = PI; _mon_yazi.outline_size = 0; _monitor.add_child(_mon_yazi)
+		# 30 Ara (AZAT: "VAR ekranı, hakem izlerken pozisyonu canlı olarak gösterecek"): ekran yüzeyine tekrar kamerasının görüntüsü düşer.
+		# Telefonu yormasın diye düşük çözünürlük ve yalnız hakem izlerken çizilir.
+		_mon_vp = SubViewport.new(); _mon_vp.size = Vector2i(384, 216); _mon_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; _mon_vp.msaa_3d = Viewport.MSAA_DISABLED; _monitor.add_child(_mon_vp)
+		_mon_kam = Camera3D.new(); _mon_kam.fov = 52.0; _mon_vp.add_child(_mon_kam)
+		for mi: MeshInstance3D in vm.find_children("*", "MeshInstance3D", true, false):
+			if String(mi.name).begins_with("ekran"):
+				var em := ShaderMaterial.new(); em.shader = Shader.new(); em.set_shader_parameter("don", int(OS.get_environment("MON_DON")) if OS.get_environment("MON_DON") != "" else MON_DON)
+				em.shader.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D t : source_color, filter_linear;\nuniform bool acik = false;\nuniform int don = 1;\nvoid fragment(){ vec2 u = UV; if (don == 1) u = vec2(u.y, 1.0 - u.x); else if (don == 2) u = vec2(1.0 - u.x, 1.0 - u.y); else if (don == 3) u = vec2(1.0 - u.y, u.x); ALBEDO = acik ? texture(t, u).rgb * 1.08 : vec3(0.02, 0.02, 0.03); }"
+				_mon_ekran = mi; _mon_mat = em; mi.material_override = em
 		return
 	var ayak := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(0.08, 1.2, 0.08); ayak.mesh = am; ayak.position.y = 0.6
 	ayak.material_override = _malzeme(Color(0.12, 0.12, 0.14), 0.0, 0.0); _monitor.add_child(ayak)
@@ -4186,12 +4203,17 @@ func _var_adim(dt: float):
 					if VAR.get("faz", "") != "gecis": return
 					VAR.faz = "izle"; VAR.t = 0.0
 					hud.var_bant = "HAKEM POZİSYONU İZLİYOR"; hud.var_alt = "TEKRAR · YAVAŞ ÇEKİM"; hud.var_ekran = true
-					_var_tekrar_hazirla(); VAR["kes"] = true
+					_var_tekrar_hazirla(); VAR["kes"] = true; _mon_canli(true)
 					var_yayin().ac("OFSAYT ÇİZGİSİ" if VAR.has("kam") else "TEKRAR · YAVAŞ ÇEKİM"))
 		"gecis": _resmi_hareket(hakem, mon, 0.0, dt, mon + Vector3(0, 0, 1), false)
 		"izle":
 			_resmi_hareket(hakem, mon, 0.0, dt, mon + Vector3(0, 0, 1), false)
 			_var_tekrar_adim(dt)
+			if _mon_kam:   # monitörde tekrarın canlı görüntüsü; ilk 2,6 sn ve son 1,4 sn ana kamera hakemin omzunun üstünden monitörü gösterir
+				var rk: Array = VAR.get("kam", VAR.get("kam_tek", []))
+				if rk.size() >= 2: _mon_kam.global_position = rk[0]; _mon_kam.look_at(rk[1])
+				var omuz: bool = VAR.t < 2.6 or VAR.t > 5.8
+				if omuz != VAR.get("omuz", false): VAR["omuz"] = omuz; VAR["kes"] = true; hud.var_ekran = not omuz
 			if VAR.t > 7.2:
 				VAR.faz = "gecis"
 				gecis().oynat(Color("#6d3df0"), Color.WHITE, func(): if VAR.get("faz", "") == "gecis": _var_karar_goster())
@@ -4207,6 +4229,7 @@ func var_yayin():
 	return _var_yayin
 
 func _var_karar_goster():
+	_mon_canli(false)
 	_var_tekrar_bitir()
 	VAR.faz = "karar"; VAR.t = 0.0
 	var ip: bool = VAR.karar.karar == "iptal"
@@ -4227,6 +4250,7 @@ func _var_bitir():
 	var V := VAR; mv.var_karar(V)
 	VAR = {}; _var_son = Time.get_ticks_msec() / 1000.0
 	hud.var_bant = ""; hud.var_ekran = false
+	_mon_canli(false)
 	if _monitor: _monitor.visible = false
 	durum = V.onceki
 	(V.onay if V.karar.karar == "onay" else V.iptal).call()
@@ -4282,7 +4306,9 @@ func _var_kamera(dt: float) -> bool:
 		return true
 	if VAR.is_empty(): return false
 	var yer: Vector3; var bak: Vector3
-	if VAR.has("kam"): yer = VAR.kam[0]; bak = VAR.kam[1]
+	if VAR.get("omuz", false) and _monitor:   # hakemin sağ omzunun üstünden monitöre: ekranda pozisyon oynar
+		var mp: Vector3 = _monitor.global_position; bak = mp + Vector3(0, 1.15, 0); yer = mp + Vector3(0.9, 1.75, -1.6)
+	elif VAR.has("kam"): yer = VAR.kam[0]; bak = VAR.kam[1]
 	elif VAR.has("kam_tek"): yer = VAR.kam_tek[0]; bak = VAR.kam_tek[1]
 	else:
 		bak = hakem.position + Vector3(0, 1.2, 0); yer = bak + Vector3(-4.0, 3.0, 9.0).lerp(Vector3(-7.0, 3.2, -6.0), clampf((hakem.position.z - 10.0) / 14.0, 0.0, 1.0))   # kenara gelince saha tarafından bakar: tünel ve kulübe önünü kapatmaz

@@ -99,6 +99,10 @@ func kur(s: String):
 			var c := Camera3D.new(); c.fov = 55.0; ana.add_child(c); c.position = yer; c.look_at(bak); c.make_current(); C.append({"kam": s})
 			for q in 3: await get_tree().process_frame; c.make_current()
 			_gecici = c
+		"var_canli", "var_canli2":   # 30 Ara: VAR monitöründe pozisyon canlı (izle fazı; 2: tam ekran tekrar anı)
+			await _k(30); print("SAHNE_VAR basla ", Time.get_ticks_msec()); ana._var_baslat("penalti", func(): pass, func(): pass, {"karar": "onay", "neden": ""}, {"p": ana.dep[4], "takim": 1})
+			var n := 0
+			while n < 3000 and not (ana.VAR.get("faz", "") == "izle" and ana.VAR.t > (1.3 if s == "var_canli" else 4.0)): await _k(1); n += 1
 		_: await _k(40)   # mac: açık oyun
 var _gecici: Camera3D
 func cek(s: String):

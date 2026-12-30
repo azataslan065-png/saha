@@ -62,7 +62,9 @@ func _ready():
 	await temiz(); k.dal(Vector3(0, 0, 5), false); await _k(2); b("kaleci uzun plonjon", an(k).begins_with("Kaleci_Plonjon"), an(k))
 	await temiz(); var kx: float = -ana.hy(k.takim) * ana.SAHA_X; k.position = Vector3(kx + ana.hy(k.takim) * 5.0, 0, 0); var hu = ana.ev[9]; hu.position = k.position + Vector3(ana.hy(k.takim) * 3.0, 0, 0.5); ana.top.sahip = hu
 	ana.top.position = hu.position + Vector3(0, 0.11, 0); k.remove_meta("kapanma_t"); await _k(2); ana._kaleci(k, 1.0 / 60.0); await _k(2); b("kaleci bire birde kapanır", an(k) == "h_kaleci_kapanma", an(k))
-	await temiz(); k.position = Vector3(kx + ana.hy(k.takim) * 6.0, 0, 0); ana.top.sahip = k; k.set_meta("elde_t", 0.0); ana._pas(k, Vector3.ZERO); await _k(2)
+	await temiz(); k.position = Vector3(kx + ana.hy(k.takim) * 6.0, 0, 0); ana.top.sahip = k; k.set_meta("elde_t", 0.0)
+	var ar = ana.dep[2]; ar.position = k.position + Vector3(ana.hy(k.takim) * 14.0, 0, 3.0); for rq in ana.ev: if rq.position.distance_to(ar.position) < 8.0: rq.position.z += 20.0
+	var dd: Vector3 = ar.position - k.position; dd.y = 0; ana._pas_zorla = ar; ana._pas(k, dd.normalized()); ana._pas_zorla = null; await _k(2)
 	b("kaleci elle atar", an(k) == "Kaleci_Elle_Atis", an(k))
 	await temiz(); ana.top.sahip = k; ana._kaleci_uzak(k, 18.0, 60.0, 38.0, Vector3.ZERO, 1.0, true); await _k(2); b("kaleci degaj", an(k) == "h_kaleci_degaj", an(k))
 	# 8) havadan gelen topu göğüsle yumuşatır
@@ -89,4 +91,23 @@ func _ready():
 	b("golde kulübe sevinci", sev >= 3, sev)
 	# 10) yorgun duruş
 	var yo = ana.ev[5]; var kd: float = yo.kond; yo.kond = 30.0; b("yorgun duruş", yo.bekle_ad() == "Yorgun", yo.bekle_ad()); yo.kond = kd
+	# 11) VAR (30 Ara, AZAT: "VAR ekranı, hakem izlerken pozisyonu canlı olarak gösterecek"): monitörün ekranında tekrar canlı oynar
+	await temiz(); await _k(30); ana._var_baslat("penalti", func(): pass, func(): pass, {"karar": "onay", "neden": ""}, {"p": ana.dep[4], "takim": 1})
+	var izle := false; var canli := false; var omuz := false; var tekrar := false; var dokusu := false; var degisti := false; var ilk_kare := Vector3.INF
+	for q in 60 * 30:
+		await _k(1)
+		if ana.VAR.is_empty(): break
+		if ana.VAR.get("faz", "") == "izle":
+			izle = true
+			if ana._mon_vp and ana._mon_vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS: canli = true
+			if ana._mon_mat and ana._mon_mat.get_shader_parameter("t") is ViewportTexture and ana._mon_mat.get_shader_parameter("acik"): dokusu = true
+			if ana.kamera.global_position.distance_to(ana._monitor.global_position) < 3.5: omuz = true
+			if ana.hud.var_ekran: tekrar = true
+			if ana._mon_kam:
+				if ilk_kare == Vector3.INF: ilk_kare = ana._mon_kam.global_position
+				elif ana._mon_kam.global_position.distance_to(ilk_kare) > 0.5: degisti = true
+	b("VAR izleme fazına geldi", izle); b("monitör izlerken canlı çizilir", canli); b("monitör ekranında tekrar görüntüsü", dokusu)
+	b("hakemin omzunun üstünden monitör gösterilir", omuz); b("tam ekran tekrar da gösterilir", tekrar); b("monitördeki görüntü pozisyonu izler (kamera kayar)", degisti)
+	b("VAR bitince monitör çizimi kapanır", ana._mon_vp == null or ana._mon_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	b("monitörün ekran parçası bulundu", ana._mon_ekran != null)
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()
