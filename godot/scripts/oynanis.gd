@@ -548,7 +548,7 @@ func sur(p, dt: float):
 			m._s("calim", p); return
 		m._ist["kapma"] += 1; m._s("kapma", en); m._oyist(en, "kap"); m.ses.vurus(0.2)
 		var kd := Vector3(en.position.x - b.x, 0, en.position.z - b.z).normalized(); var f: Vector3 = en.ileri()
-		top.vur(kd * 1.6 + f * 1.2 + en.gh * 0.4, Vector3.ZERO, en); en.tek("Pas", 0.3, 1.7)
+		top.vur(kd * 1.6 + f * 1.2 + en.gh * 0.4, Vector3.ZERO, en); en.tek("h_ayakta_mudahale", 0.4, 2.2)
 		p.vurus_bekle = 0.35; en.al_t = 0.3; en.vurus_bekle = 0.08; m._son_sut_takim = 0
 		if en.takim == 1 and not m.demo: m.kontrol = en
 		return
@@ -598,7 +598,11 @@ func ilk_dokunus(o) -> bool:
 	if h <= Vector2(o.hiz.x, o.hiz.z).length() + 7.0: return false
 	var alici: bool = not pa.is_empty() and pa.p == o
 	var k: float = minf(0.42, 0.24 + (0.0 if alici else maxf(0.0, h - 14.0) * 0.02) + maxf(0.0, 1.0 - o.nSur) * 0.15); var f: Vector3 = o.ileri()
+	var yuk: float = t.position.y
 	t.vur(Vector3(t.hiz.x * k + o.gh.x * 0.6 + f.x * 1.2, t.hiz.y, t.hiz.z * k + o.gh.z * 0.6 + f.z * 1.2), Vector3.ZERO, o)
+	if o.mevki != "K" and o.kilit <= 0.0:   # 30 Ara: göğüs hizasındaki top göğüsle, diz hizasındaki karşılanarak yumuşatılır
+		if yuk > 0.95: o.tek("h_gogus_kontrol", 0.45, 2.2)
+		elif yuk > 0.4: o.tek("Top_Karsilama", 0.4, 1.6)
 	o.al_t = 0.3; o.vurus_bekle = 0.16; m.ses.vurus(0.1); return true
 
 # ───────────── KULLANICI KOŞUSU ─────────────

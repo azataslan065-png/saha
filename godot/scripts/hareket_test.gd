@@ -1,0 +1,92 @@
+# Yalnız test (--hareket-test): Model Üretme'nin yeni modelleri ve hareketleri maçta doğru anda oynuyor mu? (30 Ara, AZAT: "bu işe bunları yapacağız")
+# Hakem/yan hakem yeni modelde mi, kart-penaltı-bayrak-VAR hareketleri, çalımlar, ayakta müdahale, düşüp kalkma, itiraz, kaleci hareketleri,
+# göğüsle kontrol, kulübe (oturma, gol sevinci), yeni kale/korner/tünel/kulübe, eski kutular statta yok, bütün hareketler aktarılmış mı.
+extends Node
+const I = preload("res://scripts/insan.gd")
+var ana; var hata := 0; var say := 0
+func _k(i: int): for q in i: await get_tree().physics_frame
+func b(ad: String, iyi: bool, ek = ""):
+	say += 1; if not iyi: hata += 1; print("HRKT HATA ", ad, " ", ek)
+func an(o) -> String: return String(o.ap.current_animation) if o.ap else ""
+func temiz():
+	ana._panel_kapat(); ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.durum = "oyun"; ana.sure = 60.0; ana.duran_oyuncu = null; ana.toplayici.sifirla()
+	ana.top.sahip = null; ana.top.disarida = false; ana.top.golde = false; ana.top.hiz = Vector3.ZERO; ana.top.position = Vector3(0, 0.11, 0)
+	for o in ana.oyuncular: o.kilit = 0.0; o.dalis = 0.0; o.remove_meta("beceri"); o.remove_meta("bcd"); o.remove_meta("mud_cd"); o.remove_meta("elde_t")
+	await _k(4)
+func _ready():
+	while ana.menu == null or ana.veri.takimlar.is_empty(): await _k(5)
+	ana._mac_baslat("rastgele"); await _k(15)
+	if ana.oncesi != null and ana.oncesi.acik: ana.oncesi.kapat()
+	ana._mac_gir("rastgele", "", {}); await _k(10)
+	if ana.toren != null and ana.toren.aktif: ana.toren.bitis = Callable(); ana.toren.bitir()
+	await _k(40)
+	# 1) bütün hareketler aktarılmış
+	var lib: AnimationLibrary = I.futbolcu().kutup
+	for h in I.FUTBOLCU: b("futbolcuda " + h, lib.has_animation(h))
+	# 2) yeni yapılar sahnede, eski kutular yok
+	var st = ana.stadyum; var adlar := []
+	for i in (st.ag.mesh as ArrayMesh).get_surface_count(): adlar.append((st.ag.mesh as ArrayMesh).surface_get_name(i))
+	b("stat eski kulübe camı yok", not adlar.has("cam"), adlar)
+	var ust := {}
+	for n in ana.find_children("*", "Node3D", true, false): for k in ["kulube_", "tunel", "kale_", "korner_"]: if String(n.name).begins_with(k): ust[k] = ust.get(k, 0) + 1
+	b("iki kulübe", int(ust.get("kulube_", 0)) >= 2, ust); b("tünel", int(ust.get("tunel", 0)) >= 1, ust); b("iki kale", int(ust.get("kale_", 0)) >= 2, ust); b("dört korner", int(ust.get("korner_", 0)) >= 4, ust)
+	# 3) hakemler yeni modelde, hareketleri
+	b("hakem yeni model", ana.hakem.tip >= ana.hakem.INSAN and ana.hakem.ap.has_animation("h_hakem_kart"), ana.hakem.tip)
+	for y in ana.yan_hakemler: b("yan hakem yeni model", y.tip >= y.INSAN and y.ap.has_animation("h_yardimci_bayrak"))
+	await temiz(); ana.hakem.kart_goster(Color("#f0c14b")); await _k(3); b("hakem kart hareketi", an(ana.hakem) == "h_hakem_kart", an(ana.hakem))
+	var p0: Vector3 = ana.hakem.position; var gor := false
+	for q in 60: await _k(1); ana._hakemler_adim(1.0 / 60.0); if ana.hakem._kart and ana.hakem._kart.visible: gor = true
+	b("kart elde görünür", gor); b("kart gösterirken hakem durur", ana.hakem.position.distance_to(p0) < 0.3, ana.hakem.position.distance_to(p0))
+	await _k(60); await temiz(); ana._hakem_gosterir(Vector3(40, 0, 0)); await _k(3); b("hakem penaltı hareketi", an(ana.hakem) == "h_hakem_penalti", an(ana.hakem))
+	await _k(100); ana._bayrak_kaldir(-10.0); await _k(3); b("yan hakem bayrak hareketi", an(ana.yan_hakemler[0]) == "h_yardimci_bayrak", an(ana.yan_hakemler[0]))
+	b("hakem VAR kulaklık", ana.hakem.hakem_hareket("h_hakem_kulaklik", 1.0))
+	await _k(100)
+	# 4) çalımlar: yön yok = dönerek, geri = topuk, yan = makas
+	var c = ana.ev[9]
+	for d in [[Vector3.ZERO, "h_roulette"], [-1.0, "h_topuk_cekme"], [0.0, "h_makas"]]:
+		await temiz(); c.position = Vector3(10, 0, 0); c.rotation.y = PI / 2; ana.top.sahip = c; await _k(2)
+		var yon: Vector3 = d[0] if d[0] is Vector3 else (c.ileri() * -1.0 if d[0] < 0.0 else Vector3(-c.ileri().z, 0, c.ileri().x))
+		ana._beceri(c, yon); await _k(2); b("çalım " + d[1], an(c) == d[1], an(c))
+		await _k(50)
+	# 5) ayakta müdahale
+	await temiz(); var r = ana.dep[6]; r.position = Vector3(5, 0, 5); ana.top.sahip = r; ana.top.position = r.position + Vector3(0.5, 0.11, 0); var m = ana.ev[6]; m.position = Vector3(6.2, 0, 5.4); r.rotation.y = atan2(1.2, 0.4)   # önden girer (arkadan faul olmasın)
+	ana._mudahale(m); await _k(2); b("ayakta müdahale hareketi", an(m) == "h_ayakta_mudahale", an(m))
+	# 6) faulde düşüp kalkma, sarı kartta itiraz
+	await temiz(); var mg = ana.dep[8]; mg.position = Vector3(-5, 0, -5); ana._dusur(mg, false); await _k(2)
+	b("faulde düşer", an(mg) in ["Faul_Dusme", "h_dusus_one"], an(mg)); var kalkti := false
+	for q in 90: await _k(1); if an(mg) == "Ayaga_Kalkma": kalkti = true
+	b("sonra ayağa kalkar", kalkti, an(mg))
+	await temiz(); var sg = ana.dep[3]; ana._kart_ses("sari", sg); await _k(30); b("sarı kartta itiraz", an(sg) == "Itiraz", an(sg))
+	# 7) kaleci: yerden yakın şutta yana çöker, bire birde kapanır, elle atar, degaj yapar
+	await temiz(); var k = ana.dep[0]; k.dal(Vector3(0, 0, 3), true); await _k(2); b("kaleci yere yatış", an(k).begins_with("h_kaleci_alcak"), an(k))
+	await temiz(); k.dal(Vector3(0, 0, 5), false); await _k(2); b("kaleci uzun plonjon", an(k).begins_with("Kaleci_Plonjon"), an(k))
+	await temiz(); var kx: float = -ana.hy(k.takim) * ana.SAHA_X; k.position = Vector3(kx + ana.hy(k.takim) * 5.0, 0, 0); var hu = ana.ev[9]; hu.position = k.position + Vector3(ana.hy(k.takim) * 3.0, 0, 0.5); ana.top.sahip = hu
+	ana.top.position = hu.position + Vector3(0, 0.11, 0); k.remove_meta("kapanma_t"); await _k(2); ana._kaleci(k, 1.0 / 60.0); await _k(2); b("kaleci bire birde kapanır", an(k) == "h_kaleci_kapanma", an(k))
+	await temiz(); k.position = Vector3(kx + ana.hy(k.takim) * 6.0, 0, 0); ana.top.sahip = k; k.set_meta("elde_t", 0.0); ana._pas(k, Vector3.ZERO); await _k(2)
+	b("kaleci elle atar", an(k) == "Kaleci_Elle_Atis", an(k))
+	await temiz(); ana.top.sahip = k; ana._kaleci_uzak(k, 18.0, 60.0, 38.0, Vector3.ZERO, 1.0, true); await _k(2); b("kaleci degaj", an(k) == "h_kaleci_degaj", an(k))
+	# 8) havadan gelen topu göğüsle yumuşatır
+	await temiz(); var g = ana.ev[7]; g.position = Vector3(0, 0, 10); ana.top.position = g.position + Vector3(0.6, 1.2, 0); ana.top.hiz = Vector3(-14, 0, 0); ana.top.sahip = null
+	ana.oyn.ilk_dokunus(g); await _k(2); b("göğüsle kontrol", an(g) == "h_gogus_kontrol", an(g))
+	# 9) kulübe: yedekler oturur, direktör yönlendirir, golde kalkarlar
+	var otur := 0; var dir := 0
+	for o in st._oturan:
+		var a := String((o.find_child("AnimationPlayer", true, false) as AnimationPlayer).current_animation)
+		if a == "h_kulube_oturma": otur += 1
+		if a == "h_direktor_yonlendirme": dir += 1
+	b("kulübede oturanlar", otur >= 4, otur); b("iki direktör yönlendirir", dir == 2, dir)
+	# 30 Ara (AZAT buldu): oturanların ayakları kulübenin yükseltilmiş zeminine gömülüyordu. Ayaklar zemin (0,13 m) üstünde, kalça koltukta (0,53 m) olmalı.
+	for o in st._oturan:
+		var ap2: AnimationPlayer = o.find_child("AnimationPlayer", true, false); if String(ap2.current_animation) != "h_kulube_oturma": continue
+		var sk2: Skeleton3D = o.find_children("*", "Skeleton3D", true, false)[0]; var en_alt := 9.0
+		for t in 8:
+			ap2.seek(t * 0.5, true); sk2.force_update_all_bone_transforms()
+			for kb in ["LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot"]: en_alt = minf(en_alt, (sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone(kb))).origin.y)
+		var kal: float = (sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("Hips"))).origin.y
+		b("kulübede ayak zemine gömülmez", en_alt > st.KULUBE_ZEMIN - 0.015, "ayak=%.3f zemin=%.3f" % [en_alt, st.KULUBE_ZEMIN]); b("kulübede kalça koltukta", kal > 0.57 and kal < 0.78, "kalca=%.3f" % kal)
+	st.kulube_gol(1); await _k(3); var sev := 0
+	for o in st._oturan: if String((o.find_child("AnimationPlayer", true, false) as AnimationPlayer).current_animation) == "h_kulube_sevinc": sev += 1
+	b("golde kulübe sevinci", sev >= 3, sev)
+	# 10) yorgun duruş
+	var yo = ana.ev[5]; var kd: float = yo.kond; yo.kond = 30.0; b("yorgun duruş", yo.bekle_ad() == "Yorgun", yo.bekle_ad()); yo.kond = kd
+	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()

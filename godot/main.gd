@@ -137,6 +137,7 @@ func _ready():
 		if a.begins_with("--sahne="): var sh = load("res://scripts/sahne.gd").new(); sh.ana = self; (func(): add_child(sh)).call_deferred()
 		if a == "--yasam": var ys = load("res://scripts/yasam.gd").new(); ys.ana = self; (func(): add_child(ys)).call_deferred()   # sanal telefon denemesi
 		if a == "--dkam-test": var dk = load("res://scripts/dkam_test.gd").new(); dk.ana = self; (func(): add_child(dk)).call_deferred()
+		if a == "--hareket-test": var hk = load("res://scripts/hareket_test.gd").new(); hk.ana = self; (func(): add_child(hk)).call_deferred()
 		if a == "--kam-tara": var kt = load("res://scripts/kam_tara.gd").new(); kt.ana = self; (func(): add_child(kt)).call_deferred()
 		if a == "--tribun-olc": var to = load("res://scripts/tribun_olc.gd").new(); to.ana = self; (func(): add_child(to)).call_deferred()
 		if a == "--yasam-test": var yt = load("res://scripts/yasam_test.gd").new(); yt.ana = self; (func(): add_child(yt)).call_deferred()
@@ -380,7 +381,7 @@ void fragment(){
 	for sx in [-1.0, 1.0]:
 		var x: float = sx * SAHA_X
 		# kale direkleri (30 Ara, Model Üretme saha_kale): ön direklerin ortası kale çizgisinde, ağzı sahaya dönük. Topun direk çarpması top.gd'de.
-		var km: Node3D = preload("res://scripts/insan.gd").nesne("kale"); add_child(km); km.position = Vector3(sx * (SAHA_X + 0.865), 0, 0); km.rotation.y = -sx * PI / 2.0
+		var km: Node3D = preload("res://scripts/insan.gd").nesne("kale"); km.name = "kale_%d" % (int(sx) + 1); add_child(km); km.position = Vector3(sx * (SAHA_X + 0.865), 0, 0); km.rotation.y = -sx * PI / 2.0
 		# ağ: arka, üst, iki yan
 		var derin := 1.9
 		var parcalar := [
@@ -1110,7 +1111,9 @@ func _pas(o, yon: Vector3, tur := "") -> bool:
 	else: _s("uzunPas" if mesafe > 32.0 else "pas", o)
 	_ofs_hesapla(o.takim, o)
 	set_meta("son_pasci", o)
-	o.tek("Pas", 0.45, 1.3)
+	if o.mevki == "K" and (o.has_meta("elde_t") or o.get_meta("el_atis", false)): o.tek("Kaleci_Elle_Atis", 0.7, 1.5)   # 30 Ara: kaleci topu elle atar
+	elif mesafe > 32.0: o.vurus("Uzun_Top", "Pas", 0.55, 1.2)
+	else: o.tek("Pas", 0.45, 1.3)
 	o.vurus_bekle = 0.3; oyn.kilit = 0.28
 	_sv = {"p": o, "al": en, "t": _zaman()}
 	top.vur(v, Vector3.ZERO, o)
@@ -1236,6 +1239,7 @@ func _top_kontrol(dt: float):
 		var erisim: float = ed / (1.45 + kk2 * 0.5 + ((0.45 + kk2 * 0.55) if en.dalis > 0.0 else 0.0))
 		var celme: float = clamp(0.08 + erisim * 0.55 + (0.18 if en.dalis > 0.0 else 0.0) - kk2 * 0.3 + max(0.0, top.hiz.length() - 20.0) * 0.02 + (1.0 - _hava_fizik().kaleci) * 1.2, 0.05, 0.9)
 		if en.mevki == "K" and Vector2(top.hiz.x, top.hiz.z).length() > 12.0 and randf() < celme:   # sert şutta çelme (saha.html: erişime, dalışa ve hıza bağlı)
+			if top.position.y > 1.75 and en.dalis <= 0.0: en.tek("h_kaleci_yumruk", 0.8, 1.6)   # 30 Ara: yüksek topu yumrukla uzaklaştırır
 			if _son_sut_takim == -en.takim: _oyist(_sutcu(), "sutIs"); _oyist(en, "kurt")
 			ses.olay("kurtaris", en.takim == 1); _s("kurtaris", en)
 			top.hiz = Vector3(-top.hiz.x * 0.3, abs(top.hiz.y) * 0.3 + 2.0, top.hiz.z * 0.4 + randf_range(-4, 4))
@@ -1250,7 +1254,7 @@ func _top_kontrol(dt: float):
 		top.sahip = en; top.son_dokunan = en
 		if en.mevki == "K":
 			var elle: bool = _ceza_sahasinda(en, top.position) and _elle_alabilir(en, son_d); _ist["kaleci"] += 1
-			if elle: en.tek("Kaleci_Top_Tutma", 0.8); en.set_meta("elde_t", 0.0); en.remove_meta("elde_say")
+			if elle: en.tek("Kaleci_Tutma_1" if top.position.y > 1.25 else "Kaleci_Top_Tutma", 0.8); en.set_meta("elde_t", 0.0); en.remove_meta("elde_say")
 			_ofs_temizle()
 			if en.takim == 1 and not demo and not has_meta("oto") and ant_tur == "":   # kullanıcının kalecisi: top, Pas ya da Şut'a basana kadar elde
 				kontrol = en
@@ -1314,10 +1318,16 @@ func _kaleci(o, dt: float):
 		if _karar[o] <= 0.0:
 			_karar[o] = 1.2
 			var elde: bool = o.has_meta("elde_t"); o.remove_meta("elde_t")
-			if randf() < 0.5 and _pas(o, Vector3.ZERO): return
+			o.set_meta("el_atis", elde); var pv: bool = randf() < 0.5 and _pas(o, Vector3.ZERO); o.remove_meta("el_atis")
+			if pv: return
 			_kaleci_uzak(o, 18.0, 60.0, 38.0, Vector3.ZERO, 1.0, elde)
 		return
 	var hedef: Vector3 = _gk_yer(o, kale); var alarm := false
+	# 30 Ara: BİRE BİR (Model Üretme h_kaleci_kapanma): topla gelen rakip yaklaşınca kaleci kollarını ve bacaklarını açıp kapanır (yalnız görüntü)
+	var ts = top.sahip
+	if ts != null and ts.takim != o.takim and o.kilit <= 0.0 and o.dalis <= 0.0 and float(o.get_meta("kapanma_t", -9.0)) < _zaman() - 3.0:
+		var du: float = Vector2(ts.position.x - o.position.x, ts.position.z - o.position.z).length()
+		if du < 4.2 and du > 1.6 and absf(ts.position.x - kale.x) < 15.0: o.set_meta("kapanma_t", _zaman()); o.tek("h_kaleci_kapanma", 0.7, 1.5)
 	if float(_kaleci_cik_t.get(o.takim, 0.0)) > 0.0:   # KALECİYİ ÖNE ÇIKAR (saha.html kaleciCik): açıyı daraltmak için topa doğru
 		_kaleci_cik_t[o.takim] -= dt
 		var hh: Vector3 = top.position - o.position; hh.y = 0
@@ -1333,7 +1343,7 @@ func _kaleci(o, dt: float):
 		else:
 			alarm = true
 			if abs(sut.x - o.position.z) > 0.9 and sut.y < 0.6:
-				o.dal(Vector3(0, 0, clamp((sut.x - o.position.z) / max(sut.y, 0.25), -6.0, 6.0)))
+				o.dal(Vector3(0, 0, clamp((sut.x - o.position.z) / max(sut.y, 0.25), -6.0, 6.0)), top.position.y < 0.6 and top.hiz.y < 2.0 and abs(sut.x - o.position.z) < 2.6)
 				return
 			hedef = Vector3(o.position.x, 0, sut.x)
 	else:
@@ -1359,7 +1369,10 @@ func _kaleci_uzak(o, mn: float, mx: float, ideal: float, yon: Vector3, guc := 1.
 		v = d * (19.0 + o.nKal * 8.0) * guc + Vector3.UP * (7.5 + o.nKal * 1.5)
 	_ist["pas"] += 1; set_meta("son_pasci", o); set_meta("son_pas_yer", [o, o.position])
 	if not istat[o.takim].is_empty(): istat[o.takim].pas += 1
-	ses.vurus(0.5); _s("kaleciPas", o); o.tek("Sut_1", 0.6, 1.2); o.vurus_bekle = 0.9; oyn.kilit = 0.4
+	ses.vurus(0.5); _s("kaleciPas", o)
+	if elde: o.tek("h_kaleci_degaj", 0.9, 1.7)   # 30 Ara: elden düşürüp havadan vurur
+	else: o.vurus("Uzun_Top", "Sut_1", 0.6, 1.2)
+	o.vurus_bekle = 0.9; oyn.kilit = 0.4
 	_sv = {"p": o, "al": H.get("al"), "t": _zaman()}; top.vur(v, Vector3.ZERO, o); _ofs_temizle()
 
 # Açı kapatma yeri (saha.html _gkHedef 3): top ile kale ortası arasında, kaleden 1,2-3 m önde; hedef süzülür, titremez
@@ -2473,9 +2486,9 @@ func _faul(magdur, ihlalci, agir: bool):
 			remove_meta("var_kacir")
 			var dd := hy(magdur.takim); var kx: float = magdur.position.x; var kz: float = magdur.position.z
 			_kacan = {"m": magdur, "i": ihlalci, "agir": agir, "x": kx, "z": kz, "t": sure, "kutuda": kx * dd > SAHA_X - 16.5 and abs(kz) < 20.15, "dogso": dg}
-			magdur.tek("Faul_Dusme", 1.1)
+			_dusur(magdur, agir)
 			return
-	magdur.tek("Faul_Dusme", 1.1)
+	_dusur(magdur, agir)
 	istat[-magdur.takim].faul += 1
 	var x: float = magdur.position.x; var z: float = magdur.position.z; var d := hy(magdur.takim)
 	var ic_gercek: bool = x * d > SAHA_X - 16.5 and abs(z) < 20.15
@@ -2510,6 +2523,15 @@ func _faul(magdur, ihlalci, agir: bool):
 	if pen: _hakem_gosterir(Vector3(d * (SAHA_X - 11.0), 0, 0))
 	if pen: _duran_baslat("penalti", magdur.takim, Vector3(d * (SAHA_X - 11.0), 0, 0))
 	else: _duran_baslat("serbest", magdur.takim, Vector3(clamp(x, -SAHA_X + 3, SAHA_X - 3), 0, clamp(z, -SAHA_Z + 2, SAHA_Z - 2)))
+
+# Faulde düşüş (30 Ara): öne ya da geriye düşer, sert faulde yerde acıyla kıvranır, sonra ayağa kalkar
+func _dusur(m, agir: bool):
+	m.tek("h_dusus_one" if randf() < 0.4 and m.ap and m.ap.has_animation("h_dusus_one") else "Faul_Dusme", 1.1)
+	get_tree().create_timer(1.05).timeout.connect(func():
+		if not is_instance_valid(m) or m.dis or durum == "oyun" and m.kilit <= 0.0: return
+		if agir and m.ap.has_animation("h_yerde_agri"):
+			m.tek("h_yerde_agri", 1.8); get_tree().create_timer(1.75).timeout.connect(func(): if is_instance_valid(m) and not m.dis: m.tek("Ayaga_Kalkma", 0.9, 1.4))
+		else: m.tek("Ayaga_Kalkma", 0.9, 1.4))
 
 func _kart_ver(p, agir: bool, ozel := ""):
 	var ist: Dictionary = istat[p.takim]
@@ -2901,6 +2923,8 @@ func _s(tur: String, p = null, ek := {}):
 	ses.spk(tur, v)
 
 func _kart_ses(tur: String, p):
+	if tur == "sari" and p != null and not p.dis:   # 30 Ara: sarı kart gören itiraz eder (dosyada olup oynamayan hareket)
+		get_tree().create_timer(0.3).timeout.connect(func(): if is_instance_valid(p) and not p.dis and p.kilit <= 0.2: p.tek("Itiraz", 1.6, 1.1))
 	ses.olay("kirmizi" if tur == "yellow2red" else tur, p.takim == 1)
 	_s("kirmizi" if tur == "yellow2red" else tur, p, {"ilk": get_meta("kirmizi_ilk", false)})
 	ses.anons_olay({"sari": "yellow", "kirmizi": "red", "yellow2red": "yellow2red"}[tur], String(p.ad))
@@ -4670,6 +4694,7 @@ func _kaleci_cik(t := 1):
 	if t != 1: return
 	hud.goster("Kaleci çıkıyor", 0.7)
 
+const B_SURE := {"topuk": 0.42, "makas": 0.75, "roulette": 0.55}
 # ÇALIM (saha.html beceri): yön yoksa dönerek geçer (roulette), geri çekersen topuk, yana makas; önündeki rakipleri bir kez geçme şansı
 func _beceri(p, yon: Vector3):
 	if p.mevki == "K" or p.has_meta("beceri") or float(p.get_meta("bcd", 0.0)) > _zaman(): return
@@ -4681,8 +4706,10 @@ func _beceri(p, yon: Vector3):
 		if dt_ < -0.45: tur = "topuk"
 		elif dt_ < 0.55: tur = "makas"; yan = w
 	if yan == Vector3.ZERO: yan = Vector3(-f.z, 0, f.x) * (1.0 if randf() < 0.5 else -1.0)
-	p.set_meta("beceri", {"tur": tur, "t": 0.0, "sure": {"topuk": 0.42, "makas": 0.75, "roulette": 0.55}[tur], "f": f, "yan": yan, "ry": p.rotation.y})
+	p.set_meta("beceri", {"tur": tur, "t": 0.0, "sure": B_SURE[tur], "f": f, "yan": yan, "ry": p.rotation.y})
 	p.set_meta("bcd", _zaman() + 1.1)
+	var ba: String = {"topuk": "h_topuk_cekme", "makas": "h_makas", "roulette": "h_roulette"}[tur]   # 30 Ara: çalımın kendi hareketi (önceden yalnız gövde dönüyordu)
+	if p.ap and p.ap.has_animation(ba): p.tek(ba, B_SURE[tur], p.ap.get_animation(ba).length / B_SURE[tur])
 	var gecti := false
 	for r in (dep if p.takim == 1 else ev):
 		if r.dis or r.mevki == "K": continue
@@ -4719,7 +4746,7 @@ func _mudahale(p):
 		var sans: float = clamp(0.62 * p.nKap / max(0.6, s.nSur), 0.2, 0.9)
 		var rel: Vector3 = p.position - s.position; rel.y = 0
 		var arkadan: bool = rel.dot(s.ileri()) < -0.5
-		p.tek("Pas", 0.35, 1.4)
+		p.tek("h_ayakta_mudahale", 0.45, 2.0)   # 30 Ara: ayakta müdahale hareketi (önceden pas vuruşu oynuyordu)
 		if randf() < sans:
 			_ist["kapma"] += 1
 			ses.vurus(0.2); _s("kapma", p); _oyist(p, "kap")

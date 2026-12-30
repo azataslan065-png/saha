@@ -272,6 +272,14 @@ func _kosu_ayari(ad: String, h: float):
 func ileri() -> Vector3:
 	return Vector3(sin(rotation.y), 0, cos(rotation.y))
 
+# Bekleme duruşu (30 Ara): kondisyonu düşen yorgun durur; top uzaktayken bazıları ikinci bekleme duruşunda (dosyada olup oynamayan hareketler)
+func bekle_ad() -> String:
+	if mevki == "K": return "Kaleci_Bekleme"
+	if tip >= 0 and tip < INSAN:
+		if kond < 38.0 and ap.has_animation("Yorgun"): return "Yorgun"
+		if no % 3 == 1 and top_yeri != Vector3.INF and position.distance_to(top_yeri) > 28.0 and ap.has_animation("Bekleme_Yeni"): return "Bekleme_Yeni"
+	return "Atak_Bekleme"
+
 # Hız yalnız speed_scale ile verilir (play()'in özel hız parametresi 1): ikisi birden verilince tempo hızın karesi oluyordu.
 func oynat(ad: String, karisim := 0.18, hizi := 1.0):
 	if ap == null or not ap.has_animation(ad): return
@@ -373,10 +381,13 @@ func kay():
 	hiz = ileri() * max(hiz.length() + 2.0, 7.5)
 	tek("Kayarak_Mudahale_1", 0.95, 1.25)
 
-func dal(yon: Vector3):
+func dal(yon: Vector3, alcak := false):
 	dalis = 0.7
 	dalis_yon = yon
-	tek("Kaleci_Plonjon_1" if yon.dot(Vector3(0, 0, 1).rotated(Vector3.UP, rotation.y + PI / 2)) > 0 else "Kaleci_Plonjon_2", 1.1, 1.3)
+	var sol: bool = yon.dot(Vector3(0, 0, 1).rotated(Vector3.UP, rotation.y + PI / 2)) > 0   # oyuncunun sol yanı
+	if alcak and ap and ap.has_animation("h_kaleci_alcak_sol"):   # 30 Ara: yakın köşeye yerden şutta yana çöker (Model Üretme)
+		dalis = 0.5; dalis_yon = yon * 0.6; tek("h_kaleci_alcak_sol" if sol else "h_kaleci_alcak_sag", 0.95, 1.25); return
+	tek("Kaleci_Plonjon_1" if sol else "Kaleci_Plonjon_2", 1.1, 1.3)
 
 var zip := 0.0            # kalan zıplama süresi (sn)
 var serbest := false      # törende tünele/kulübeye yürüyebilir
@@ -473,7 +484,7 @@ func hakem_hareket(ad: String, sure: float) -> bool:
 func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
 	position = p; rotation.y = ry; kilit = 0.0
 	if h < 0.6:
-		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
+		oynat(bekle_ad()); _ik_kapat()
 	else:
 		_kosu_ayari(_kosu_turu(h), h)
 	ap.speed_scale *= yavas
@@ -496,6 +507,6 @@ func ag_poz(p: Vector3, ry: float, h: float, dt: float):
 	position = p; rotation.y = ry
 	if kilit > 0.0: kilit -= dt; return
 	if h < 0.6:
-		oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"); _ik_kapat()
+		oynat(bekle_ad()); _ik_kapat()
 	else:
 		_kosu_ayari(_yon_kosu(h) if _gk_bak(false) and hiz.length() > 0.3 else _kosu_turu(h), h)

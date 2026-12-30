@@ -18,16 +18,33 @@ func _yap():
 			for i in L.size():
 				var n: Node3D = I.insan(L[i][0], [L[i][1]] if String(L[i][1]).begins_with("h_") else []); n.position = Vector3(i * 1.4 - 3.5, 0, 0); w.add_child(n); dizi.append([n, L[i][1]])
 			kam.position = Vector3(0, 1.2, 4.6); kam.look_at(Vector3(0, 0.95, 0))
-		"futbolcu":
-			var H := ["h_makas", "h_ayakta_mudahale", "h_gogus_kontrol", "h_kaleci_yumruk", "h_kaleci_alcak_sag", "h_kaleci_degaj"]
+		"futbolcu", "futbolcu2", "futbolcu3":
+			var H: Array = {"futbolcu": ["h_makas", "h_ayakta_mudahale", "h_gogus_kontrol", "h_kaleci_yumruk", "h_kaleci_alcak_sag", "h_kaleci_degaj"],
+				"futbolcu2": ["h_roulette", "h_topuk_cekme", "h_kaleci_kapanma", "Kaleci_Elle_Atis", "Itiraz", "Ayaga_Kalkma"],
+				"futbolcu3": ["h_sevinc_diz", "h_sevinc_ziplama", "h_sevinc_ucak", "h_dusus_one", "Yorgun", "Top_Karsilama"]}[sahne]
 			print("eklenen ", I.futbolcuya(H))
 			for i in H.size():
 				var n: Node3D = (load("res://assets/futbolcu/f%d.scn" % (i % 7)) as PackedScene).instantiate(); n.position = Vector3(i * 1.4 - 3.5, 0, 0); w.add_child(n); dizi.append([n, H[i]])
 			kam.position = Vector3(0, 1.2, 4.6); kam.look_at(Vector3(0, 0.95, 0))
+		"nesne":
+			I.futbolcuya(["h_kulube_oturma"])
+			var k: Node3D = I.nesne("kulube"); w.add_child(k); k.position = Vector3(-3, 0, 0)
+			for i in 4:
+				var n: Node3D = (load("res://assets/futbolcu/f%d.scn" % i) as PackedScene).instantiate(); n.position = Vector3(-3 + (i - 1.5) * 0.85, 0, 0); w.add_child(n); dizi.append([n, "h_kulube_oturma"])
+			var tn: Node3D = I.nesne("tunel"); w.add_child(tn); tn.position = Vector3(4, 0, 0)
+			var ka: Node3D = I.nesne("kale"); w.add_child(ka); ka.position = Vector3(0, 0, -9)
+			var ko: Node3D = I.nesne("korner"); w.add_child(ko); ko.position = Vector3(7.5, 0, 1)
+			var vm: Node3D = I.nesne("var_monitor"); w.add_child(vm); vm.position = Vector3(1, 0, 2)
+			for x in [k, tn, ka, ko, vm]:
+				var b := AABB(); var ilk := true
+				for mi: MeshInstance3D in x.find_children("*", "MeshInstance3D", true, false):
+					var a: AABB = mi.global_transform * mi.get_aabb(); b = a if ilk else b.merge(a); ilk = false
+				print("OLCU ", x.name, " ", b)
+			kam.position = Vector3(0, 4.5, 10.5); kam.look_at(Vector3(0, 0.8, -1))
 	for d in dizi:
 		var ap: AnimationPlayer = d[0].find_children("*", "AnimationPlayer", true, false)[0]
 		print(d[1], " var=", ap.has_animation(d[1]))
-		if ap.has_animation(d[1]): ap.play(d[1])
+		if ap.has_animation(d[1]): ap.get_animation(d[1]).loop_mode = Animation.LOOP_LINEAR; ap.play(d[1])
 	var sureler: PackedStringArray = (A[2] if A.size() > 2 else "0.4,0.9,1.4").split(",")
 	var gecen := 0.0
 	for s in sureler:

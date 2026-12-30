@@ -43,7 +43,7 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 		var n: int = mini(int(sayilar.get(t, 5)), 7); var kx: float = -t * KULUBE_X
 		for i in n:   # yedekler kulübenin ortasındaki koltuklarda
 			var tp: int = (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m)
-			var k: int = i - n / 2 + 4; m.position = Vector3(kx + (k - 4) * KOLTUK, 0, KULUBE_Z + 0.25); m.rotation.y = PI
+			var k: int = i - n / 2 + 4; m.position = Vector3(kx + (k - 4) * KOLTUK, KULUBE_ZEMIN, KULUBE_Z + 0.25); m.rotation.y = PI
 			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -57,7 +57,7 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 		d.position = Vector3(kx + t * 5.2, 0, KULUBE_Z - 2.6); d.rotation.y = PI + t * 0.35
 		var dap: AnimationPlayer = d.find_child("AnimationPlayer", true, false); dap.play("h_direktor_yonlendirme"); dap.seek(randf() * 3.0, true)
 		var y: Node3D = _I.insan("yardimci", ["h_kulube_oturma", "h_kulube_sevinc"]); add_child(y); _oturan.append(y)
-		y.position = Vector3(kx - t * 4 * KOLTUK, 0, KULUBE_Z + 0.25); y.rotation.y = PI
+		y.position = Vector3(kx - t * 4 * KOLTUK, KULUBE_ZEMIN, KULUBE_Z + 0.25); y.rotation.y = PI
 		var yap: AnimationPlayer = y.find_child("AnimationPlayer", true, false); yap.play("h_kulube_oturma"); yap.seek(randf() * 3.0, true)
 		_ekip[t] = d
 
@@ -74,11 +74,12 @@ func kulube_gol(atan: int):
 # YENİ YAPILAR (30 Ara, Model Üretme): yedek kulübeleri, oyuncu tüneli, kenar VAR monitörü. Statın eski düz kutuları ayıklanır.
 const _I := preload("res://scripts/insan.gd")
 const KULUBE_X := 12.0; const KULUBE_Z := 38.3; const KOLTUK := 0.86
+const KULUBE_ZEMIN := 0.135   # kulübenin yükseltilmiş zemini (kauçuk), koltuk üstü 0,53 m
 const TUNEL_Z := 37.6; const TUNEL_YAZI := Vector3(0, 2.72, 34.52)
 func _yapilar():
 	for t in [1, -1]:
-		var k := _I.nesne("kulube"); add_child(k); k.position = Vector3(-t * KULUBE_X, 0, KULUBE_Z); k.rotation.y = PI
-	var tn := _I.nesne("tunel"); add_child(tn); tn.position = Vector3(0, 0, TUNEL_Z); tn.rotation.y = PI
+		var k := _I.nesne("kulube"); k.name = "kulube_%d" % (t + 1); add_child(k); k.position = Vector3(-t * KULUBE_X, 0, KULUBE_Z); k.rotation.y = PI
+	var tn := _I.nesne("tunel"); tn.name = "tunel"; add_child(tn); tn.position = Vector3(0, 0, TUNEL_Z); tn.rotation.y = PI
 
 # Statın birleşik ağından eski kulübe ve tünel kutuları ile kulübe camı çıkarılır (yerlerine yeni modeller gelir)
 const _ESKI := [AABB(Vector3(-17.8, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(6.2, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(-2.0, -0.1, 34.4), Vector3(4.0, 2.9, 5.1))]
@@ -326,7 +327,7 @@ func _bayraklar():
 	for i in Y.size() + 4:
 		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
 		if kose:   # korner direği (30 Ara, Model Üretme saha_korner): bayrak sahanın dışına bakar
-			var kn: Node3D = _I.nesne("korner"); add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)); continue
+			var kn: Node3D = _I.nesne("korner"); kn.name = "korner_%d" % i; add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)); continue
 		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 10; b.mesh = pm
 		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
