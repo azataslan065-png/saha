@@ -83,7 +83,7 @@ func kur(s: String):
 			await _k(60); ana.top.position = Vector3(h * 53.0, 0.6, 0.5); ana.top.son_dokunan = ana.ev[9]; ana._gol_oldu(int(h)); var n := 0
 			while ana.durum != "tekrar" and n < 150: await _k(1); n += 1
 			await _k(20)
-		"kam_kulube", "kam_tunel", "kam_kale", "kam_korner", "kam_hakem_kart", "kam_hakem_penalti", "kam_yan_bayrak", "kam_var":   # 30 Ara: yeni modellere yakın bakış
+		"kam_kulube", "kam_tunel", "kam_kale", "kam_korner", "kam_hakem_kart", "kam_hakem_penalti", "kam_yan_bayrak", "kam_var", "kam_toplayici", "kam_toplayici2", "kam_sedye", "kam_sedye2":   # 30 Ara: yeni modellere yakın bakış
 			await _k(20); var hk = ana.hakem; var bak := Vector3.ZERO; var yer := Vector3.ZERO
 			match s:
 				"kam_kulube": yer = Vector3(-12, 2.6, 31.5); bak = Vector3(-12, 0.9, 38.3)
@@ -96,6 +96,14 @@ func kur(s: String):
 					else: ana._hakem_gosterir(Vector3(10, 0, 5)); await _k(14)
 				"kam_yan_bayrak": var y = ana.yan_hakemler[0]; ana._bayrak_kaldir(-10.0); await _k(16); yer = y.position + Vector3(0, 1.5, -3.6); bak = y.position + Vector3(0, 1.3, 0)
 				"kam_var": ana._var_monitor_kur(); yer = Vector3(2.8, 1.7, 33.0); bak = Vector3(4.5, 1.0, 36.6)
+				"kam_sedye", "kam_sedye2":   # 2: oyuncunun yanında, sedye yerde
+					var sy = ana.saglik; var sk = ana.ev[6]; sk.position.x = 18.0 if s == "kam_sedye" else 9.0; ana._sakatlik_ver(sk); await _k(int(OS.get_environment("SD_K")) if OS.get_environment("SD_K") != "" else (90 if s == "kam_sedye" else 240))
+					var mx: float = sy.orta(); yer = Vector3(mx - 3.5, 1.7, 30.8); bak = Vector3(mx, 0.7, 35.3)
+				"kam_toplayici", "kam_toplayici2":
+					ana.durum = "duran"; ana.toplayici.basla(Vector3(28.5, 0, 34.0), "tac", Vector3(30, 0.4, 35.5), Vector3(1, 0, 2), -1); await _k(8)
+					if s == "kam_toplayici2": ana.toplayici.at(0.9, 0.11); await _k(int(OS.get_environment("TK_K")) if OS.get_environment("TK_K") != "" else 7)
+					var tb = ana.toplayici._L[ana.toplayici.aktif.b].n if not ana.toplayici.aktif.is_empty() else ana.toplayici._L[7].n
+					yer = tb.position + Vector3(-2.6, 1.5, -3.4); bak = tb.position + Vector3(0, 1.0, 0)
 			var c := Camera3D.new(); c.fov = 55.0; ana.add_child(c); c.position = yer; c.look_at(bak); c.make_current(); C.append({"kam": s})
 			for q in 3: await get_tree().process_frame; c.make_current()
 			_gecici = c

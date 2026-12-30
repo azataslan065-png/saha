@@ -110,4 +110,48 @@ func _ready():
 	b("hakemin omzunun üstünden monitör gösterilir", omuz); b("tam ekran tekrar da gösterilir", tekrar); b("monitördeki görüntü pozisyonu izler (kamera kayar)", degisti)
 	b("VAR bitince monitör çizimi kapanır", ana._mon_vp == null or ana._mon_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	b("monitörün ekran parçası bulundu", ana._mon_ekran != null)
+	# top toplayıcılar: yeni modelde, topu göğsünde tutar, iki elle atar; yalnız topu tutan oynar
+	await temiz(); var tl: Array = ana.toplayici._L; var yeni := 0
+	for x in tl: if x.n is Node3D and not (x.n is MeshInstance3D) and x.ap and x.ap.has_animation("h_toplayici_atma"): yeni += 1
+	b("top toplayıcılar yeni modelde", yeni == tl.size() and yeni >= 17, "%d/%d" % [yeni, tl.size()])
+	var oyn := 0
+	for x in tl: if x.ap and x.ap.is_playing(): oyn += 1
+	b("boştaki toplayıcılar hareketsiz bekler", oyn == 0, oyn)
+	ana.durum = "duran"; ana.toplayici.basla(Vector3(20, 0, 34), "tac", Vector3(21, 0.3, 35.5), Vector3(1, 0, 3), -1); await _k(5)
+	var ab: Dictionary = tl[ana.toplayici.aktif.b]
+	b("toplayıcı topu göğsünde tutar", ab.poz == 1 and String(ab.ap.assigned_animation) == "h_toplayici_atma", [ab.poz, ab.ap.assigned_animation])
+	var tp: Vector3 = ana.toplayici._top.position; var yat := Vector2(tp.x - ab.n.position.x, tp.z - ab.n.position.z).length()
+	b("top toplayıcının ellerinde", tp.y > 0.85 and tp.y < 1.35 and yat < 0.6, [tp.y, yat])
+	ana.toplayici.at(0.7, 0.11); for q in 4: await _k(1); ana.toplayici.adim(1.0 / 60.0, null, false)
+	b("toplayıcı topu atar", ab.poz == 2 and ab.ap.is_playing() and String(ab.ap.current_animation) == "h_toplayici_atma", [ab.poz, ab.ap.current_animation])
+	oyn = 0
+	for x in tl: if x.ap and x.ap.is_playing(): oyn += 1
+	b("atarken yalnız o toplayıcı oynar", oyn == 1, oyn)
+	ana.toplayici.sifirla()
+	# sakatlık: oyuncu topallar, sağlık ekibi sedyeyle çizgi boyunca oyuncunun hizasına gelir, oyuncu iyileşince/değişince döner
+	await temiz(); var sy = ana.saglik; b("sağlık ekibi sahnede", sy != null and sy.on != null and sy.sedye != null and sy.faz == "bekle", sy.faz if sy else "yok")
+	var sk = null
+	for o in ana.ev: if o.mevki != "K" and not o.dis and absf(o.position.x - sy.YER.x) > 12.0: sk = o; break
+	ana._sakatlik_ver(sk); await _k(2); b("sakatlıkta sağlık ekibi çağrılır", sy.faz == "git", sy.faz)
+	var yuk := []; var topal := false; var x0: float = sy.orta()
+	for q in 150:
+		await _k(1); if sk.simdiki == "h_topallama": topal = true
+		if q % 30 == 15: yuk.append(sy.sedye.position.y)
+	b("sedye taşınırken elde (yerden yüksek)", yuk.min() > 0.35 and yuk.max() < 1.1, yuk)
+	b("taşıyıcılar sedye taşıma hareketinde", String(sy._ap[0].current_animation) == "h_sedye_tasima" and String(sy._ap[1].current_animation) == "h_sedye_tasima", [sy._ap[0].current_animation, sy._ap[1].current_animation])
+	b("sedye oyuncuya doğru gidiyor", absf(sy.orta() - sy.hedef_x) < absf(x0 - sy.hedef_x) - 3.0, [x0, sy.orta(), sy.hedef_x])
+	b("sağlık ekibi sahaya girmez", absf(sy.on.position.z) > ana.SAHA_Z + 0.5 and absf(sy.arka.position.z) > ana.SAHA_Z + 0.5, sy.on.position.z)
+	sk.hiz = Vector3(1.5, 0, 0); for q in 40: await _k(1); if sk.simdiki == "h_topallama": topal = true
+	b("sakat oyuncu topallar", topal, sk.simdiki)
+	sk.sakat = false; ana._hiz_katlari(); ana.deg_kuyruk = []; await _k(3); b("oyuncu iyileşince ekip yerine döner", sy.faz == "don", sy.faz)
+	sy.sifirla()
+	# berabere maç sonu: oyuncular eşleşip tokalaşır
+	await temiz(); ana.ev[5].position = Vector3(3, 0, 4); ana.dep[5].position = Vector3(6, 0, 5); var tr = ana._toren(); tr.basla("son", func(): pass, 0)
+	var tok := 0; var tok_es := false
+	for q in 420:
+		await _k(1)
+		for o in ana.ev + ana.dep: if an(o) == "h_tokalasma": tok += 1
+		if an(ana.ev[5]) == "h_tokalasma" and an(ana.dep[5]) == "h_tokalasma" and ana.ev[5].position.distance_to(ana.dep[5].position) < 1.3: tok_es = true
+	b("berabere biten maçta tokalaşma", tok > 0, tok); b("eşleşen iki oyuncu yüz yüze tokalaşır", tok_es)
+	if tr.aktif: tr.bitis = Callable(); tr.bitir()
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()

@@ -54,6 +54,11 @@ func basla(tur_: String, bitis_: Callable, kaz := 0):
 			if tur == "son":
 				if kazanan != 0 and o.takim == kazanan: k["kutla"] = true; k["yer"] = Vector3(kutlamaX + randf_range(-3.5, 3.5), 0, randf_range(-9, 9))
 				elif kazanan != 0: k["uzgun"] = true; k["yer"] = o.position * 0.91
+				else:   # 30 Ara: berabere biten maçta iki takımın oyuncuları eşleşip tokalaşır (Model Üretme h_tokalasma), sonra tünele yürür
+					var es = (ana.dep if o.takim == 1 else ana.ev)[(ana.ev if o.takim == 1 else ana.dep).find(o)]
+					if es != null and not es.dis and es.position.distance_to(o.position) < 24.0:
+						var orta: Vector3 = (o.position + es.position) * 0.5; orta.y = 0.0; var yn: Vector3 = (o.position - es.position); yn.y = 0.0
+						k["tok"] = es; k["yer"] = orta + (yn.normalized() if yn.length() > 0.1 else Vector3(-o.takim, 0, 0)) * 0.42
 		K.append(k)
 	ana.top.visible = tur != "devre"
 	var kn := _kamera_hedef(); _kp = kn[0]; _kb = kn[1]
@@ -124,6 +129,12 @@ func adim(dt: float):
 						o.position.y = absf(sin((fazT + k.sn) * 5.0)) * 0.25
 				elif k.has("uzgun"):
 					if _yuru(o, k.yer, 1.4, dt) < 0.5 and o.kilit <= 0.0 and not k.has("hk"): k["hk"] = true; o.tek("Hayal_Kirikligi", 12.0, 0.6)
+				elif k.has("tok") and not k.has("tk"):
+					hepsi = false
+					if _yuru(o, k.yer, 2.2, dt) < 0.15:
+						var es = k.tok; o.rotation.y = lerp_angle(o.rotation.y, atan2(es.position.x - o.position.x, es.position.z - o.position.z), minf(1.0, dt * 8.0))
+						if es.position.distance_to(o.position) < 1.05 or fazT > 6.0: k["tk"] = true; o.tek("h_tokalasma", 1.9)
+				elif k.has("tk") and o.kilit > 0.0: hepsi = false
 				elif not k.bitti:
 					hepsi = false
 					var hz: float = 1.9 if tur == "son" else 3.4

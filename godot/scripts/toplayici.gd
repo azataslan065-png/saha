@@ -7,7 +7,6 @@ const Z := 34.0
 var ana
 var aktif := {}         # {b, t, faz, at, u, son, tur, bas}
 var _L := []            # {n: MeshInstance3D, ry0, poz}
-var _P := []
 var _top: MeshInstance3D
 var _terk: MeshInstance3D
 var _tv := Vector3.ZERO
@@ -15,15 +14,17 @@ var _tt := 9.0
 
 func kur(a, top_mesh: Mesh, top_mat: Material):
 	ana = a
-	for i in 3: _P.append(load("res://assets/toplayici/p%d.res" % i))
 	var Y := []
 	for sz in [-1.0, 1.0]:
 		for x in ([-45.0, -29.0, 29.0, 45.0] if sz > 0 else [-45.0, -23.0, 0.0, 23.0, 45.0]): Y.append(Vector3(x, 0, sz * (Z + 1.75)))
 	for sx in [-1.0, 1.0]:
 		for k in [-1.0, 1.0]: Y.append(Vector3(sx * (X + 2.3), 0, k * (3.66 + 4.3))); Y.append(Vector3(sx * (X + 2.3), 0, k * (Z - 5.0)))
 	for p in Y:
-		var m := MeshInstance3D.new(); m.mesh = _P[0]; m.position = p; m.scale = Vector3.ONE * 0.84; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var ry := atan2(-p.x, 0.0) if absf(p.x) > X else atan2(0.0, -p.z); m.rotation.y = ry; add_child(m); _L.append({"n": m, "ry0": ry, "poz": 0})
+		# 30 Ara: Model Üretme saha_toplayici (topu göğsünde tutar, iki elle atar); hareket yalnız topu tutan oyuncuda oynar, diğerleri duruşta donar
+		var m: Node3D = _INS.insan("toplayici", ["h_toplayici_atma"]); m.position = p
+		for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var ry := atan2(-p.x, 0.0) if absf(p.x) > X else atan2(0.0, -p.z); m.rotation.y = ry; add_child(m)
+		var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); var b := {"n": m, "ry0": ry, "poz": -1, "ap": ap}; _L.append(b); _poz(b, 0)
 	for i in 2:
 		var t := MeshInstance3D.new(); t.mesh = top_mesh; t.material_override = top_mat; t.visible = false; add_child(t)
 		if i == 0: _top = t
@@ -38,7 +39,16 @@ func basla(nokta: Vector3, tur: String, cikis: Vector3, hiz: Vector3, i := -1):
 	_terk.position = Vector3(cikis.x, maxf(R, cikis.y), cikis.z); _tv = Vector3(hiz.x * 0.7, hiz.y * 0.5, hiz.z * 0.7); _tt = 0.0; _terk.visible = true
 	if _tv.length() < 2.0: _tv = (_tv.normalized() if _tv.length() > 0.05 else Vector3(sign(cikis.x) if absf(cikis.x) > X else 0.0, 0, sign(cikis.z) if absf(cikis.z) > Z else 0.0)) * 2.0
 
-func _elde(): var b = _L[aktif.b].n; _top.position = b.position + Vector3(sin(b.rotation.y) * 0.4, 1.13, cos(b.rotation.y) * 0.4)
+const _INS := preload("res://scripts/insan.gd")
+func _elde(): var b = _L[aktif.b].n; _top.position = b.position + Vector3(sin(b.rotation.y) * 0.32, 1.08, cos(b.rotation.y) * 0.32)
+# duruş: 0 bekler, 1 topu göğsünde tutar, 2 atar
+func _poz(b: Dictionary, pz: int):
+	if pz == b.poz: return
+	b.poz = pz; var ap: AnimationPlayer = b.ap; ap.speed_scale = 1.0
+	match pz:
+		0: ap.play("Atak_Bekleme"); ap.seek(0.4, true); ap.pause()
+		1: ap.play("h_toplayici_atma"); ap.seek(0.05, true); ap.pause()
+		2: ap.play("h_toplayici_atma"); ap.seek(0.25, true); ap.speed_scale = 1.6
 
 func at(u: float, h: float):
 	if aktif.is_empty() or aktif.faz != 0: return
@@ -57,7 +67,9 @@ func adim(dt: float, alici, yerel := true):
 		if not aktif.is_empty() and aktif.b == j:
 			hr = atan2(aktif.son.x - b.n.position.x, aktif.son.z - b.n.position.z); pz = 1 if aktif.faz == 0 else (2 if aktif.t - aktif.at < 0.35 else 0)
 		if absf(angle_difference(b.n.rotation.y, hr)) > 0.002: b.n.rotation.y = lerp_angle(b.n.rotation.y, hr, minf(1.0, dt * 6.0))
-		if pz != b.poz: b.poz = pz; b.n.mesh = _P[pz]
+		if pz == 2 and b.poz == 2: pass
+		elif pz == 0 and b.poz == 2 and b.ap.is_playing(): pass   # atış hareketi bitsin
+		else: _poz(b, pz)
 	if aktif.is_empty(): return
 	aktif.t += dt
 	if aktif.faz == 0:

@@ -166,7 +166,7 @@ func _ik_kur():
 static var _temas := {}      # (yeni modelde "y:" önekli) animasyon adı → PackedByteArray (evre başına: 1 = en az bir ayak yerde)
 static var _dogal := {}      # doğal hız (m/sn): yerdeki ayağın gövdeye göre geri kayması
 static var _vurus := {}      # şut/pas hareketinde ayağın topa değdiği an (sn)
-const KOSULAR := ["Kosu", "Top_Surme", "Kosu_Hafif", "Kosu_Hizli", "Depar", "Yuruyus", "Geri", "Yan_Sol", "Yan_Sag"]
+const KOSULAR := ["Kosu", "Top_Surme", "Kosu_Hafif", "Kosu_Hizli", "Depar", "Yuruyus", "Geri", "Yan_Sol", "Yan_Sag", "h_topallama"]
 func _an(ad: String) -> String: return ad if tip < 0 else ("i:" if tip >= INSAN else "y:") + ad
 
 static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D, onek := ""):
@@ -211,6 +211,7 @@ func vurus(ad: String, yedek: String, sure: float, hizi: float):
 # Hıza göre koşu türü: hafif koşu, koşu, depar (yeni model). Tür değişirken adım evresi korunur.
 func _kosu_turu(h: float) -> String:
 	if tip < 0: return "Kosu"
+	if sakat and h < 3.6 and ap.has_animation("h_topallama"): return "h_topallama"   # 30 Ara: sakat oyuncu topallar (Model Üretme)
 	if h < (1.5 if simdiki == "Yuruyus" else 1.2): return "Yuruyus"
 	if h < (3.7 if simdiki == "Kosu_Hafif" else 3.3): return "Kosu_Hafif"
 	return "Kosu_Hizli" if h < (6.1 if simdiki == "Kosu_Hizli" else 5.7) else "Depar"

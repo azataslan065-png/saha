@@ -161,6 +161,7 @@ func _ready():
 	_kaleler()
 	top = Top.new(); top.name = "Top"; add_child(top)
 	toplayici = preload("res://scripts/toplayici.gd").new(); add_child(toplayici); toplayici.kur(self, top.mesh.mesh, top.mesh.material_override)
+	saglik = preload("res://scripts/saglik.gd").new(); add_child(saglik); saglik.kur()
 	top.gol.connect(_gol_oldu)
 	top.direk.connect(_direk)
 	top.out_oldu.connect(_out_oldu)
@@ -593,6 +594,7 @@ func _gol_say(atan: int, son):
 	if stadyum: stadyum.kulube_gol(atan)
 
 var toplayici   # scripts/toplayici.gd
+var saglik      # scripts/saglik.gd (sağlık ekibi, sedye)
 func _out_oldu(p: Vector3, son):
 	var cikis_hiz: Vector3 = top.hiz
 	if durum != "oyun": return
@@ -836,6 +838,7 @@ func _physics_process(dt: float):
 		if get_meta("dyaz") % 1800 == 0: print("DURUM %s sure %.0f devre %d skor %s paused %s" % [durum, sure, devre, skor, get_tree().paused])
 	if not toplayici.aktif.is_empty() and durum != "duran": toplayici.bitir()
 	toplayici.adim(dt, duran_oyuncu)
+	if saglik: saglik.adim(dt)
 	match durum:
 		"gol":
 			durum_sure -= dt
@@ -2104,6 +2107,7 @@ func _mac_sifirla():
 	if _gecis != null: _gecis.iptal()
 	if stadyum: stadyum.gol(false)
 	toplayici.sifirla()
+	if saglik: saglik.sifirla()
 	if _var_yayin != null: _var_yayin.kapat()
 	_tekrar_dugme(false)
 	hud.var_bant = ""
@@ -3772,6 +3776,7 @@ func _sakatlik_ver(p):
 	p.sakat = true; mv.sakat[String(p.ad)] = 1; _hiz_katlari()
 	hud.goster("SAKATLIK", 2.0)
 	_bildir("🩹 %s sakatlandı" % String(p.ad))
+	if saglik: saglik.cagir(p)
 	var t: int = p.takim
 	if deg_hak[t] - deg_kuyruk.filter(func(k): return k.p.takim == t).size() <= 0: return
 	for k in deg_kuyruk:
