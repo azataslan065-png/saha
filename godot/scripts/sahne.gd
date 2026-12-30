@@ -83,8 +83,26 @@ func kur(s: String):
 			await _k(60); ana.top.position = Vector3(h * 53.0, 0.6, 0.5); ana.top.son_dokunan = ana.ev[9]; ana._gol_oldu(int(h)); var n := 0
 			while ana.durum != "tekrar" and n < 150: await _k(1); n += 1
 			await _k(20)
+		"kam_kulube", "kam_tunel", "kam_kale", "kam_korner", "kam_hakem_kart", "kam_hakem_penalti", "kam_yan_bayrak", "kam_var":   # 30 Ara: yeni modellere yakın bakış
+			await _k(20); var hk = ana.hakem; var bak := Vector3.ZERO; var yer := Vector3.ZERO
+			match s:
+				"kam_kulube": yer = Vector3(-12, 2.6, 31.5); bak = Vector3(-12, 0.9, 38.3)
+				"kam_tunel": yer = Vector3(2.5, 2.2, 29.0); bak = Vector3(0, 1.3, 35.5)
+				"kam_kale": yer = Vector3(44.0, 2.4, 6.0); bak = Vector3(52.5, 1.1, 0)
+				"kam_korner": yer = Vector3(49.5, 1.6, 30.5); bak = Vector3(52.4, 0.8, 33.9)
+				"kam_hakem_kart", "kam_hakem_penalti":
+					hk.position = Vector3(5, 0, 5); hk.rotation.y = PI / 2; yer = Vector3(8.6, 1.6, 6.2); bak = Vector3(5, 1.2, 5)
+					if s == "kam_hakem_kart": hk.kart_goster(Color("#f0c14b")); await _k(16)
+					else: ana._hakem_gosterir(Vector3(10, 0, 5)); await _k(14)
+				"kam_yan_bayrak": var y = ana.yan_hakemler[0]; ana._bayrak_kaldir(-10.0); await _k(16); yer = y.position + Vector3(0, 1.5, -3.6); bak = y.position + Vector3(0, 1.3, 0)
+				"kam_var": ana._var_monitor_kur(); yer = Vector3(2.8, 1.7, 33.0); bak = Vector3(4.5, 1.0, 36.6)
+			var c := Camera3D.new(); c.fov = 55.0; ana.add_child(c); c.position = yer; c.look_at(bak); c.make_current(); C.append({"kam": s})
+			for q in 3: await get_tree().process_frame; c.make_current()
+			_gecici = c
 		_: await _k(40)   # mac: açık oyun
+var _gecici: Camera3D
 func cek(s: String):
 	await RenderingServer.frame_post_draw; ana.get_viewport().get_texture().get_image().save_jpg(K + "/" + s + ".jpg", 0.88)
+	if _gecici: _gecici.queue_free(); _gecici = null; ana.kamera.make_current()
 	var hud = ana.hud; C.append({"sahne": s, "kamera": ana._kam_ad(), "durum": ana.durum, "duraklatilmis": get_tree().paused, "mac_ekrani_gorunur": hud.is_visible_in_tree(), "cubuk_takili": hud._joy_id != -1, "kos_basili": hud.kos_basili, "sut_basili": hud.sut_basili, "duran_top": ana.duran_tur if ana.durum in ["duran", "baslama"] else "", "topu_kullanan_kontrolde": ana.kontrol == ana.duran_oyuncu})
 	print("SAHNE ", C[-1])

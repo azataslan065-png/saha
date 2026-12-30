@@ -117,6 +117,7 @@ func _olcum_test():   # yalnız test bayrakları
 
 func _ready():
 	_olcum_test()
+	var _hz := Time.get_ticks_msec(); var _hs: int = preload("res://scripts/insan.gd").futbolcuya(preload("res://scripts/insan.gd").FUTBOLCU); print("HAREKET aktarildi=%d sure=%dms" % [_hs, Time.get_ticks_msec() - _hz])
 	ayarlar = Ayarlar.new(); ayarlar.name = "Ayarlar"; add_child(ayarlar)
 	for a in OS.get_cmdline_user_args():   # test: --ayar=anahtar=değer
 		if a.begins_with("--ayar="):
@@ -357,7 +358,6 @@ func _stat_uygula(tema: String, konuk_ev := false):
 	stadyum.ekran_logo(hizmet, lt[0], lt[1])
 
 func _kaleler():
-	var beyaz := _malzeme(Color(0.97, 0.97, 0.97), 0.35)
 	var ag_sh := Shader.new()
 	ag_sh.code = """shader_type spatial;
 // Kale ağı: alfa kesme (alpha scissor) → ağ deseninde GÖLGE verir. Göz aralığı metre cinsinden sabit (boyut uniform'u).
@@ -379,11 +379,8 @@ void fragment(){
 }"""
 	for sx in [-1.0, 1.0]:
 		var x: float = sx * SAHA_X
-		for sz in [-1.0, 1.0]:
-			var d := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.06; c.bottom_radius = 0.06; c.height = 2.44
-			d.mesh = c; d.material_override = beyaz; d.position = Vector3(x, 1.22, sz * 3.66); add_child(d)
-		var ust := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = 0.06; c2.bottom_radius = 0.06; c2.height = 7.44
-		ust.mesh = c2; ust.material_override = beyaz; ust.position = Vector3(x, 2.44, 0); ust.rotation_degrees = Vector3(90, 0, 0); add_child(ust)
+		# kale direkleri (30 Ara, Model Üretme saha_kale): ön direklerin ortası kale çizgisinde, ağzı sahaya dönük. Topun direk çarpması top.gd'de.
+		var km: Node3D = preload("res://scripts/insan.gd").nesne("kale"); add_child(km); km.position = Vector3(sx * (SAHA_X + 0.865), 0, 0); km.rotation.y = -sx * PI / 2.0
 		# ağ: arka, üst, iki yan
 		var derin := 1.9
 		var parcalar := [
@@ -399,8 +396,6 @@ void fragment(){
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY   # gölgeyi desenli eski ağ verir; görünen ağ yumuşak karışımla çizilir
 			add_child(n)
 			var g := MeshInstance3D.new(); var qg := QuadMesh.new(); qg.size = pc[0]; qg.subdivide_width = 14; qg.subdivide_depth = 8; g.mesh = qg; g.material_override = _ag_mat(pc[0]); g.position = pc[1]; g.rotation_degrees = pc[2]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
-		for sz in [-1.0, 1.0]:   # ağı geren arka direkler
-			_kutu(Vector3(0.05, 2.5, 0.05), Vector3(x + sx * (derin + 0.45), 1.25, sz * 3.66), _malzeme(Color(0.10, 0.11, 0.12), 0.5), true)
 
 func _ag_mat(boyut: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/ag.gdshader"); m.set_shader_parameter("boyut", boyut); return m
@@ -591,7 +586,10 @@ func _gol_say(atan: int, son):
 	elif son != null:
 		_olay("og", son); _s("gol", son, {"kk": true, "fark": (skor[0] - skor[1]) * atan}); ses.anons_olay("og", String(son.ad))
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null
-	if son != null and son.takim == atan: son.tek(["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_2", "Sevinc_3", "Sevinc_1"][randi() % (5 if son.tip >= 0 else 2)], 3.0)
+	if son != null and son.takim == atan:
+		var sv := ["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_2", "Sevinc_3", "Sevinc_1", "h_sevinc_diz", "h_sevinc_ziplama", "h_sevinc_ucak"]   # son üçü 30 Ara (Model Üretme)
+		son.tek(sv[randi() % (sv.size() if son.tip >= 0 else 2)], 3.0)
+	if stadyum: stadyum.kulube_gol(atan)
 
 var toplayici   # scripts/toplayici.gd
 func _out_oldu(p: Vector3, son):
@@ -3901,6 +3899,8 @@ func _hakemleri_kur(sahne: PackedScene):
 
 # resmiHareket: hedefe yaklaşırken yavaşlar; orta hakem hızlıyken koşu yönüne, yavaşken topa bakar; yan hakem yavaşken sahaya dönük yan adım atar
 func _resmi_hareket(r, hedef: Vector3, hiz: float, dt: float, bak: Vector3, yan: bool):
+	if r.kilit > 0.0 and String(r.simdiki).begins_with("h_"):   # kart, penaltı, VAR, bayrak hareketi sürerken durur
+		r.surus(dt, Vector3.ZERO, false); r.isaret_adim(dt); return
 	var d: Vector3 = hedef - r.position; d.y = 0
 	var uz := d.length()
 	var istenen := 0.0
@@ -4012,12 +4012,15 @@ func _hakem_kart(renk: Color):
 func _hakem_gosterir(nokta: Vector3):
 	if hakem == null: return
 	var d: Vector3 = nokta - hakem.position; d.y = 0
+	if d.length() > 0.1 and hakem.tip >= hakem.INSAN: hakem.rotation.y = atan2(d.x, d.z)   # noktaya döner, kolunu uzatır
+	if hakem.hakem_hareket("h_hakem_penalti", 1.6): return
 	hakem.isaret((d.normalized() + Vector3(0, -0.15, 0)).normalized(), Vector3.ZERO, 2.2)
 
 # ofsaytta YALNIZCA o yarıdaki yan hakem bayrağı havaya kaldırır
 func _bayrak_kaldir(x: float):
 	for i in yan_hakemler.size():
-		if (x <= 0.0) if i == 0 else (x >= 0.0): yan_hakemler[i].isaret(Vector3(-0.1, 1.0, 0.15), Vector3.ZERO, 2.6)
+		if (x <= 0.0) if i == 0 else (x >= 0.0):
+			if not yan_hakemler[i].hakem_hareket("h_yardimci_bayrak", 2.6): yan_hakemler[i].isaret(Vector3(-0.1, 1.0, 0.15), Vector3.ZERO, 2.6)
 
 # TAÇ: topun çıktığı yarıdaki yan hakem bayrağı kaldırır, sonra taçı kullanacak takımın hücum yönüne indirir
 func _yan_hakem_tac(x: float, takim: int):
@@ -4122,6 +4125,12 @@ func _var_monitor_kur():
 	if _monitor: _monitor.visible = true; return
 	_monitor = Node3D.new(); add_child(_monitor)
 	_monitor.position = Vector3(4.5, 0, SAHA_Z + 2.6)
+	# 30 Ara: Model Üretme saha_var_monitor (ekranı sahaya dönük); eski kutular yalnız model yüklenemezse
+	var vm: Node3D = preload("res://scripts/insan.gd").nesne("var_monitor")
+	if vm != null:
+		vm.rotation.y = PI; _monitor.add_child(vm)
+		var vy := Label3D.new(); vy.text = "VAR"; vy.font_size = 64; vy.modulate = Color("#c4b5fd"); vy.position = Vector3(0, 1.18, -0.36); vy.rotation.y = PI; vy.outline_size = 0; _monitor.add_child(vy)
+		return
 	var ayak := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(0.08, 1.2, 0.08); ayak.mesh = am; ayak.position.y = 0.6
 	ayak.material_override = _malzeme(Color(0.12, 0.12, 0.14), 0.0, 0.0); _monitor.add_child(ayak)
 	var ek := MeshInstance3D.new(); var em := BoxMesh.new(); em.size = Vector3(0.95, 0.6, 0.07); ek.mesh = em; ek.position.y = 1.45
@@ -4138,11 +4147,12 @@ func _var_adim(dt: float):
 		if not q.dis and not VAR.faz in ["izle", "gecis"]: q.surus(dt, Vector3.ZERO, q == top.sahip)
 	match VAR.faz:
 		"bekle":   # VAR odası inceliyor; hakem kulaklığını dinler
+			if not VAR.has("kul"): VAR["kul"] = hakem.hakem_hareket("h_hakem_kulaklik", 4.0)
 			_resmi_hareket(hakem, hakem.position, 0.0, dt, top.position, false)
 			if VAR.t > 4.2:
 				VAR.faz = "git"; VAR.t = 0.0
 				hud.var_bant = "SAHA KENARI İNCELEMESİ"; hud.var_alt = "Hakem monitöre gidiyor"
-				hakem.isaret(Vector3(0.6, 0.9, 0), Vector3(-0.6, 0.9, 0), 1.0)
+				if not hakem.hakem_hareket("h_hakem_var", 1.6): hakem.isaret(Vector3(0.6, 0.9, 0), Vector3(-0.6, 0.9, 0), 1.0)
 		"git":
 			hakem.hiz_kat = 1.0
 			_resmi_hareket(hakem, mon, 6.5, dt, mon + Vector3(0, 0, 1), false)

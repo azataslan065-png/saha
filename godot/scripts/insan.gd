@@ -14,6 +14,10 @@ const F_INSANA := ["Atak_Bekleme", "Bekleme_Yeni", "Yuruyus", "Kosu", "Kosu_Hafi
 const DONEN := ["Atak_Bekleme", "Bekleme_Yeni", "Yuruyus", "Kosu", "Kosu_Hafif", "Kosu_Hizli", "Depar", "Geri", "Kosu_Geri", "Yan_Sol", "Yan_Sag", "Alkis", "Yorgun",
 	"h_direktor_yonlendirme", "h_hakem_kulaklik", "h_kaleci_penalti", "h_kameraman", "h_kulube_oturma", "h_omuz", "h_sedye_tasima", "h_sevinc_ucak", "h_topallama", "h_yerde_agri"]
 
+# Futbolculara aktarılan Model Üretme hareketleri (açılışta bir kez, ~6 ms/hareket)
+const FUTBOLCU := ["h_asirtma", "h_ayak_blok", "h_ayakta_mudahale", "h_cak", "h_dalis_kafa", "h_dusus_one", "h_fren_donus", "h_gogus_kontrol", "h_kafa_uzaklastirma",
+	"h_kaleci_alcak_sag", "h_kaleci_alcak_sol", "h_kaleci_degaj", "h_kaleci_kapanma", "h_kaleci_penalti", "h_kaleci_yumruk", "h_kulube_oturma", "h_kulube_sevinc", "h_kupa_kaldirma",
+	"h_makas", "h_omuz", "h_roulette", "h_rovesata", "h_sevinc_diz", "h_sevinc_ucak", "h_sevinc_ziplama", "h_tokalasma", "h_topallama", "h_topuk_cekme", "h_topuk_pas", "h_vole", "h_yerde_agri"]
 static var _iskelet := {}   # anahtar → {ad: PackedStringArray, ebe: PackedInt32Array, rest: Array, bag: Dictionary}
 static var _kaynak := {}    # h_ad → {anim, isk}
 static var _f := {}         # futbolcu iskeleti ve kütüphanesi

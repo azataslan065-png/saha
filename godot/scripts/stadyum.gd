@@ -28,8 +28,9 @@ func _ready():
 	atlas_vp = SubViewport.new(); atlas_vp.size = Vector2i(2048, 288); atlas_vp.disable_3d = true; atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(atlas_vp)
 	ekran_vp = SubViewport.new(); ekran_vp.size = Vector2i(512, 320); ekran_vp.disable_3d = true; ekran_vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(ekran_vp)
 	_ekran_kur(); _bayraklar(); kur("notr")
-	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, 2.42, 34.42); ty.rotation.y = PI; add_child(ty)
-	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, 2.42, 34.45); tz.rotation.y = PI; add_child(tz)
+	_yapilar()
+	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, TUNEL_YAZI.y, TUNEL_YAZI.z - 0.03); ty.rotation.y = PI; add_child(ty)
+	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, TUNEL_YAZI.y, TUNEL_YAZI.z); tz.rotation.y = PI; add_child(tz)
 
 # YEDEK KULÜBESİ: iki kulübede oturan yedekler + teknik ekip (saha.html KULUBE). Duruş bir kez verilir, hareket etmez; düşük kalitede çizilmez.
 const _FUT := preload("res://scripts/oyuncu.gd")
@@ -37,23 +38,65 @@ var _oturan := []
 func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 	for o in _oturan: o.queue_free()
 	_oturan = []
+	_I.futbolcuya(["h_kulube_oturma", "h_kulube_sevinc"])
 	for t in [1, -1]:
-		var n: int = mini(int(sayilar.get(t, 5)), 7)
-		for i in n + 2:
-			var ekip := i == 0 or i == n + 1; var tp := (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m)
-			m.position = Vector3(-t * 12.0 + (i - (n + 1) / 2.0) * 1.05, -0.42, 38.6); m.rotation.y = PI
+		var n: int = mini(int(sayilar.get(t, 5)), 7); var kx: float = -t * KULUBE_X
+		for i in n:   # yedekler kulübenin ortasındaki koltuklarda
+			var tp: int = (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m)
+			var k: int = i - n / 2 + 4; m.position = Vector3(kx + (k - 4) * KOLTUK, 0, KULUBE_Z + 0.25); m.rotation.y = PI
 			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if String(mi.name) == "Forma":
-					var fm: ShaderMaterial = _FUT.forma_malzeme(tp); var kf: ShaderMaterial = renkler[t]["Forma"]; var koyu := Color(0.05, 0.06, 0.08)
-					fm.set_shader_parameter("renk_a", koyu if ekip else kf.get_shader_parameter("renk_a")); fm.set_shader_parameter("renk_b", koyu if ekip else kf.get_shader_parameter("renk_b")); fm.set_shader_parameter("desen", 0 if ekip else kf.get_shader_parameter("desen"))
-					fm.set_shader_parameter("sort_renk", koyu if ekip else renkler[t]["Sort"].albedo_color); fm.set_shader_parameter("tozluk_renk", koyu if ekip else renkler[t]["Tozluk"].albedo_color); mi.set_surface_override_material(0, fm)
-			var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); ap.play("Atak_Bekleme"); ap.seek(0.0, true); ap.stop(true)
-			var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]
-			for k in ["Left", "Right"]:
-				_kemik_don(sk, k + "UpLeg", Vector3.RIGHT, -1.45); _kemik_don(sk, k + "Leg", Vector3.RIGHT, 1.45)
-				_kemik_don(sk, k + "Arm", Vector3.RIGHT, -0.45); _kemik_don(sk, k + "ForeArm", Vector3.RIGHT, -0.5)
+					var fm: ShaderMaterial = _FUT.forma_malzeme(tp); var kf: ShaderMaterial = renkler[t]["Forma"]
+					fm.set_shader_parameter("renk_a", kf.get_shader_parameter("renk_a")); fm.set_shader_parameter("renk_b", kf.get_shader_parameter("renk_b")); fm.set_shader_parameter("desen", kf.get_shader_parameter("desen"))
+					fm.set_shader_parameter("sort_renk", renkler[t]["Sort"].albedo_color); fm.set_shader_parameter("tozluk_renk", renkler[t]["Tozluk"].albedo_color); mi.set_surface_override_material(0, fm)
+			var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false); ap.play("h_kulube_oturma"); ap.seek(randf() * 3.5, true); ap.speed_scale = randf_range(0.85, 1.1)
+		# teknik ekip: direktör çizgide ayakta yönlendirir, yardımcı en uçtaki koltukta
+		var d: Node3D = _I.insan("direktor", ["h_direktor_yonlendirme", "h_direktor_kizma", "h_kulube_sevinc"]); add_child(d); _oturan.append(d)
+		d.position = Vector3(kx + t * 5.2, 0, KULUBE_Z - 2.6); d.rotation.y = PI + t * 0.35
+		var dap: AnimationPlayer = d.find_child("AnimationPlayer", true, false); dap.play("h_direktor_yonlendirme"); dap.seek(randf() * 3.0, true)
+		var y: Node3D = _I.insan("yardimci", ["h_kulube_oturma", "h_kulube_sevinc"]); add_child(y); _oturan.append(y)
+		y.position = Vector3(kx - t * 4 * KOLTUK, 0, KULUBE_Z + 0.25); y.rotation.y = PI
+		var yap: AnimationPlayer = y.find_child("AnimationPlayer", true, false); yap.play("h_kulube_oturma"); yap.seek(randf() * 3.0, true)
+		_ekip[t] = d
+
+# Gol olunca kulübe sevinci: o takımın direktörü ve yedekleri; yiyen takımın direktörü kızar
+var _ekip := {}
+func kulube_gol(atan: int):
+	for o in _oturan:
+		var ap: AnimationPlayer = o.find_child("AnimationPlayer", true, false); if ap == null: continue
+		var t: int = 1 if o.position.x < 0.0 else -1
+		if t == atan and ap.has_animation("h_kulube_sevinc"):
+			var ad := String(ap.current_animation); ap.play("h_kulube_sevinc", 0.15); ap.queue(ad if ad != "" else "h_kulube_oturma")
+		elif o == _ekip.get(-atan) and ap.has_animation("h_direktor_kizma"): ap.play("h_direktor_kizma", 0.15); ap.queue("h_direktor_yonlendirme")
+
+# YENİ YAPILAR (30 Ara, Model Üretme): yedek kulübeleri, oyuncu tüneli, kenar VAR monitörü. Statın eski düz kutuları ayıklanır.
+const _I := preload("res://scripts/insan.gd")
+const KULUBE_X := 12.0; const KULUBE_Z := 38.3; const KOLTUK := 0.86
+const TUNEL_Z := 37.6; const TUNEL_YAZI := Vector3(0, 2.72, 34.52)
+func _yapilar():
+	for t in [1, -1]:
+		var k := _I.nesne("kulube"); add_child(k); k.position = Vector3(-t * KULUBE_X, 0, KULUBE_Z); k.rotation.y = PI
+	var tn := _I.nesne("tunel"); add_child(tn); tn.position = Vector3(0, 0, TUNEL_Z); tn.rotation.y = PI
+
+# Statın birleşik ağından eski kulübe ve tünel kutuları ile kulübe camı çıkarılır (yerlerine yeni modeller gelir)
+const _ESKI := [AABB(Vector3(-17.8, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(6.2, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(-2.0, -0.1, 34.4), Vector3(4.0, 2.9, 5.1))]
+static func _kutulari_ayikla(am: ArrayMesh) -> ArrayMesh:
+	var y := ArrayMesh.new()
+	for i in am.get_surface_count():
+		var ad := am.surface_get_name(i); if ad == "cam": continue
+		var A := am.surface_get_arrays(i)
+		if ad == "duz":
+			var P: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var J := PackedInt32Array()
+			for t in range(0, I.size(), 3):
+				var sil := false
+				for b: AABB in _ESKI:
+					if b.has_point(P[I[t]]) and b.has_point(P[I[t + 1]]) and b.has_point(P[I[t + 2]]) and maxf(P[I[t]].y, maxf(P[I[t + 1]].y, P[I[t + 2]].y)) > 0.04: sil = true; break
+				if not sil: J.append(I[t]); J.append(I[t + 1]); J.append(I[t + 2])
+			A[Mesh.ARRAY_INDEX] = J
+		y.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); y.surface_set_name(y.get_surface_count() - 1, ad)
+	return y
 
 # Kemiği iskelet uzayında verilen eksende döndürür
 static func _kemik_don(sk: Skeleton3D, ad: String, eksen: Vector3, aci: float):
@@ -87,7 +130,7 @@ func kur(ad: String):
 	if not TEMALAR.has(ad): ad = "notr"
 	if ad == tema: return
 	tema = ad; tribun_mat = []; led_mat = []
-	var am: ArrayMesh = load("res://assets/stad/%s.res" % ad); ag.mesh = am
+	var am: ArrayMesh = _kutulari_ayikla(load("res://assets/stad/%s.res" % ad)); ag.mesh = am
 	for i in am.get_surface_count():
 		var k := am.surface_get_name(i); var m: Material
 		if k.begins_with("tribun"):
@@ -282,6 +325,8 @@ func _bayraklar():
 	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))   # yalnız karşı tribün: bu yanda kameranın önünü kapatır
 	for i in Y.size() + 4:
 		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
+		if kose:   # korner direği (30 Ara, Model Üretme saha_korner): bayrak sahanın dışına bakar
+			var kn: Node3D = _I.nesne("korner"); add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)); continue
 		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 10; b.mesh = pm
 		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

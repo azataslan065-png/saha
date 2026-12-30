@@ -64,6 +64,10 @@ var ik: TwoBoneIK3D
 # ── GÖRÜNÜM ── yeni futbolcular (Model Üretme: assets/futbolcu/f0..f7, araclar/futbolcu_yap.gd) ve eski SAHA modeli (-1; yöneticinin
 # özel görünümü o modelin ağına göre hesaplanır). İki modelin kemik ve hareket adları aynıdır.
 const YENI := 8
+# Hakem ve yan hakemler (30 Ara): Model Üretme saha_hakem modeli; futbolcu koşuları ona aktarılır, kart/penaltı/VAR/bayrak hareketleri kendi dosyalarından
+const INSAN := 100
+const HAKEM_H := ["h_hakem_kart", "h_hakem_penalti", "h_hakem_var", "h_hakem_avantaj", "h_hakem_kulaklik", "h_yardimci_bayrak"]
+const _INS := preload("res://scripts/insan.gd")
 var tip := -2
 var _eski_sahne: PackedScene
 var _renkler := {}
@@ -72,7 +76,7 @@ static func tip_sec(kimlik: String, kaleci: bool) -> int: return 7 if kaleci els
 
 func kur(sahne: PackedScene, renkler: Dictionary):
 	_eski_sahne = sahne; _renkler = renkler; tip = -2
-	model_sec(7 if mevki == "K" else ((no * 3 + (0 if takim > 0 else 2)) % 7 if mevki != "H" else 5))
+	model_sec(7 if mevki == "K" else ((no * 3 + (0 if takim > 0 else 2)) % 7 if mevki != "H" else INSAN))
 
 # Oyuncunun modeli: aynıysa dokunulmaz, değilse yerinde değişir (hareket kaldığı yerden sürer)
 func model_sec(t: int):
@@ -83,7 +87,7 @@ func model_sec(t: int):
 		for ad in ["HedefSol", "HedefSag", "KutupSol", "KutupSag"]: if has_node(ad): var h := get_node(ad); remove_child(h); h.queue_free()
 		remove_child(model); model.queue_free()
 	_bant = null; _kol = null; _bayrak = null; _kart = null; adim = null; ik = null; _forma = null
-	_model_kur(_eski_sahne if t < 0 else load("res://assets/futbolcu/f%d.scn" % t), _renkler)
+	_model_kur(_eski_sahne if t < 0 else (null if t >= INSAN else load("res://assets/futbolcu/f%d.scn" % t)), _renkler)
 	if a != "" and ap.has_animation(a): oynat(a, 0.0)
 	if tb: kaptan_bant(true)
 	if by: bayrak_tak()
@@ -118,7 +122,7 @@ static func forma_malzeme(t: int) -> ShaderMaterial:
 	m.set_shader_parameter("kumas", load("res://assets/goruntu/kumas.png")); m.set_shader_parameter("doku", load("res://assets/futbolcu/forma%s.png" % k)); m.set_shader_parameter("kabarti", load("res://assets/futbolcu/forma_n%s.png" % k)); m.set_shader_parameter("rakam", preload("res://assets/futbolcu/rakam.png")); return m
 
 func _model_kur(sahne: PackedScene, renkler: Dictionary):
-	model = sahne.instantiate()
+	model = _INS.insan("hakem", HAKEM_H) if tip >= INSAN else sahne.instantiate()
 	add_child(model)
 	for b in model.find_children("*", "BoneAttachment3D", true, false):
 		b.queue_free()
@@ -134,7 +138,7 @@ func _model_kur(sahne: PackedScene, renkler: Dictionary):
 			mi.set_surface_override_material(0, renkler[ad])
 	forma_tazele()
 	_ik_kur()
-	if not _temas.has(_an("Kosu")): temas_olc(ap, model.find_children("*", "Skeleton3D", true, false)[0], "" if tip < 0 else "y:")
+	if not _temas.has(_an("Kosu")): temas_olc(ap, model.find_children("*", "Skeleton3D", true, false)[0], "" if tip < 0 else ("i:" if tip >= INSAN else "y:"))
 	oynat("Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme")
 
 func _ik_kur():
@@ -163,7 +167,7 @@ static var _temas := {}      # (yeni modelde "y:" önekli) animasyon adı → Pa
 static var _dogal := {}      # doğal hız (m/sn): yerdeki ayağın gövdeye göre geri kayması
 static var _vurus := {}      # şut/pas hareketinde ayağın topa değdiği an (sn)
 const KOSULAR := ["Kosu", "Top_Surme", "Kosu_Hafif", "Kosu_Hizli", "Depar", "Yuruyus", "Geri", "Yan_Sol", "Yan_Sag"]
-func _an(ad: String) -> String: return ad if tip < 0 else "y:" + ad
+func _an(ad: String) -> String: return ad if tip < 0 else ("i:" if tip >= INSAN else "y:") + ad
 
 static func temas_olc(ap: AnimationPlayer, sk: Skeleton3D, onek := ""):
 	var ayak := [sk.find_bone("LeftToeBase"), sk.find_bone("RightToeBase")]
@@ -270,7 +274,7 @@ func ileri() -> Vector3:
 
 # Hız yalnız speed_scale ile verilir (play()'in özel hız parametresi 1): ikisi birden verilince tempo hızın karesi oluyordu.
 func oynat(ad: String, karisim := 0.18, hizi := 1.0):
-	if ap == null: return
+	if ap == null or not ap.has_animation(ad): return
 	if simdiki != ad:
 		_an_t = 0.0; _an_h = hiz.length()
 		ap.play(ad, karisim, 1.0)
@@ -280,6 +284,7 @@ func oynat(ad: String, karisim := 0.18, hizi := 1.0):
 static var yay := Callable()   # çevrimiçi maçı yöneten: tek seferlik hareket ve hakem işaretleri konuğa gider
 func tek(ad: String, sure: float, hizi := 1.0):
 	if ap == null: return
+	if not ap.has_animation(ad): ad = "Kaleci_Bekleme" if mevki == "K" else "Atak_Bekleme"
 	if yay.is_valid(): yay.call(self, "tek", {"a": ad, "sn": snappedf(sure, 0.01), "h": snappedf(hizi, 0.01)})
 	ap.play(ad, 0.1, 1.0)
 	ap.speed_scale = hizi
@@ -415,6 +420,9 @@ func isaret(sag: Vector3, sol := Vector3.ZERO, sure := 2.0, yayma := true):
 	if _kart: _kart.remove_meta("goster")
 
 func isaret_adim(dt: float):
+	if _kart_t >= 0.0:
+		_kart_t += dt; _kart.visible = _kart_t > 0.35 and _kart_t < 1.55 and simdiki == "h_hakem_kart"
+		if _kart_t > 1.8: _kart_t = -1.0; _kart.visible = false
 	if _kol == null: return
 	_isaret_sure -= dt
 	var hedef := 1.0 if _isaret_sure > 0.0 else 0.0
@@ -450,8 +458,16 @@ func kart_goster(renk: Color, sure := 1.8):
 		_kart = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.09, 0.13, 0.006); _kart.mesh = bm
 		_kart.material_override = StandardMaterial3D.new(); _kart.position = Vector3(0, 0.12, 0.03); ba.add_child(_kart)
 	(_kart.material_override as StandardMaterial3D).albedo_color = renk
+	if tip >= INSAN and ap.has_animation("h_hakem_kart"):   # cebinden çıkarıp kaldırır (0,35-1,55 sn arası elde)
+		tek("h_hakem_kart", 1.8); _kart_t = 0.0; _kart.visible = false; return
 	isaret(Vector3(0.15, 1.0, 0.1), Vector3.ZERO, sure, false)
 	_kart.set_meta("goster", true); _kart.visible = false
+
+var _kart_t := -1.0
+# Hakemin kendi hareketi (penaltı, VAR, avantaj, kulaklık, yan hakem bayrağı); eski modelde kol işaretine düşer
+func hakem_hareket(ad: String, sure: float) -> bool:
+	if tip >= INSAN and ap and ap.has_animation(ad): tek(ad, sure); return true
+	return false
 
 # Tekrar (VAR / gol tekrarı): kayıttan konum + hıza uygun koşu/bekleme animasyonu; yavaş çekimde tempo da yavaşlar
 func tekrar_poz(p: Vector3, ry: float, h: float, yavas: float):
