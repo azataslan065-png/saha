@@ -60,6 +60,63 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 		y.position = Vector3(kx - t * 4 * KOLTUK, KULUBE_ZEMIN, KULUBE_Z + 0.25); y.rotation.y = PI
 		var yap: AnimationPlayer = y.find_child("AnimationPlayer", true, false); yap.play("h_kulube_oturma"); yap.seek(randf() * 3.0, true)
 		_ekip[t] = d
+		var su := _I.nesne("su_seti"); add_child(su); _oturan.append(su); su.position = Vector3(kx + t * 6.6, 0, KULUBE_Z - 0.7); su.rotation.y = PI   # kulübenin dış ucunda su şişeleri
+	_cevre()
+
+# SAHA ÇEVRESİ (30 Ara, Model Üretme): karşı çizgide yayın kameramanları, kale arkalarında foto muhabirleri, köşelerde güvenlik,
+# tünelin yanında dördüncü hakem (değişiklikte tabelayı kaldırır). Kameramanlar oynar; ötekiler duruşta donar (telefonu yormasın).
+const KAMERAMAN := [Vector3(-16, 0, -36.0), Vector3(16, 0, -36.0)]
+const FOTO := [Vector3(-55.1, 0, 12.5), Vector3(-55.1, 0, -17.5), Vector3(55.1, 0, -12.5), Vector3(55.1, 0, 17.5)]
+const GUVENLIK := [Vector3(-48, 0, 36.1), Vector3(48, 0, 36.1), Vector3(-48, 0, -36.1), Vector3(48, 0, -36.1)]
+const DORDUNCU := Vector3(-4.3, 0, 35.0)
+var dorduncu: Node3D
+var _tabela: Node3D
+var _tabela_yazi: Label3D
+var _tabela_yazi2: Label3D
+var _tabela_t := 0.0
+var _tabela_an := -1.0
+var _d_sk: Skeleton3D
+var _d_el := -1
+static func _don(n: Node3D, ad: String, t: float):
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false)
+	if ap and ap.has_animation(ad): ap.play(ad); ap.seek(t, true); ap.pause()
+func _cevre():
+	for p in KAMERAMAN:
+		var k := _I.insan("kameraman", ["h_kameraman"]); add_child(k); _oturan.append(k); k.name = "kameraman_%d" % _oturan.size(); k.position = p; k.rotation.y = 0.0
+		_don(k, "Atak_Bekleme", 0.2); var kap: AnimationPlayer = k.find_child("AnimationPlayer", true, false); kap.play("h_kameraman"); kap.seek(randf() * 4.0, true)
+		var c := _I.nesne("kamera"); add_child(c); _oturan.append(c); c.position = p + Vector3(0, 0, 0.75); c.rotation.y = 0.0
+	for i in FOTO.size():
+		# foto muhabiri iskeletsiz, duruşu modelin içinde
+		var f: Node3D = (load(_I.I_YOL % "fotografci") as PackedScene).instantiate(); add_child(f); _oturan.append(f); f.name = "fotografci_%d" % i; f.position = FOTO[i]; f.rotation.y = -signf(FOTO[i].x) * PI / 2.0; _don(f, "", 0.0)
+	for i in GUVENLIK.size():
+		var g := _I.insan("guvenlik", []); add_child(g); _oturan.append(g); g.name = "guvenlik_%d" % i; g.position = GUVENLIK[i]; g.rotation.y = 0.0 if GUVENLIK[i].z > 0.0 else PI; _don(g, "Atak_Bekleme", 0.3 + i * 0.5)
+	dorduncu = _I.insan("hakem", ["h_hakem_kart"]); add_child(dorduncu); _oturan.append(dorduncu); dorduncu.name = "dorduncu_hakem"; dorduncu.position = DORDUNCU; dorduncu.rotation.y = PI; _don(dorduncu, "Atak_Bekleme", 0.9)
+	_d_sk = dorduncu.find_children("*", "Skeleton3D", true, false)[0]; _d_el = _d_sk.find_bone("RightHand")
+	_tabela = _I.nesne("tabela"); add_child(_tabela); _oturan.append(_tabela); _tabela.visible = false   # elin üstünde, yüzü sahaya dönük (her kare elden konumlanır)
+	_tabela_yazi = Label3D.new(); _tabela_yazi.font_size = 64; _tabela_yazi.pixel_size = 0.0028; _tabela_yazi.modulate = Color("#ff3b2f"); _tabela_yazi.outline_size = 0
+	_tabela_yazi.position = Vector3(-0.13, 0.22, 0.03); _tabela_yazi.double_sided = true; _tabela.add_child(_tabela_yazi)
+	_tabela_yazi2 = _tabela_yazi.duplicate(); _tabela_yazi2.modulate = Color("#35e06a"); _tabela_yazi2.position.x = 0.13; _tabela.add_child(_tabela_yazi2)   # çıkan kırmızı, giren yeşil
+	_tabela_t = 0.0
+
+# Oyuncu değişikliği: dördüncü hakem tabelayı kaldırır (çıkan kırmızı, giren yeşil numara), 3,5 sn
+func tabela_goster(cikan_no: String, giren_no: String):
+	if dorduncu == null or not is_instance_valid(dorduncu): return
+	_tabela_yazi.text = cikan_no; _tabela_yazi2.text = giren_no; _tabela.visible = true; _tabela_t = 3.5
+	var ap: AnimationPlayer = dorduncu.find_child("AnimationPlayer", true, false); ap.play("h_hakem_kart")
+	if _tabela_an < 0.0:   # kart hareketinde elin en yüksek olduğu an (bir kez ölçülür)
+		var sk: Skeleton3D = dorduncu.find_children("*", "Skeleton3D", true, false)[0]; var el := sk.find_bone("RightHand"); var en := -1.0
+		for k in int(ap.current_animation_length / 0.05):
+			ap.seek(k * 0.05, true); sk.force_update_all_bone_transforms(); var y := sk.get_bone_global_pose(el).origin.y
+			if y > en: en = y; _tabela_an = k * 0.05
+	ap.seek(_tabela_an, true); ap.pause()
+func cevre_adim(dt: float):
+	if _tabela_t <= 0.0: return
+	_tabela_t -= dt
+	if _d_sk and _d_el >= 0:
+		var el: Vector3 = (_d_sk.global_transform * _d_sk.get_bone_global_pose(_d_el)).origin
+		_tabela.global_transform = Transform3D(Basis(Vector3.UP, PI if dorduncu.global_position.z > 0.0 else 0.0), el + Vector3(0, 0.02, 0))
+	if _tabela_t <= 0.0: _tabela.visible = false; _don(dorduncu, "Atak_Bekleme", 0.9)
 
 # Gol olunca kulübe sevinci: o takımın direktörü ve yedekleri; yiyen takımın direktörü kızar
 var _ekip := {}
@@ -168,7 +225,7 @@ var _fig_mat: ShaderMaterial
 # Grafik kalitesi: düşükte taraftar figürleri ve kulübe yok (yalnız tribün dokusu); ortada uzak dilimlerde seyrek
 func kalite(q: String):
 	var ac := q != "dusuk"; canli_yayin = ac
-	for o in _oturan: o.visible = ac
+	for o in _oturan: o.visible = ac and (o != _tabela or _tabela_t > 0.0)
 	if ac != figur_acik: figur_acik = ac; if ag and ag.mesh: _figurler(ag.mesh); renk(_r[0], _r[1], _r[2], _r[3])
 	for f in _fig: f.multimesh.visible_instance_count = -1 if q in ["yuksek", "ultra"] else int(f.multimesh.instance_count * 0.8)
 
@@ -374,6 +431,7 @@ func _led_adim(dt: float):
 		if yeni: atlas_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _process(dt):
+	cevre_adim(dt)
 	if not led_dur: _led_adim(dt)
 	_yayin_adim()
 	if _cosku_t > 0.0:

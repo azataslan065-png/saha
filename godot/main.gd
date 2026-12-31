@@ -2779,6 +2779,7 @@ func _degisim_uygula():
 		var p = k.p; var y: Dictionary = k.yedek
 		if p.dis or deg_hak[p.takim] <= 0: continue
 		var cikan: String = p.ad
+		if stadyum and stadyum.has_method("tabela_goster"): stadyum.tabela_goster(String(p.forma_no), String(y.get("no", "")))   # 30 Ara: dördüncü hakem tabelayı kaldırır
 		cikanlar[p.takim].append({"ad": cikan, "no": p.forma_no, "id": p.havuz_id, "kond": p.kond})
 		p.ad = String(y.get("ad", "")); p.forma_no = String(y.get("no", "")); p.havuz_id = String(y.get("id", "")); p.sari = 0
 		var ti: int = (ev if p.takim == 1 else dep).find(p)

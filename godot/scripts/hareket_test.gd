@@ -73,13 +73,15 @@ func _ready():
 	# 9) kulübe: yedekler oturur, direktör yönlendirir, golde kalkarlar
 	var otur := 0; var dir := 0
 	for o in st._oturan:
-		var a := String((o.find_child("AnimationPlayer", true, false) as AnimationPlayer).current_animation)
+		var apo: AnimationPlayer = o.find_child("AnimationPlayer", true, false)
+		if apo == null: continue
+		var a := String(apo.current_animation)
 		if a == "h_kulube_oturma": otur += 1
 		if a == "h_direktor_yonlendirme": dir += 1
 	b("kulübede oturanlar", otur >= 4, otur); b("iki direktör yönlendirir", dir == 2, dir)
 	# 30 Ara (AZAT buldu): oturanların ayakları kulübenin yükseltilmiş zeminine gömülüyordu. Ayaklar zemin (0,13 m) üstünde, kalça koltukta (0,53 m) olmalı.
 	for o in st._oturan:
-		var ap2: AnimationPlayer = o.find_child("AnimationPlayer", true, false); if String(ap2.current_animation) != "h_kulube_oturma": continue
+		var ap2: AnimationPlayer = o.find_child("AnimationPlayer", true, false); if ap2 == null or String(ap2.current_animation) != "h_kulube_oturma": continue
 		var sk2: Skeleton3D = o.find_children("*", "Skeleton3D", true, false)[0]; var en_alt := 9.0
 		for t in 8:
 			ap2.seek(t * 0.5, true); sk2.force_update_all_bone_transforms()
@@ -87,7 +89,7 @@ func _ready():
 		var kal: float = (sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("Hips"))).origin.y
 		b("kulübede ayak zemine gömülmez", en_alt > st.KULUBE_ZEMIN - 0.015, "ayak=%.3f zemin=%.3f" % [en_alt, st.KULUBE_ZEMIN]); b("kulübede kalça koltukta", kal > 0.57 and kal < 0.78, "kalca=%.3f" % kal)
 	st.kulube_gol(1); await _k(3); var sev := 0
-	for o in st._oturan: if String((o.find_child("AnimationPlayer", true, false) as AnimationPlayer).current_animation) == "h_kulube_sevinc": sev += 1
+	for o in st._oturan: if o.find_child("AnimationPlayer", true, false) and String((o.find_child("AnimationPlayer", true, false) as AnimationPlayer).current_animation) == "h_kulube_sevinc": sev += 1
 	b("golde kulübe sevinci", sev >= 3, sev)
 	# 10) yorgun duruş
 	var yo = ana.ev[5]; var kd: float = yo.kond; yo.kond = 30.0; b("yorgun duruş", yo.bekle_ad() == "Yorgun", yo.bekle_ad()); yo.kond = kd
@@ -154,4 +156,20 @@ func _ready():
 		if an(ana.ev[5]) == "h_tokalasma" and an(ana.dep[5]) == "h_tokalasma" and ana.ev[5].position.distance_to(ana.dep[5].position) < 1.3: tok_es = true
 	b("berabere biten maçta tokalaşma", tok > 0, tok); b("eşleşen iki oyuncu yüz yüze tokalaşır", tok_es)
 	if tr.aktif: tr.bitis = Callable(); tr.bitir()
+	# saha çevresi: kameramanlar, foto muhabirleri, güvenlik, su setleri, dördüncü hakem ve değişiklik tabelası
+	await temiz(); var cv := {}
+	for n in ana.stadyum.get_children(): for kc in ["kameraman_", "fotografci_", "guvenlik_", "dorduncu_hakem"]: if String(n.name).begins_with(kc): cv[kc] = cv.get(kc, []) + [n]
+	b("iki kameraman", cv.get("kameraman_", []).size() == 2, cv.keys()); b("dört foto muhabiri", cv.get("fotografci_", []).size() == 4); b("dört güvenlik", cv.get("guvenlik_", []).size() == 4)
+	var kam_oyn := true
+	for km in cv.get("kameraman_", []): var kap: AnimationPlayer = km.find_child("AnimationPlayer", true, false); if not (kap.is_playing() and String(kap.current_animation) == "h_kameraman"): kam_oyn = false
+	b("kameramanlar çekim hareketinde", kam_oyn)
+	var icerde := []
+	for kc in cv.keys(): for n in cv[kc]: if absf(n.position.x) < ana.SAHA_X + 0.8 and absf(n.position.z) < ana.SAHA_Z + 0.8: icerde.append(String(n.name))
+	b("saha çevresindekiler sahanın dışında", icerde.is_empty(), icerde)
+	var stc = ana.stadyum; b("dördüncü hakem ve tabela", stc.dorduncu != null and stc._tabela != null and not stc._tabela.visible, [stc.dorduncu, stc._tabela, stc._tabela.visible if stc._tabela else null, stc._tabela_t])
+	var dp = ana.ev[9]; var eski_no: String = String(dp.forma_no); ana.durum = "duran"; var e: String = ana.degisim_iste(dp, 0); await _k(3)
+	b("değişiklikte tabela kalkar", e == "" and stc._tabela.visible and stc._tabela_yazi.text == eski_no and stc._tabela_yazi2.text != "", [e, stc._tabela_yazi.text, eski_no])
+	var el_y: float = stc._tabela.global_position.y; b("tabela elde, baş hizasında", el_y > 1.5 and el_y < 2.6, el_y)
+	for q in 260: await _k(1)
+	b("tabela 3,5 sn sonra iner", not stc._tabela.visible)
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()
