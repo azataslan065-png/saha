@@ -544,6 +544,7 @@ func sur(p, dt: float):
 		if p.kos or Vector2(p.hiz.x, p.hiz.z).length() > 7.6: k *= 1.15
 		if randf() > clampf(0.52 * en.nKap / maxf(0.6, p.nSur) * (1.0 + tasima(p) * 0.6) * k, 0.1, 0.88):
 			en.vurus_bekle = 0.4
+			if p.kilit <= 0.0 and p.tip >= 0 and p.ap and p.ap.has_animation("h_omuz"): p.tek("h_omuz", 0.45, 1.4)   # 30 Ara: kapmaya gelen rakibe omuz verip topu korur (Model Üretme)
 			if p == m.kontrol and not m.demo: m.hud.goster("Çalım", 0.6)
 			m._s("calim", p); return
 		m._ist["kapma"] += 1; m._s("kapma", en); m._oyist(en, "kap"); m.ses.vurus(0.2)

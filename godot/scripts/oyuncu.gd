@@ -219,6 +219,8 @@ func _kosu_turu(h: float) -> String:
 # TOPA BAKARAK HAREKET (yalnız görüntü): topu olmayan oyuncu yavaşken yüzünü topa döner; gövde yan ya da geri adım atar.
 # Oyuncunun kendi yönü (rotation.y) değişmez, bu yüzden oyun kuralları etkilenmez.
 static var top_yeri := Vector3.INF
+static var penalti_bekle = null
+var _fren_cd := 0.0   # penaltı vurulacakken kalesini bekleyen kaleci (main her kare yazar)
 func _bakis(h: float, toplu: bool, dt: float) -> String:
 	var tur := ""; var hedef := 0.0
 	if tip >= 0 and not toplu and not kos and not insan and mevki != "H" and not serbest and h > 0.6 and h < (3.0 if simdiki.begins_with("Yan") or simdiki == "Geri" else 2.5) and top_yeri != Vector3.INF:
@@ -275,7 +277,7 @@ func ileri() -> Vector3:
 
 # Bekleme duruşu (30 Ara): kondisyonu düşen yorgun durur; top uzaktayken bazıları ikinci bekleme duruşunda (dosyada olup oynamayan hareketler)
 func bekle_ad() -> String:
-	if mevki == "K": return "Kaleci_Bekleme"
+	if mevki == "K": return "h_kaleci_penalti" if penalti_bekle == self and ap.has_animation("h_kaleci_penalti") else "Kaleci_Bekleme"   # penaltıda çizgide bekler (Model Üretme)
 	if tip >= 0 and tip < INSAN:
 		if kond < 38.0 and ap.has_animation("Yorgun"): return "Yorgun"
 		if no % 3 == 1 and top_yeri != Vector3.INF and position.distance_to(top_yeri) > 28.0 and ap.has_animation("Bekleme_Yeni"): return "Bekleme_Yeni"
@@ -343,20 +345,21 @@ func surus(dt: float, hedef: Vector3, toplu: bool, ham := false):
 	var sp := sqrt(hiz.x * hiz.x + hiz.z * hiz.z); var hiza := 1.0
 	if sp > (0.3 if insan or toplu else 0.6) and not _gk_bak(toplu):   # dönüş ataleti: gövde yeni yöne dönene kadar hız düşer
 		var fark := wrapf(atan2(hiz.x, hiz.z) - rotation.y, -PI, PI)
+		if toplu and absf(fark) > 2.2 and sp > 2.6 and kilit <= 0.0 and _fren_cd <= 0.0 and tip >= 0 and ap and ap.has_animation("h_fren_donus"): tek("h_fren_donus", 0.45, 1.35); _fren_cd = 2.5   # 30 Ara: topla ani geri dönüş (Model Üretme)
 		rotation.y += fark * minf(1.0, dt * (11.0 if insan else 9.0))
 		if ham: hiza = maxf(0.72, 1.0 - absf(fark) * 0.28) if insan else maxf(0.45, 1.0 - absf(fark) * 0.45)
 	gh = hiz * hiza if sp > 0.3 else Vector3.ZERO
 	position += gh * dt
 	_sinirla(); insan = false
 	if _gk_bak(toplu): var db := top_yeri - position; rotation.y = lerp_angle(rotation.y, atan2(db.x, db.z), clampf(7.0 * dt, 0.0, 1.0))
-	_an_t += dt
+	_an_t += dt; _fren_cd -= dt
 	if kilit <= 0.0:
 		var h := hiz.length(); var bekler := simdiki in ["Atak_Bekleme", "Kaleci_Bekleme"]   # duruş ve yürüyüş en az 0,3 sn sürer (sınırda gidip gelmesin)
 		if _an_t < 0.3 and not toplu and h < 1.6 and (bekler or simdiki in KOSULAR):
 			if bekler: h = 0.0
 			else: h = maxf(h, 0.62)
 		if mevki == "K" and h < ((0.8 if simdiki == "Kaleci_Bekleme" else 0.5) if _gk_bak(toplu) else 1.5):
-			oynat("Kaleci_Bekleme"); _ik_kapat(); _bakis(0.0, toplu, dt)
+			oynat(bekle_ad()); _ik_kapat(); _bakis(0.0, toplu, dt)
 		elif mevki == "K" and _gk_bak(toplu):
 			model.rotation.y = rotate_toward(model.rotation.y, 0.0, 7.0 * dt); _kosu_ayari(_yon_kosu(h), h)
 		elif h < (0.75 if simdiki == "Atak_Bekleme" else 0.45):

@@ -780,6 +780,9 @@ func _physics_process(dt: float):
 	if oncesi != null and oncesi.acik: oncesi.adim(dt)
 	if not oyun_acik or (_klip != null and _klip.suruyor): return
 	if top: Oyuncu.top_yeri = top.position
+	Oyuncu.penalti_bekle = null
+	if durum == "duran" and duran_tur == "penalti" and duran_oyuncu != null:
+		for q in (dep if duran_oyuncu.takim == 1 else ev): if q.mevki == "K" and not q.dis: Oyuncu.penalti_bekle = q; break
 	if gorunum: gorunum.adim()
 	_fps_t += dt
 	_perf_adim(dt)
@@ -1116,6 +1119,7 @@ func _pas(o, yon: Vector3, tur := "") -> bool:
 	set_meta("son_pasci", o)
 	if o.mevki == "K" and (o.has_meta("elde_t") or o.get_meta("el_atis", false)): o.tek("Kaleci_Elle_Atis", 0.7, 1.5)   # 30 Ara: kaleci topu elle atar
 	elif mesafe > 32.0: o.vurus("Uzun_Top", "Pas", 0.55, 1.2)
+	elif mesafe < 14.0 and Vector2(v.x, v.z).normalized().dot(Vector2(o.ileri().x, o.ileri().z)) < -0.55 and o.ap and o.ap.has_animation("h_topuk_pas"): o.tek("h_topuk_pas", 0.55, 1.3)   # 30 Ara: arkaya kısa pas topukla
 	else: o.tek("Pas", 0.45, 1.3)
 	o.vurus_bekle = 0.3; oyn.kilit = 0.28
 	_sv = {"p": o, "al": en, "t": _zaman()}
@@ -1159,7 +1163,11 @@ func _sut(o, guc: float, yon: Vector3, tam_yardim := false, tur := "normal"):
 	set_meta("sut_k", [o.takim, o.position, Time.get_ticks_msec()])   # gol haritası: golü getiren şutun yeri (saha.html _sutGolK)
 	_ofs_hesapla(o.takim, o)
 	if o == _penalti_vurucu: _pen_bekle = 2.5
-	if randi() % 2 == 0: o.tek("Kosarak_Sut" if o.hiz.length() > 2.0 else "Sut_1", 0.6, 1.25)
+	var ty: float = top.position.y   # 30 Ara: topun yüksekliğine ve şut türüne göre Model Üretme hareketleri
+	if tur == "asirtma" and o.ap and o.ap.has_animation("h_asirtma"): o.tek("h_asirtma", 0.7, 1.2)
+	elif ty > 1.45 and ty < 2.4 and durum == "oyun" and o.ap and o.ap.has_animation("h_rovesata") and o.ileri().x * hy(o.takim) < -0.2: o.tek("h_rovesata", 1.0, 1.1)   # sırtı kaleye, top baş hizasında: röveşata
+	elif ty > 0.55 and durum == "oyun" and o.ap and o.ap.has_animation("h_vole"): o.tek("h_vole", 0.7, 1.2)   # havadaki topa vole
+	elif randi() % 2 == 0: o.tek("Kosarak_Sut" if o.hiz.length() > 2.0 else "Sut_1", 0.6, 1.25)
 	else: o.vurus("Sut_Yeni" if randi() % 2 == 0 else "Plase_Yeni", "Sut_1", 0.6, 1.25)
 	o.vurus_bekle = 0.4; oyn.kilit = 0.3
 	top.vur(v, falso, o)
@@ -2530,7 +2538,7 @@ func _faul(magdur, ihlalci, agir: bool):
 
 # Faulde düşüş (30 Ara): öne ya da geriye düşer, sert faulde yerde acıyla kıvranır, sonra ayağa kalkar
 func _dusur(m, agir: bool):
-	m.tek("h_dusus_one" if randf() < 0.4 and m.ap and m.ap.has_animation("h_dusus_one") else "Faul_Dusme", 1.1)
+	m.tek("h_dusus_one" if randf() < 0.4 and m.ap and m.ap.has_animation("h_dusus_one") else "Faul_Dusme", 1.2)   # kilit zamanlayıcıdan uzun: kalkma atlanmasın
 	get_tree().create_timer(1.05).timeout.connect(func():
 		if not is_instance_valid(m) or m.dis or durum == "oyun" and m.kilit <= 0.0: return
 		if agir and m.ap.has_animation("h_yerde_agri"):
@@ -6208,6 +6216,7 @@ func _top_blok(o):
 	if rakip_sut and _sutcu() != null: set_meta("blok", [_sutcu(), _zaman()]); hud.goster("Blok", 0.7)
 	top.vur(Vector3(v.x, maxf(0.5, absf(top.hiz.y) * 0.4 + randf() * 2.2), v.y), Vector3.ZERO, o)
 	o.vurus_bekle = 0.4; _son_sut_takim = 0; ses.vurus(0.3)
+	if rakip_sut and top.position.y < 0.9 and o.kilit <= 0.0: o.tek("h_ayak_blok", 0.7)   # 30 Ara: alçak şutu ayakla keser
 	_ist["blok"] = int(_ist.get("blok", 0)) + 1
 
 func _kafa_dene(o) -> bool:
@@ -6238,7 +6247,8 @@ func _kafa_vur(o, g: float, j: Vector3):
 	tz += randf_range(-1.0, 1.0) * (maxf(0.08, 1.15 - o.nIsb) * (1.0 + m * 0.12))
 	var ty: float = clampf(0.4 + randf() * 1.5 + randf_range(0.0, 1.0) * maxf(0.0, 1.1 - o.nIsb) * m * 0.12, 0.2, 4.0)
 	top.vur(_hedef_hiz(top.position, Vector3(gx, ty, tz), (12.0 + g * 8.0) * (0.72 + 0.28 * o.nSut)), Vector3.ZERO, o)
-	o.zip = 0.5; o.tek("Kafa_1", 0.7); o.vurus_bekle = 0.4
+	var alcak: bool = top.position.y < 1.05 and o.ap and o.ap.has_animation("h_dalis_kafa")   # 30 Ara: bel hizasındaki topa balıklama kafa
+	o.zip = 0.0 if alcak else 0.5; o.tek("h_dalis_kafa" if alcak else "Kafa_1", 0.9 if alcak else 0.7); o.vurus_bekle = 0.4
 	_ist["sut"] += 1; _ist["kafa"] = int(_ist.get("kafa", 0)) + 1
 	istat[o.takim].sut += 1
 	_son_sut_takim = o.takim; _sut_no += 1; set_meta("son_sutcu", o); set_meta("sut_k", [o.takim, o.position, Time.get_ticks_msec()])
@@ -6248,7 +6258,7 @@ func _kafa_vur(o, g: float, j: Vector3):
 func _kafa_uzaklastir(o, yon: Vector3):
 	var d := Vector3(yon.x, 0, yon.z).normalized().rotated(Vector3.UP, randf_range(-0.4, 0.4))
 	top.vur(d * randf_range(9.0, 13.0) + Vector3.UP * randf_range(4.0, 6.0), Vector3.ZERO, o)
-	o.zip = 0.5; o.tek("Kafa_1", 0.7); o.vurus_bekle = 0.4; _son_sut_takim = 0
+	o.zip = 0.5; o.tek("h_kafa_uzaklastirma" if o.ap and o.ap.has_animation("h_kafa_uzaklastirma") else "Kafa_1", 0.8); o.vurus_bekle = 0.4; _son_sut_takim = 0
 	ses.vurus(0.35); _ofs_hesapla(o.takim, o)
 	_ist["kafaU"] = int(_ist.get("kafaU", 0)) + 1
 

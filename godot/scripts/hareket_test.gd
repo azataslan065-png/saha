@@ -172,4 +172,34 @@ func _ready():
 	var el_y: float = stc._tabela.global_position.y; b("tabela elde, baş hizasında", el_y > 1.5 and el_y < 2.6, el_y)
 	for q in 260: await _k(1)
 	b("tabela 3,5 sn sonra iner", not stc._tabela.visible)
+	# şut ve savunma hareketleri: aşırtma, vole, röveşata, dalarak kafa, kafayla uzaklaştırma, ayakla blok, topuk pas, omuz, fren dönüş, kaleci penaltı
+	await temiz(); var sv = ana.ev[9]; sv.position = Vector3(30, 0, 0); sv.rotation.y = PI / 2.0; ana.top.position = sv.position + Vector3(0.5, 0.11, 0)
+	ana._sut(sv, 0.6, Vector3(1, 0, 0), false, "asirtma"); await _k(2); b("aşırtma hareketi", an(sv) == "h_asirtma", an(sv))
+	await temiz(); sv.position = Vector3(30, 0, 0); sv.rotation.y = PI / 2.0; ana.top.position = sv.position + Vector3(0.5, 0.9, 0); ana._sut(sv, 0.6, Vector3(1, 0, 0)); await _k(2); b("havadaki topa vole", an(sv) == "h_vole", an(sv))
+	await temiz(); var hx: float = ana.hy(sv.takim); sv.position = Vector3(hx * 40.0, 0, 0); sv.rotation.y = -hx * PI / 2.0; ana.top.position = sv.position + Vector3(0, 1.8, 0); ana._sut(sv, 0.7, Vector3(hx, 0, 0)); await _k(2)
+	b("sırtı kaleye baş hizasında röveşata", an(sv) == "h_rovesata", an(sv))
+	await temiz(); sv.position = Vector3(hx * 44.0, 0, 2); ana.top.position = sv.position + Vector3(0, 0.8, 0); ana._kafa_vur(sv, 0.6, Vector3.ZERO); await _k(2); b("bel hizasında dalarak kafa", an(sv) == "h_dalis_kafa", an(sv))
+	await temiz(); sv.position = Vector3(-hx * 40.0, 0, 2); ana.top.position = sv.position + Vector3(0, 2.0, 0); ana._kafa_uzaklastir(sv, Vector3(hx, 0, 0)); await _k(2); b("kafayla uzaklaştırma", an(sv) == "h_kafa_uzaklastirma", an(sv))
+	await temiz(); var bl = ana.ev[4]; bl.position = Vector3(-30, 0, 0); ana.top.position = bl.position + Vector3(0.4, 0.3, 0); ana.top.hiz = Vector3(-20, 0, 0); ana._son_sut_takim = -bl.takim; ana._top_blok(bl); await _k(2)
+	b("alçak şutu ayakla blok", an(bl) == "h_ayak_blok", an(bl))
+	await temiz(); var tp1 = ana.ev[8]; var tp2 = ana.ev[7]; tp1.position = Vector3(0, 0, 0); tp1.rotation.y = PI / 2.0; tp2.position = Vector3(-8, 0, 0); ana.top.sahip = tp1; ana.top.position = Vector3(0.5, 0.11, 0)
+	for o2 in ana.dep: if o2.mevki != "K": o2.position = Vector3(30, 0, o2.no * 3.0)
+	ana._pas_zorla = tp2; ana._pas(tp1, Vector3(-1, 0, 0)); ana._pas_zorla = null; await _k(2); b("arkaya kısa pas topukla", an(tp1) == "h_topuk_pas", an(tp1))
+	await temiz(); var sr = ana.ev[8]; var rk = ana.dep[5]; sr.position = Vector3(10, 0, 0); sr.rotation.y = PI / 2.0; ana.top.sahip = sr; ana.top.position = Vector3(10.5, 0.11, 0); rk.position = Vector3(11.2, 0, 0.3); rk.vurus_bekle = 0.0; rk.kayiyor = 0.0; rk.remove_meta("kap_kilit")
+	var nk: float = rk.nKap; rk.nKap = 0.001; var omz := false
+	for q in 12:
+		sr.position = Vector3(9.4, 0, 0); ana.top.sahip = sr; ana.top.position = Vector3(10.5, 0.11, 0); ana.top.hiz = Vector3.ZERO; rk.position = Vector3(11.1, 0, 0.3); rk.vurus_bekle = 0.0; rk.kap_t = 0.0; sr.kilit = 0.0; sr.vurus_bekle = 0.0
+		ana.oyn.sur(sr, 1.0 / 60.0); if an(sr) == "h_omuz": omz = true; break
+	rk.nKap = nk; b("kapmaya gelene omuz verir", omz, an(sr))
+	await temiz(); var fd = ana.ev[8]; var fd_ok := false
+	for q in 30:
+		fd.position = Vector3(5, 0, 0); fd.rotation.y = PI / 2.0; fd.hiz = Vector3(-4.0, 0, 0); fd.kilit = 0.0; fd._fren_cd = 0.0; ana.top.sahip = fd; ana.top.position = Vector3(4.6, 0.11, 0)
+		await _k(1); if an(fd) == "h_fren_donus": fd_ok = true; break
+	b("topla ani geri dönüşte fren", fd_ok, an(fd))
+	await temiz(); ana.durum = "duran"; ana.duran_tur = "penalti"; ana.duran_oyuncu = ana.ev[9]; var gk = null
+	for o2 in ana.dep: if o2.mevki == "K": gk = o2
+	var pk := false
+	for q in 300: await _k(1); if gk != null and an(gk) == "h_kaleci_penalti": pk = true; break
+	b("kaleci penaltıda çizgide bekler", pk, an(gk) if gk else "yok")
+	ana.durum = "oyun"; ana.duran_tur = ""; ana.duran_oyuncu = null
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()
