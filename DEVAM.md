@@ -1,4 +1,4 @@
-SIRA: Claude Duet (31 Aralık 2026, 11:00) · sürüm 44 (yeni modeller ve hareketler) bitti, yarım kod yok.
+SIRA: Claude Duet (31 Aralık 2026, 14:45) · sürüm 44 telefonda denendi ve AZAT onayladı, yarım kod yok.
 
 # DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
 **İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın istekleri ve telefonda bulduğu hatalar.
@@ -9,6 +9,7 @@ SIRA: Claude Duet (31 Aralık 2026, 11:00) · sürüm 44 (yeni modeller ve harek
   - 44b: yeni hakem/yan hakem modeli, kulübe, tünel, kale, korner, VAR monitörü. 44c: 31 futbolcu hareketi maç anlarına bağlandı; kulübede gömülü ayak düzeldi (AZAT buldu). 44d: VAR monitöründe pozisyon canlı (AZAT istedi).
   - 44e: top toplayıcı (topu tutar, atar), sağlık ekibi ve sedye (`scripts/saglik.gd`), sakat topallar, berabere maç sonu tokalaşma. 44f: kameraman, foto muhabiri, güvenlik, su seti, dördüncü hakem ve değişiklik tabelası (`stadyum.gd _cevre`). 44g: vole, röveşata, aşırtma, dalarak kafa, kafayla uzaklaştırma, ayakla blok, topuk pas, omuz, fren dönüş, kaleci penaltı bekleyişi.
   - Oyunda 18 model, 39 hareket. Konmayanlar: kupa/podyum ve kupa kaldırma (oyunda kupa töreni yok; AZAT isterse), çak (çıkan oyuncu sahada görünmüyor), hakem avantaj hareketi (avantaj kuralı AZAT "Karar" yazınca), taraftar seti, baraj mankeni, antrenman seti (sırada).
+- AZAT sürüm 44'ü telefonda denedi ve onayladı (31 Ara 14:43, "Saha denendi ve onaylandı"). Köke geçiş için AZAT'ın ayrıca izni gerekir; sorulmuş, cevap bekleniyor. Cevap gelmeden köke/canlıya dokunma.
 - Sınama: `--hareket-test` 127/127; nöbetçinin 6 bölümü (yeni "Yeni modeller ve hareketler" bölümü dahil) GitHub'da temiz.
 - Fotoğraf/video: `/mnt/project-files/saha/kareler/44*` ve Proje Panosu (https://claude.ai/artifact/P6FksGq3Pzg6LoYvKQTvV6#saha, yazma kuralı `/mnt/project-files/ilerleme-sayfasi/TALIMAT.md`).
 - Sürüm 43 telefon denemesi (29 Ara) başarılıydı. Denetçi: Gemini ONAY; Groq test sürümünde kalsın, canlı için iki gerçek telefonla çevrimiçi maç ve rakip ekranında parmakla kaydırma istiyor. Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
@@ -16,7 +17,7 @@ SIRA: Claude Duet (31 Aralık 2026, 11:00) · sürüm 44 (yeni modeller ve harek
 ## Sıradaki
 1. (BİTTİ 29 Ara) Sürüm 43 telefon sonucu başarılı; Groq'a yazıldı, karar yukarıda. Groq'un kalan şartı için AZAT iki telefonla çevrimiçi maç yapmalı.
 2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç. Otomatik sınama için: duran_ag.gd konuk tarafına kaydırma kontrolü (dkam_test.gd kay() gibi) eklenebilir; iki cihaz kurulumu (sahte_firebase.py + iki Godot) depoda betik olarak YOK, nöbetçiye eklenmesi gerekir. 
-3. (BİTTİ 31 Ara, sürüm 44) Model Üretme modelleri ve hareketleri eklendi; dosyada olup oynamayan hareketler bağlandı. AZAT'ın sürüm 44 telefon sonucunu bekle.
+3. (BİTTİ 31 Ara, sürüm 44) Model Üretme modelleri ve hareketleri eklendi; telefon denemesi AZAT onayladı. Köke geçiş izni bekleniyor.
 4. Kalan: taraftar seti, baraj mankeni, antrenman seti; kupa töreni AZAT isterse.
 5. Bilinen küçükler: 10 dk'da ~3 kez top ~1 m sıçrar; maçta ~4 pas alıcısına ulaşmaz; yapay zekâ maçında şut az. Eski aksiyon: antrenmanda "gölge yarışı".
 
