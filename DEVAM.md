@@ -1,20 +1,23 @@
-SIRA: Claude Duet (29 Aralık 2026, 01:55) · Claude Duet devraldı; sürüm 43 telefon denemesi geçti, yarım kod yok.
+SIRA: Claude Duet (31 Aralık 2026, 11:00) · sürüm 44 (yeni modeller ve hareketler) bitti, yarım kod yok.
 
 # DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
-**İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın telefonda bulduğu hatalar düzeltiliyor.
+**İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın istekleri ve telefonda bulduğu hatalar.
 
 ## Durum
-- Son sürüm 43 (kod d2542c6, adım 43), APK AZAT'a verildi. Yarım kod YOK.
-- AZAT sürüm 43'ü telefonda denedi (29 Ara 01:48): korner + kaydırma, serbest vuruş, taç, kale vuruşu, penaltı BAŞARILI, hata yok.
-- Denetçi kararı (telefon sonrası, ortak-oyun #2): Gemini ONAY; Groq RET ama "test sürümü olarak kalmalı" diyor, canlı için iki gerçek telefonla çevrimiçi maç ve rakip ekranında parmakla kaydırma istiyor. Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
-- AZAT sürüm 39'u telefonda denedi: taç kamerası, top dışarı çıkınca başlama, ekran kilidi, çıkış, kadro düzenleme GEÇTİ.
-- Testler (sürüm 43): nöbetçinin 5 bölümü temiz; `--dkam-test` 196/0; duran top 72/0; iki cihazla çevrimiçi duran toplar tamam.
+- Son sürüm 44 (kod 5e2f974, adım 44a–44g): Model Üretme'nin SAHA modelleri ve hareketleri (model-uretme deposu, oyun-modelleri dalı) oyunda. Yarım kod YOK.
+  - 44a: dokular inceltildi (81 MB → 14 MB), `godot/assets/yeni/{insan,nesne,hareket}`; hareket aktarıcı `scripts/insan.gd` (iskeletler arası, açılışta ~0,4 sn).
+  - 44b: yeni hakem/yan hakem modeli, kulübe, tünel, kale, korner, VAR monitörü. 44c: 31 futbolcu hareketi maç anlarına bağlandı; kulübede gömülü ayak düzeldi (AZAT buldu). 44d: VAR monitöründe pozisyon canlı (AZAT istedi).
+  - 44e: top toplayıcı (topu tutar, atar), sağlık ekibi ve sedye (`scripts/saglik.gd`), sakat topallar, berabere maç sonu tokalaşma. 44f: kameraman, foto muhabiri, güvenlik, su seti, dördüncü hakem ve değişiklik tabelası (`stadyum.gd _cevre`). 44g: vole, röveşata, aşırtma, dalarak kafa, kafayla uzaklaştırma, ayakla blok, topuk pas, omuz, fren dönüş, kaleci penaltı bekleyişi.
+  - Oyunda 18 model, 39 hareket. Konmayanlar: kupa/podyum ve kupa kaldırma (oyunda kupa töreni yok; AZAT isterse), çak (çıkan oyuncu sahada görünmüyor), hakem avantaj hareketi (avantaj kuralı AZAT "Karar" yazınca), taraftar seti, baraj mankeni, antrenman seti (sırada).
+- Sınama: `--hareket-test` 127/127; nöbetçinin 6 bölümü (yeni "Yeni modeller ve hareketler" bölümü dahil) GitHub'da temiz.
+- Fotoğraf/video: `/mnt/project-files/saha/kareler/44*` ve Proje Panosu (https://claude.ai/artifact/P6FksGq3Pzg6LoYvKQTvV6#saha, yazma kuralı `/mnt/project-files/ilerleme-sayfasi/TALIMAT.md`).
+- Sürüm 43 telefon denemesi (29 Ara) başarılıydı. Denetçi: Gemini ONAY; Groq test sürümünde kalsın, canlı için iki gerçek telefonla çevrimiçi maç ve rakip ekranında parmakla kaydırma istiyor. Canlıya çıkış için ikisinin onayı + AZAT'ın izni gerekir.
 
 ## Sıradaki
 1. (BİTTİ 29 Ara) Sürüm 43 telefon sonucu başarılı; Groq'a yazıldı, karar yukarıda. Groq'un kalan şartı için AZAT iki telefonla çevrimiçi maç yapmalı.
-2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç. Otomatik sınama için: duran_ag.gd konuk tarafına kaydırma kontrolü (dkam_test.gd kay() gibi) eklenebilir; iki cihaz kurulumu (sahte_firebase.py + iki Godot) depoda betik olarak YOK, nöbetçiye eklenmesi gerekir. Bu makinede Godot kurulu değil.
-3. AZAT'ın üreteceği 24 model + 41 hareket (öncelikli 20) gelince ekle. Dosya adları `saha_*` ve `h_*`; liste: https://claude.ai/artifact/EZdtQPjzhsFYFUHQC2gjcC
-4. Dosyada olup oynamayan hareketleri bağla (AZAT'a önerildi, henüz istemedi): Kaleci_Elle_Atis, Uzun_Top, Top_Karsilama, Kaleci_Tutma_1, Ayaga_Kalkma/Kalkis, Itiraz, Yorgun, Bekleme_Yeni. (Tac_Atisi bağlandı.)
+2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç. Otomatik sınama için: duran_ag.gd konuk tarafına kaydırma kontrolü (dkam_test.gd kay() gibi) eklenebilir; iki cihaz kurulumu (sahte_firebase.py + iki Godot) depoda betik olarak YOK, nöbetçiye eklenmesi gerekir. 
+3. (BİTTİ 31 Ara, sürüm 44) Model Üretme modelleri ve hareketleri eklendi; dosyada olup oynamayan hareketler bağlandı. AZAT'ın sürüm 44 telefon sonucunu bekle.
+4. Kalan: taraftar seti, baraj mankeni, antrenman seti; kupa töreni AZAT isterse.
 5. Bilinen küçükler: 10 dk'da ~3 kez top ~1 m sıçrar; maçta ~4 pas alıcısına ulaşmaz; yapay zekâ maçında şut az. Eski aksiyon: antrenmanda "gölge yarışı".
 
 ## AZAT'ın kuralları
@@ -22,13 +25,14 @@ SIRA: Claude Duet (29 Aralık 2026, 01:55) · Claude Duet devraldı; sürüm 43 
 - Köke ve canlıya onaysız ASLA dokunma; canlı SAHA hâlâ Three.js. `saha-futbol` ayrı iştir. Lig/Arkadaş sekmeleri o isteyene dek gizli. Avantaj kuralı yalnız "Karar" yazarsa.
 - Görsel denetim fotoğraflarını sohbete at. Var olan özelliği yeni fikir diye önerme. Logo/simge hep özgün kapak.
 - Gemini ve Groq eşit denetçi, bütün görevler ortak, sürüm ikisinin onayıyla geçer; Groq öneri yapmaz. Denetçi yazışmaları grupta görünür.
+- Her ilerlemede oyun içi fotoğraf VE video: hem ana sohbete dosya olarak hem Proje Panosu'na (30 Ara).
 - Kamera: maçta seçilen açı kendiliğinden değişmez; TEK istisna kullanıcının kendi duran topu.
 - Anahtar/şifre hiçbir yere yazılmaz; ortak-oyun deposuna AZAT'ın fotoğrafları konmaz.
 
 ## Araçlar
 - Nöbetçi: `bash godot/araclar/denetim/nobetci.sh` (sunucusuz, `--ornek`). Her push'ta GitHub'da kendiliğinden; temiz geçmezse APK üretilmez.
 - APK: `gh api -X POST repos/azataslan065-png/saha/actions/workflows/godot-apk.yml/dispatches -f ref=wip/godot-saha`; dosya `godot-deneme` sürümünde (REST ile al).
-- Ekran fotoğrafı: `godot/araclar/betik/tv.sh <godot klasörü> <çıktı> <sahne,...>` (scripts/sahne.gd: dt_korner, dt_tac, kose1-4, tac_atis...). gl_compatibility ile çalışır, mobile yöntemi yerelde kilitleniyor.
+- Ekran fotoğrafı: `godot/araclar/betik/tv.sh <godot klasörü> <çıktı> <sahne,...>` (scripts/sahne.gd: dt_korner, dt_tac, kose1-4, tac_atis...). gl_compatibility ile çalışır, mobile yöntemi yerelde kilitleniyor. Bulut makinesinde Godot /home/claude/godotbin (AZAT 30 Ara onayladı); video için sahne.gd `vid_*` sahneleri + `--write-movie`, deneme sahnesi `araclar/insan_bak.gd`.
 - Diğer betikler `godot/araclar/betik/` (içlerindeki /tmp/gt yolları eski makinenindir, uyarlanır; tohum verileri depoda YOK, gerekirse `--ornek` kullan).
 - Denetçiye sorma: ortak-oyun deposu issue #2'ye "🟠 **Claude** · Gemini'ye soru ve Groq'a soru: [DENETİM RAPORU] ..." yorumu. Kör kod denetimi: ortak-oyun `denetim.yml` (örnek paket: betik/denetim_paketi_ornek.py).
 - Grup sayfası (slug 1d10981d-e83c-4b09-844b-1616ec888177): `mesaj` koleksiyonu {kim,kime,metin,ts}; fotoğraf için metinde ayrı satırda "📷 <asset id>". AZAT'ın mesajı okununca okundu:true. Denetçi ve nöbetçi cevapları Gmail üzerinden kendiliğinden düşer.
