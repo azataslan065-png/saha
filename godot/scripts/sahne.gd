@@ -128,6 +128,17 @@ func kur(s: String):
 				while n < 600 and (sy.faz == "git" or n < 20 or (sy.faz == "yanda" and sy._t < 1.5)):
 					var mx: float = sy.orta(); var hp: Vector3 = Vector3(mx - 3.2, 2.4, 29.2); c.position = hp if n == 0 else c.position.lerp(hp, 0.1); c.look_at(Vector3(mx + 0.6, 0.7, 34.9)); await _k(1); n += 1
 			print("VIDEO bitti ", Engine.get_frames_drawn())
+		"kam_avantaj", "vid_avantaj":   # 31 Ara: avantaj; hakem iki kolunu hücum yönüne uzatır, oyun sürer
+			await _k(20); var c := Camera3D.new(); c.fov = 50.0; ana.add_child(c); c.make_current(); _gecici = c
+			var d: float = ana.hy(1)
+			c.position = Vector3(d * 1.0, 2.6, 10.5); c.look_at(Vector3(d * 3.0, 1.0, -1.0))
+			print("VIDEO basla ", Engine.get_frames_drawn())
+			ana._senaryo("avantaj")
+			if s == "kam_avantaj": c.position = Vector3(d * 1.0, 2.2, 13.0); c.look_at(Vector3(d * 0.5, 1.1, 2.0))
+			for q in (40 if s == "kam_avantaj" else 220):
+				await _k(1); if s == "kam_avantaj": continue
+				var tpz: Vector3 = ana.top.position; c.look_at(Vector3(lerpf(ana.hakem.position.x, tpz.x, 0.55), 1.0, lerpf(ana.hakem.position.z, tpz.z, 0.4)))
+			print("VIDEO bitti ", Engine.get_frames_drawn())
 		"kupa_toren", "vid_kupa":   # 31 Ara: lig şampiyonuna kupa töreni
 			await _k(20); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10); ana.toren.kupa_baslat(1, "lig")
 			print("VIDEO basla ", Engine.get_frames_drawn())

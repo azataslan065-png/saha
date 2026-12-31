@@ -202,4 +202,46 @@ func _ready():
 	for q in 300: await _k(1); if gk != null and an(gk) == "h_kaleci_penalti": pk = true; break
 	b("kaleci penaltıda çizgide bekler", pk, an(gk) if gk else "yok")
 	ana.durum = "oyun"; ana.duran_tur = ""; ana.duran_oyuncu = null
+	# AVANTAJ (31 Ara): faule rağmen atak sürerse düdük yok; top rakibe geçerse faul ilk yerinde; kart ilk duran topta
+	await temiz(); var hk = ana.hakem; ana.AVT = {}; ana.avt_kart = []
+	await ana._senaryo("avantaj"); await _k(2)
+	b("avantajda düdük çalmaz, oyun sürer", not ana.AVT.is_empty() and ana.durum == "oyun", [ana.AVT.size(), ana.durum])
+	b("hakem avantaj hareketini yapar", hk != null and an(hk) == "h_hakem_avantaj", an(hk) if hk else "yok")
+	b("ekranda AVANTAJ yazar", ana.hud.mesaj == "AVANTAJ", ana.hud.mesaj)
+	b("faule uğrayan düşmez, sendeler", an(ana.ev[8]) == "h_topallama", an(ana.ev[8]))
+	b("top ayağından çıkıp öne yuvarlanır", ana.top.sahip != ana.ev[8] and ana.top.hiz.x * ana.hy(1) > 2.0, ana.top.hiz)
+	var avx: float = ana.AVT.get("x", 0.0)
+	for q in 200: await _k(1); if ana.AVT.is_empty(): break
+	b("atak sürünce avantaj kapanır, kart bekler", ana.AVT.is_empty() and ana.avt_kart.size() == 2 and ana.durum == "oyun", [ana.AVT.size(), ana.avt_kart.size(), ana.durum])
+	ana._duran_baslat("tac", 1, Vector3(0, 0, 34.0)); await _k(2)
+	b("bekleyen kart ilk duran topta gösterilir", ana.avt_kart.is_empty())
+	await temiz(); ana.AVT = {}; ana.avt_kart = []; await ana._senaryo("avantaj"); avx = ana.AVT.get("x", 0.0); await _k(10)
+	var kp = ana.dep[5]; ana.top.sahip = kp; ana.top.son_dokunan = kp; ana.top.position = kp.position + Vector3(0, 0.11, 0); await _k(2)
+	b("top rakibe geçince faul ilk yerinde verilir", ana.AVT.is_empty() and ana.durum == "duran" and ana.duran_tur == "serbest" and absf(ana.top.position.x - avx) < 3.5, [ana.durum, ana.duran_tur, ana.top.position.x, avx])
+	await temiz(); ana.AVT = {}; var d1: float = ana.hy(1); var ya = ana.ev[8]; ya.position = Vector3(d1 * 6.0, 0, -4.0); ya.hiz = Vector3(d1 * 6.0, 0, 0); ana.top.sahip = ya; ana.top.position = ya.position + Vector3(d1 * 0.5, 0.11, 0)
+	for q in ana.ev: if q != ya and q.mevki != "K": q.position = Vector3(-d1 * 30.0, 0, q.no * 2.0)
+	for q in ana.dep: if q.mevki != "K": q.position = Vector3(d1 * 9.0, 0, -6.0 + q.no * 1.2)
+	ana.set_meta("var_kacmaz", true); ana._faul(ya, ana.dep[4], false); ana.remove_meta("var_kacmaz")
+	b("arkadaşı yoksa avantaj yok, faul çalınır", ana.AVT.is_empty() and ana.durum == "duran", [ana.AVT.size(), ana.durum])
+	ana.durum = "oyun"; ana.duran_tur = ""; ana.duran_oyuncu = null
+	# KUPA TÖRENİ (31 Ara): şampiyon takım podyumda, kaptan kupayı kaldırır; tören bitince podyum kalkar
+	await temiz(); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10)
+	ana.skor = [2, 1]; await ana._kupa_kontrol(["sonTurnuvaSampiyon"], null)
+	var tr_z = ana.toren; b("turnuva finali kazanılınca kupa töreni başlar", tr_z.kupa.get("takim", 0) == 1 and tr_z.kupa.get("tur", "") == "turnuva", tr_z.kupa)
+	tr_z.kupa_temizle(); tr_z.kupa_baslat(1, "lig"); var kpt = tr_z.kupa.get("kaptan")
+	b("podyum sahada görünür", tr_z._podyum != null and tr_z._podyum.visible)
+	var kld := false; var elde := false
+	for q in 600:
+		await _k(1)
+		if kpt and an(kpt) == "h_kupa_kaldirma": kld = true
+		if tr_z._kupa_ba != null and is_instance_valid(tr_z._kupa_ba) and tr_z._kupa_n != null and tr_z._kupa_n.get_parent() == tr_z._kupa_ba: elde = true
+		if kld and elde: break
+	b("kaptan kupayı kaldırır", kld, an(kpt) if kpt else "yok"); b("kupa kaptanın elinde", elde)
+	b("kaptan podyumda", kpt != null and kpt.position.y > 0.3, kpt.position.y if kpt else -1)
+	var kam_u: float = ana.kamera.global_position.distance_to(tr_z.PODYUM); b("kamera podyuma bakar", kam_u < 16.0, kam_u)
+	var es := 0
+	for kq in tr_z.K: if kq.o.takim == 1 and kq.has("kupa_yer") and Vector2(kq.o.position.x - kq.kupa_yer.x, kq.o.position.z - kq.kupa_yer.z).length() < 1.0: es += 1
+	b("takım arkadaşları podyumun önüne toplanır", es >= 8, es)
+	tr_z.bitir(); await _k(3)
+	b("tören bitince podyum kalkar, kaptan yere iner", (tr_z._podyum == null or not tr_z._podyum.visible) and kpt.position.y < 0.05 and tr_z.kupa.is_empty())
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()
