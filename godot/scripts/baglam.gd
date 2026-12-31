@@ -39,7 +39,7 @@ static func sampiyon(ana, fk) -> Dictionary:   # bu maçla şampiyonluk kesinle�
 		var hepsi: bool = K.values().all(func(x): return not (x is Dictionary) or x.get("played", false)); if L.is_empty(): return {"kesin": false, "hepsi": hepsi, "lider": null}
 		return {"kesin": hepsi or L.slice(1).all(func(x): return L[0].P > x.P + 3 * kalan.call(x.id)), "hepsi": hepsi, "lider": L[0]}
 	var a: Dictionary = hes.call(false); var b: Dictionary = hes.call(true); var bu: bool = b.lider != null and b.lider.id in [String(D.m.homeId), String(D.m.awayId)]; var son: bool = b.hepsi and not a.hepsi
-	return {"sampiyon": bu and ((b.kesin and not a.kesin) or son), "bitti": son or (D.w > 0 and D.w == D.max and D.max > D.min)}
+	return {"sampiyon": bu and ((b.kesin and not a.kesin) or son), "bitti": son or (D.w > 0 and D.w == D.max and D.max > D.min), "lider": b.lider}
 static func son(ana, fk) -> Array:
 	var B := []; var evA: bool = fk == null or bool(fk.benTarafHome); var gE: int = ana.skor[0] if evA else ana.skor[1]; var gD: int = ana.skor[1] if evA else ana.skor[0]
 	var pen = ana.PEN.get("sonuc") if ana.PEN.get("sonuc") is Array and ana.PEN.sonuc[0] != ana.PEN.sonuc[1] else null; var kaz := signi(ana.skor[0] - ana.skor[1])

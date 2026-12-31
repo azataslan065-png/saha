@@ -21,6 +21,15 @@ var _kb := Vector3.ZERO
 var _kes := false
 var _katman: CanvasLayer
 var _gec: Button
+# KUPA TÖRENİ (31 Ara, AZAT: "Lig bitince kupa kazanan bir takım olacağından eksikleri gider"): lig şampiyonluğu bu maçla kesinleşince
+# ya da mini turnuva finali kazanılınca maç sonu töreninde şampiyon takım podyumun önüne toplanır, kaptan podyumda kupayı kaldırır.
+const _I := preload("res://scripts/insan.gd")
+const PODYUM := Vector3(0, 0, 8.0)
+var kupa := {}           # {takim, tur: "lig"|"turnuva", kaptan}
+var _podyum: Node3D
+var _kupa_n: Node3D
+var _kupa_ba: BoneAttachment3D
+var podyum_ust := 1.0     # podyumun basamak yüksekliği (açılışta ölçülür)
 
 func kur(a):
 	ana = a
@@ -32,6 +41,7 @@ func kur(a):
 
 func basla(tur_: String, bitis_: Callable, kaz := 0):
 	if ana.hakem: ana.hakem.visible = true
+	kupa_temizle()
 	_kes = false; aktif = true; tur = tur_; bitis = bitis_; t = 0.0; fazT = 0.0; kazanan = kaz; K = []; kart_sira = []; kart_t = -1.0
 	faz = {"giris": "cikis", "ikinci": "cikis", "devre": "donus", "son": "son"}[tur]
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN basla ", tur)
@@ -67,6 +77,7 @@ func basla(tur_: String, bitis_: Callable, kaz := 0):
 
 func _kamera_hedef() -> Array:
 	if (faz == "cikis" and t < 7.0) or faz == "donus" or (faz == "son" and kazanan == 0): return [Vector3(9, 6.5, 17), Vector3(0, 1.3, 32)]
+	if faz == "son" and not kupa.is_empty(): return [PODYUM + Vector3(4.5, 3.4, 11.5), PODYUM + Vector3(0, 1.9, 0)]
 	if faz == "son": return [Vector3(kutlamaX * 0.55, 7, -6), Vector3(kutlamaX, 1.4, 0)]
 	return [Vector3(0, 24, 44), Vector3(0, 0, -4)]   # maçın kendi yönü: santraya geçerken takımlar yer değiştirmez
 
@@ -122,7 +133,16 @@ func adim(dt: float):
 			"yerlere":
 				if _yuru(o, k.hedef, 4.6, dt) > 0.4: hepsi = false
 			"donus", "son":
-				if k.has("kutla"):
+				if k.has("kupa_yer"):
+					var kap: bool = kupa.get("kaptan") == o
+					if _yuru(o, k.kupa_yer, 4.2, dt) < 0.35:
+						o.rotation.y = lerp_angle(o.rotation.y, 0.0, minf(1.0, dt * 6.0))   # yüzü yayın kamerasına (+z)
+						if kap:
+							o.position.y = podyum_ust; _kupa_tak(o)
+							if o.kilit <= 0.0: o.tek("h_kupa_kaldirma", 3.0)
+						elif o.kilit <= 0.0: o.tek(["Sevinc_Kollar_Havada", "Alkis", "Sevinc_Yumruk", "Sevinc_Genis_Durus"][int(fazT + k.sn) % (4 if o.tip >= 0 else 2)], 2.4)
+					elif kap: o.position.y = 0.0
+				elif k.has("kutla"):
 					if _yuru(o, k.yer, 5.5, dt) < 0.5:
 						o.rotation.y = lerp_angle(o.rotation.y, atan2(kutlamaX, -o.position.z * 0.3), 0.2)
 						if o.kilit <= 0.0: o.tek(["Sevinc_Kollar_Havada", "Sevinc_Yumruk", "Sevinc_Genis_Durus", "Sevinc_2", "Sevinc_3", "Alkis"][int(fazT + k.sn) % (6 if o.tip >= 0 else 3)], 2.6)
@@ -151,7 +171,7 @@ func adim(dt: float):
 			if kart_sira.is_empty() and kart_t < 0.0 and fazT > 6.0: faz = "yerlere"; fazT = 0.0
 		"yerlere": if hepsi or fazT > 12.0: bitir(); return
 		"donus": if hepsi or fazT > 16.0: bitir(); return
-		"son": if fazT > 13.0: bitir(); return
+		"son": if fazT > (17.0 if not kupa.is_empty() else 13.0): bitir(); return
 	var kn := _kamera_hedef()
 	var y0 := _kb - _kp; var y1: Vector3 = kn[1] - kn[0]
 	if y0.x * y1.x + y0.z * y1.z < 0.0:   # kamera arkasını dönecekse savrulmaz
@@ -164,6 +184,7 @@ func bitir():
 	if OS.get_cmdline_user_args().has("--durum-yaz"): print("TOREN bitti %s faz=%s t=%.1f" % [tur, faz, t])
 	ana.hud.birak()
 	_kes = false; aktif = false; _katman.visible = false; _kart_kapat(); kart_sira = []; kart_t = -1.0
+	kupa_temizle()
 	for k in K:
 		k.o.serbest = false; k.o.position = Vector3(k.o.position.x, 0, k.o.position.z); k.o.kilit = 0.0; k.o.hiz = Vector3.ZERO
 		if tur in ["giris", "ikinci"]: k.o.position = k.hedef; k.o.rotation.y = k.ry; k.o.visible = true
@@ -291,3 +312,66 @@ class _KOyuncu extends Control:   # .ka-o / .ka-av
 		if ad != "":
 			var w := minf(Tm.Y9.get_string_size(ad, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, 98.0); var z := StyleBoxFlat.new(); z.bg_color = renk.darkened(0.3) if okundu else Color(0, 0, 0, 0.45); z.set_corner_radius_all(7); draw_style_box(z, Rect2(-w / 2 - 7, r - 4, w + 14, 20))
 			draw_string(Tm.Y9, Vector2(-w / 2, r + 11), ad, HORIZONTAL_ALIGNMENT_LEFT, 98, 15, Color.WHITE)
+
+
+# ── KUPA TÖRENİ ──
+# takim: 1 ya da -1 (şampiyon), tur: "lig" ya da "turnuva". Tören "son" fazındayken çağrılır (maç sonu bağlamı hesaplanınca).
+func kupa_baslat(takim: int, tur_k := "lig"):
+	if not aktif or tur != "son" or takim == 0: return
+	var tk: Array = (ana.ev if takim == 1 else ana.dep).filter(func(q): return not q.dis)
+	if tk.is_empty(): return
+	var kaptan = tk.filter(func(q): return q.mevki != "K").back() if tk.any(func(q): return q.mevki != "K") else tk[0]   # kaptan: en öndeki oyuncu (forvet)
+	kupa = {"takim": takim, "tur": tur_k, "kaptan": kaptan}
+	_podyum_kur()
+	var sira := 0
+	for k in K:
+		if k.o.takim != takim: continue
+		k.erase("kutla"); k.erase("uzgun"); k.erase("tok")
+		if k.o == kaptan: k["kupa_yer"] = PODYUM + Vector3(0, 0, 0.35)
+		else:
+			var i: int = sira; sira += 1; var sat: int = i / 5; var sut: int = i % 5
+			k["kupa_yer"] = PODYUM + Vector3((sut - 2) * 1.3 + (0.65 if sat % 2 == 1 else 0.0), 0, 2.4 + sat * 1.2)
+	fazT = 0.0
+	if ana.stadyum: ana.stadyum.coskula(1.0, 16.0, float(takim))
+	if ana.has_method("_kupa_ses"): ana._kupa_ses(takim, tur_k)
+
+func _podyum_kur():
+	if _podyum == null or not is_instance_valid(_podyum):
+		_podyum = _I.nesne("podyum"); _podyum.name = "podyum"; ana.add_child(_podyum); _podyum.position = PODYUM
+		podyum_ust = 0.45   # sahne yüksekliği (arka pano 3,1 m; kaptan sahnenin önünde, panonun önünde durur)
+	_podyum.visible = true
+	if _kupa_n == null or not is_instance_valid(_kupa_n):
+		_kupa_n = _I.nesne("kupa_lig" if kupa.get("tur", "lig") == "lig" else "kupa_turnuva"); _kupa_n.name = "kupa"
+	if _kupa_n.get_parent() == null: ana.add_child(_kupa_n); _kupa_n.position = PODYUM + Vector3(0, podyum_ust, -0.3)
+
+func _kupa_tak(o):
+	if _kupa_ba != null and is_instance_valid(_kupa_ba) and _kupa_ba.get_parent() != null and _kupa_ba.get_parent().get_parent() == o.model: return
+	var sk_l: Array = o.model.find_children("*", "Skeleton3D", true, false) if o.model else []
+	if sk_l.is_empty() or _kupa_n == null: return
+	var sk: Skeleton3D = sk_l[0]
+	_kupa_ba = BoneAttachment3D.new(); _kupa_ba.bone_name = "RightHand"; sk.add_child(_kupa_ba)
+	if _kupa_n.get_parent(): _kupa_n.get_parent().remove_child(_kupa_n)
+	_kupa_ba.add_child(_kupa_n); _kupa_n.position = Vector3(0, 0.08, 0.06); _kupa_n.rotation = Vector3.ZERO; _kupa_n.scale = Vector3.ONE / maxf(0.01, sk.global_transform.basis.get_scale().x)
+
+func kupa_temizle():
+	if kupa.has("kaptan") and is_instance_valid(kupa.kaptan): kupa.kaptan.position.y = 0.0
+	kupa = {}
+	if _kupa_n != null and is_instance_valid(_kupa_n): _kupa_n.queue_free()
+	_kupa_n = null
+	if _kupa_ba != null and is_instance_valid(_kupa_ba): _kupa_ba.queue_free()
+	_kupa_ba = null
+	if _podyum != null and is_instance_valid(_podyum): _podyum.visible = false
+
+# Konuk: yönetenin paketinden kupa töreni ([takim, tur 0/1, kaptan sırası])
+func kupa_konuk(kp):
+	if not (kp is Array) or kp.size() < 3:
+		if not kupa.is_empty(): kupa_temizle()
+		return
+	if not kupa.is_empty():
+		var kp_o = kupa.kaptan
+		if is_instance_valid(kp_o) and Vector2(kp_o.position.x - PODYUM.x, kp_o.position.z - PODYUM.z).length() < 1.2: _kupa_tak(kp_o)
+		return
+	var tk: Array = ana.ev if int(kp[0]) == 1 else ana.dep; var i := int(kp[2])
+	if i < 0 or i >= tk.size(): return
+	kupa = {"takim": int(kp[0]), "tur": "lig" if int(kp[1]) == 0 else "turnuva", "kaptan": tk[i]}
+	_podyum_kur()

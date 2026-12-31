@@ -128,6 +128,11 @@ func kur(s: String):
 				while n < 600 and (sy.faz == "git" or n < 20 or (sy.faz == "yanda" and sy._t < 1.5)):
 					var mx: float = sy.orta(); var hp: Vector3 = Vector3(mx - 3.2, 2.4, 29.2); c.position = hp if n == 0 else c.position.lerp(hp, 0.1); c.look_at(Vector3(mx + 0.6, 0.7, 34.9)); await _k(1); n += 1
 			print("VIDEO bitti ", Engine.get_frames_drawn())
+		"kupa_toren", "vid_kupa":   # 31 Ara: lig şampiyonuna kupa töreni
+			await _k(20); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10); ana.toren.kupa_baslat(1, "lig")
+			print("VIDEO basla ", Engine.get_frames_drawn())
+			await _k(int(OS.get_environment("KP_K")) if OS.get_environment("KP_K") != "" else (210 if s == "kupa_toren" else 330))
+			print("VIDEO bitti ", Engine.get_frames_drawn())
 		"var_canli", "var_canli2":   # 30 Ara: VAR monitöründe pozisyon canlı (izle fazı; 2: tam ekran tekrar anı)
 			await _k(30); print("SAHNE_VAR basla ", Time.get_ticks_msec()); ana._var_baslat("penalti", func(): pass, func(): pass, {"karar": "onay", "neden": ""}, {"p": ana.dep[4], "takim": 1})
 			var n := 0

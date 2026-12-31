@@ -5142,6 +5142,7 @@ func _ag_host_adim(dt: float):
 	if tr:   # tören: konuk aynı kamerayı ve kadro kartını görür
 		var kb: Vector3 = -kamera.global_transform.basis.z; var kp: Vector3 = kamera.position
 		p["tr"] = {"k": [_y2(kp.x), _y2(kp.y), _y2(kp.z), snappedf(kb.x, 0.001), snappedf(kb.y, 0.001), snappedf(kb.z, 0.001), _y2(kamera.fov)], "ka": toren.kart_takim, "ks": 1 if toren._kes else 0}
+		if not toren.kupa.is_empty(): p["tr"]["kp"] = [toren.kupa.takim, 0 if toren.kupa.tur == "lig" else 1, (ev if toren.kupa.takim == 1 else dep).find(toren.kupa.kaptan)]   # konuk da podyumu ve kupayı görür
 	if _var_yayin != null and _var_yayin.acik:   # konuk aynı üç bölmeli VAR yayınını görür
 		var vk: Vector3 = -kamera.global_transform.basis.z; p["vy"] = {"k": [_y2(kamera.position.x), _y2(kamera.position.y), _y2(kamera.position.z), snappedf(vk.x, 0.001), snappedf(vk.y, 0.001), snappedf(vk.z, 0.001), _y2(kamera.fov)], "e": _var_yayin.etiket, "c": _var_cizgi.map(func(c): return _y2(c.position.x))}
 	canli.yaz("sahaOdalar/%s/net/durum" % ag_kod, p)
@@ -5161,6 +5162,25 @@ func _stad_adi() -> String:
 func _baglam_son(fk):
 	if demo or ant_tur != "" or get_meta("mac_tur", "") == "serbest": return
 	var B: Array = await Baglam.son(self, fk); ses.baglam_soyle(B, false)
+	_kupa_kontrol(B, fk)
+
+# KUPA TÖRENİ (31 Ara): lig şampiyonluğu bu maçla kesinleştiyse ya da mini turnuva finali kazanıldıysa maç sonu töreninde kupa
+func _kupa_kontrol(B: Array, fk):
+	if not ("sonTurnuvaSampiyon" in B or "sonLigSampiyon" in B): return
+	for q in 30:   # maç sonu töreni bağlamdan hemen sonra başlar
+		if toren != null and toren.aktif and toren.tur == "son": break
+		await get_tree().process_frame
+	if toren == null or not toren.aktif or toren.tur != "son": return
+	var takim := 0; var tk := ""
+	if "sonTurnuvaSampiyon" in B:
+		takim = signi(skor[0] - skor[1]); tk = "turnuva"
+		if takim == 0 and PEN.get("sonuc") is Array: takim = 1 if PEN.sonuc[0] > PEN.sonuc[1] else -1
+	elif "sonLigSampiyon" in B and fk is Dictionary:
+		var lg: Dictionary = Baglam.sampiyon(self, fk); var ld = lg.get("lider")
+		if ld != null: takim = 1 if (String(ld.id) == String(fk.homeId)) == bool(fk.benTarafHome) else -1; tk = "lig"
+	if takim != 0: toren.kupa_baslat(takim, tk)
+func _kupa_ses(takim: int, tk: String):
+	ses.olay("gol", takim == 1); hud.goster("ŞAMPİYON · %s" % ("Lig kupası" if tk == "lig" else "Turnuva kupası"), 4.0)
 func _mvp_paket():
 	var m := mac_mvp(); return {"ad": m.ad, "p": m.p, "t": 0 if m.t == 1 else 1} if not m.is_empty() else null
 # ── KONUK: girdi (odaNetGirdiYaz) ──
@@ -5322,8 +5342,8 @@ func _konuk_adim(dt: float):
 		for c in _var_cizgi: c.queue_free()
 		_var_cizgi = []
 	var trr = S.get("tr")
-	if trr is Dictionary and trr.get("k") is Array: _toren().konuk(dt, trr); return
-	elif toren != null and toren.konukta: toren.konuk_bitir()
+	if trr is Dictionary and trr.get("k") is Array: _toren().konuk(dt, trr); toren.kupa_konuk(trr.get("kp")); return
+	elif toren != null and toren.konukta: toren.konuk_bitir(); toren.kupa_temizle()
 	_kamera(dt)
 
 var _konuk_tk := false

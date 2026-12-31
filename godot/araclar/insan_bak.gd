@@ -31,6 +31,14 @@ func _yap():
 				var n: Node3D = (load("res://assets/futbolcu/f%d.scn" % (i % 7)) as PackedScene).instantiate(); n.position = Vector3(i * 1.4 - 3.5, 0, 0); w.add_child(n); dizi.append([n, H[i]])
 				if ETK.has(H[i]): var y := Label3D.new(); y.text = ETK[H[i]]; y.font_size = 40; y.pixel_size = 0.004; y.outline_size = 10; y.position = Vector3(i * 1.4 - 3.5, 2.25, 0); w.add_child(y)
 			kam.position = Vector3(0, 1.2, 4.6); kam.look_at(Vector3(0, 0.95, 0))
+		"podyum":
+			var pd: Node3D = I.nesne("podyum"); w.add_child(pd)
+			var k1: Node3D = I.nesne("kupa_lig"); w.add_child(k1); k1.position = Vector3(-5.5, 0, 1)
+			var k2: Node3D = I.nesne("kupa_turnuva"); w.add_child(k2); k2.position = Vector3(-6.2, 0, 1)
+			var mk: Node3D = I.nesne("manken"); w.add_child(mk); mk.position = Vector3(6, 0, 0)
+			var ts: Node3D = I.nesne("taraftar_seti"); w.add_child(ts); ts.position = Vector3(0, 0, -5)
+			var an: Node3D = I.nesne("antrenman_seti"); w.add_child(an); an.position = Vector3(0, 0, 4)
+			kam.position = Vector3(5, 3.2, 10.5); kam.look_at(Vector3(0, 1.0, 0))
 		"nesne":
 			I.futbolcuya(["h_kulube_oturma"])
 			var k: Node3D = I.nesne("kulube"); w.add_child(k); k.position = Vector3(-3, 0, 0)
