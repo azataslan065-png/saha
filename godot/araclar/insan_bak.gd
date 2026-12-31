@@ -18,13 +18,18 @@ func _yap():
 			for i in L.size():
 				var n: Node3D = I.insan(L[i][0], [L[i][1]] if String(L[i][1]).begins_with("h_") else []); n.position = Vector3(i * 1.4 - 3.5, 0, 0); w.add_child(n); dizi.append([n, L[i][1]])
 			kam.position = Vector3(0, 1.2, 4.6); kam.look_at(Vector3(0, 0.95, 0))
-		"futbolcu", "futbolcu2", "futbolcu3":
+		"futbolcu", "futbolcu2", "futbolcu3", "futbolcu4", "futbolcu5":
 			var H: Array = {"futbolcu": ["h_makas", "h_ayakta_mudahale", "h_gogus_kontrol", "h_kaleci_yumruk", "h_kaleci_alcak_sag", "h_kaleci_degaj"],
 				"futbolcu2": ["h_roulette", "h_topuk_cekme", "h_kaleci_kapanma", "Kaleci_Elle_Atis", "Itiraz", "Ayaga_Kalkma"],
-				"futbolcu3": ["h_sevinc_diz", "h_sevinc_ziplama", "h_sevinc_ucak", "h_dusus_one", "Yorgun", "Top_Karsilama"]}[sahne]
+				"futbolcu3": ["h_sevinc_diz", "h_sevinc_ziplama", "h_sevinc_ucak", "h_dusus_one", "Yorgun", "Top_Karsilama"],
+				"futbolcu4": ["h_vole", "h_rovesata", "h_asirtma", "h_dalis_kafa", "h_kafa_uzaklastirma", "h_ayak_blok"],
+				"futbolcu5": ["h_topuk_pas", "h_omuz", "h_fren_donus", "h_kaleci_penalti", "h_topallama", "h_tokalasma"]}[sahne]
+			var ETK := {"h_vole": "Vole", "h_rovesata": "Röveşata", "h_asirtma": "Aşırtma", "h_dalis_kafa": "Dalarak kafa", "h_kafa_uzaklastirma": "Kafayla uzaklaştırma", "h_ayak_blok": "Ayakla blok",
+				"h_topuk_pas": "Topuk pas", "h_omuz": "Omuz", "h_fren_donus": "Fren dönüş", "h_kaleci_penalti": "Kaleci penaltı", "h_topallama": "Topallama", "h_tokalasma": "Tokalaşma"}
 			print("eklenen ", I.futbolcuya(H))
 			for i in H.size():
 				var n: Node3D = (load("res://assets/futbolcu/f%d.scn" % (i % 7)) as PackedScene).instantiate(); n.position = Vector3(i * 1.4 - 3.5, 0, 0); w.add_child(n); dizi.append([n, H[i]])
+				if ETK.has(H[i]): var y := Label3D.new(); y.text = ETK[H[i]]; y.font_size = 40; y.pixel_size = 0.004; y.outline_size = 10; y.position = Vector3(i * 1.4 - 3.5, 2.25, 0); w.add_child(y)
 			kam.position = Vector3(0, 1.2, 4.6); kam.look_at(Vector3(0, 0.95, 0))
 		"nesne":
 			I.futbolcuya(["h_kulube_oturma"])
