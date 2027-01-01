@@ -646,6 +646,8 @@ func _out_oldu(p: Vector3, son):
 		if d < ed: ed = d; en = o
 	var atc = _duran_atici(duran_tur, alan)
 	if atc != null: en = atc
+	if en == null:   # kalecisi atılan takım: kale vuruşunu en yakın oyuncu kullanır
+		for o in takim: if not o.dis and (en == null or o.position.distance_to(nokta) < en.position.distance_to(nokta)): en = o
 	duran_oyuncu = en
 	_atici_yer(en, _atici_nokta(duran_tur, nokta))
 	top.position = nokta; top.hiz = Vector3.ZERO; top.sahip = null; top.disarida = false
@@ -837,7 +839,7 @@ func _physics_process(dt: float):
 	faul_cd = max(0.0, faul_cd - dt)
 	_avantaj_adim(dt); _manken_adim()
 	for k in _kay_cd.keys(): _kay_cd[k] = max(0.0, _kay_cd[k] - dt)
-	_kondisyon_adim(dt)
+	_kondisyon_adim(dt); _rakip_degisim(dt)
 	_kayit_adim(dt)
 	_var_kacan_kontrol()
 	if hakem != null and not get_tree().paused: _hakemler_adim(dt)
@@ -1705,7 +1707,7 @@ func _senaryo(ad: String):
 			durum = "oyun"
 			yedekler[1] = [{"ad": "Kıvanç", "no": "14", "id": "y1"}, {"ad": "Batuhan", "no": "18", "id": "y2"}]
 			ev[8].ad = "Mertens"
-			print("SENARYO degisim istek=", degisim_iste(ev[8], 1), " sira=", deg_kuyruk.size(), " ad=", ev[8].ad)
+			print("SENARYO degisim istek=", degisim_iste(ev[8], deg_uygun_yedek(ev[8])), " sira=", deg_kuyruk.size(), " ad=", ev[8].ad)
 			_out_oldu(Vector3(-8.0, Top.R, 34.8), dep[5])
 			print("SENARYO degisim sonra sira=", deg_kuyruk.size(), " ad=", ev[8].ad, " no=", ev[8].forma_no, " hak=", deg_hak[1], " olay=", olaylar.back(), " yedek=", yedekler[1].size())
 		"kart":      # Kural 12 olasılıkları (saha.html kartVer, VAR yok): 4000 sert / hafif faulde dağılım
@@ -1769,7 +1771,7 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 		if a == "--ag-gol-test":   # iki cihaz: değişiklik, kart, gol → konukta bant / ses / kart
 			get_tree().create_timer(13.0).timeout.connect(func():
 				if ag_rol != "host": return
-				_hakem_kart(Color("#f0c14b"), ev[8]); deg_kuyruk.clear(); degisim_iste(ev[8], 0)
+				_hakem_kart(Color("#f0c14b"), ev[8]); deg_kuyruk.clear(); degisim_iste(ev[8], deg_uygun_yedek(ev[8]))
 				await get_tree().create_timer(4.0).timeout
 				durum = "oyun"; var g = ev[9]; g.position = Vector3(hy(1) * 44.0, 0, 2.0); g.rotation.y = atan2(hy(1), 0.0); for q in dep: if q.mevki == "K": q.position = Vector3(hy(1) * 51.0, 0, -14.0)
 				top.sahip = g; top.position = g.position + Vector3(hy(1), 0.1, 0); _sut(g, 0.7, Vector3(hy(1), 0, 0)))
@@ -2829,6 +2831,8 @@ func _duran_baslat(tur: String, takim: int, nokta: Vector3, dolayli := false):
 		if ant_tur == "korner" and tur == "korner" and has_meta("korner_atici") and o == get_meta("korner_atici"): dd -= 1000.0
 		if has_meta("pen_atici") and o == get_meta("pen_atici"): dd -= 1000.0         # penaltı atışlarında sıradaki atıcı
 		if dd < ed: ed = dd; en = o
+	if en == null:   # kaleci yoksa en yakın oyuncu (önceden duran top hiç kurulmuyor, oyun bekliyordu)
+		for o in tk: if not o.dis and (en == null or o.position.distance_to(nokta) < en.position.distance_to(nokta)): en = o
 	if en == null: return
 	var atc = _duran_atici(tur, takim)
 	if atc != null: en = atc
@@ -2897,6 +2901,7 @@ func _iki_dokunus(o) -> bool: return _iki[0] == o and top.son_dokunan == o and _
 func _tac_at(o):   # taç elle atılır (önceden ayakla pas vuruşu oynuyordu)
 	if ant_tur == "" and duran_tur in ["tac", "korner", "kale"]: _iki = [o, _zaman() + 5.0]
 	if duran_tur != "tac" or ant_tur != "": return
+	_dolayli = o   # Kural 15: taçtan başkasına değmeden giren top gol değil (rakip kale: kale vuruşu, kendi kalesi: korner)
 	o.tek("Tac_Atisi", 0.8, 1.2); o.ap.seek(1.4, true)   # eller tepede; bırakma anı 1,5 sn
 	var uc := maxf(0.5, 2.0 * top.hiz.y / 9.8); top.position.y = 1.9; top.hiz.y = maxf(top.hiz.y - 1.8 / uc, -0.5)   # top elden çıkar, aynı yere düşer
 func _atici_yer(o, yer: Vector3):
@@ -2954,12 +2959,36 @@ func _duran_hedef(o, hedef: Vector3) -> Vector3:
 	return hedef
 
 # ── oyuncu değişikliği (saha.html oyuncuDegistir; seçilen değişiklik ilk ölü topta uygulanır) ──
+# OYUN ALANI (saha.html _degSahaGrup / _degYedekGrup / _degUyumlu): yedek yalnız aynı alandaki (kaleci, defans, orta saha, forvet) oyuncunun yerine girer
+const ALAN_AD := ["kaleci", "defans", "orta saha", "forvet"]
+func deg_alan(o) -> int: return maxi(0, "KDOF".find(String(o.mevki)))
+func deg_yedek_alan(y: Dictionary) -> int: var m := String(y.get("mevki", "")).strip_edges(); return -1 if m == "" else KadroEsitle.mevki_grup(m)   # -1: mevkisi bilinmiyor, kaleci dışında her yere
+func deg_uyumlu(o, y: Dictionary) -> bool: var g := deg_yedek_alan(y); return deg_alan(o) != 0 if g == -1 else deg_alan(o) == g
+func deg_uygun_yedek(o) -> int:   # aynı alandaki ilk yedek; yoksa (sakatlık, yorgunluk) kaleci olmayan ilk yedek
+	var L: Array = yedekler[o.takim]
+	for i in L.size(): if deg_uyumlu(o, L[i]): return i
+	if deg_alan(o) != 0: for i in L.size(): if deg_yedek_alan(L[i]) != 0: return i
+	return -1
+
+# RAKİBİN DEĞİŞİKLİĞİ (saha.html kondisyonIsle): 55. dakikadan sonra yorulan (kondisyon < 42) rakip oyuncu ilk ölü topta yedekle değişir
+var _rak_deg_t := 0.0
+func _rakip_degisim(dt: float):
+	_rak_deg_t -= dt
+	if _rak_deg_t > 0.0 or ant_tur != "" or ag_rol != "" or _serbest() or not PEN.is_empty(): return
+	_rak_deg_t = 1.0
+	if mac_dakika() < 55 or deg_hak[-1] - deg_kuyruk.filter(func(k): return k.p.takim == -1).size() <= 0: return
+	var L := dep.filter(func(q): return q.mevki != "K" and not q.dis and q.kond < 42.0 and not deg_kuyruk.any(func(k): return k.p == q))
+	if L.is_empty(): return
+	L.sort_custom(func(a, b): return a.kond < b.kond); var yi := deg_uygun_yedek(L[0])
+	if yi >= 0: degisim_iste(L[0], yi)
+
 func degisim_iste(p, yedek_i: int) -> String:
 	var t: int = p.takim
 	if p.dis: return "Atılan oyuncunun yeri doldurulamaz"
 	if deg_hak[t] - deg_kuyruk.filter(func(k): return k.p.takim == t).size() <= 0: return "Değişiklik hakkı kalmadı"
 	if deg_kuyruk.any(func(k): return k.p == p): return "Bu oyuncu zaten sırada"
 	var y: Dictionary = yedekler[t][yedek_i]
+	if (deg_alan(p) == 0) != (deg_yedek_alan(y) == 0): return "Kalecinin yerine yalnız kaleci girer" if deg_alan(p) == 0 else "Yedek kaleci yalnız kaleye girer"
 	yedekler[t].remove_at(yedek_i)
 	deg_kuyruk.append({"p": p, "yedek": y})
 	if durum != "oyun": _degisim_uygula()
@@ -4008,11 +4037,8 @@ func _sakatlik_ver(p):
 		if k.p == p: return
 	var liste: Array = yedekler[t]
 	if liste.is_empty(): return
-	var yi := 0
-	for i in liste.size():
-		if String(liste[i].get("mevki", "")) != "KL":
-			yi = i; break
-	degisim_iste(p, yi)
+	var yi := deg_uygun_yedek(p)
+	if yi >= 0: degisim_iste(p, yi)
 
 # OYUNCU İSTATİSTİĞİ (saha.html OYIST): sahada kalınan süre, isabetli şut, başarılı pas, kapma, kurtarış → maç sonu gelişim XP'si
 var oyist := {}

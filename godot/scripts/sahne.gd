@@ -100,7 +100,7 @@ func kur(s: String):
 			ana.demo = false; ana.top.sahip = null; ana.top.son_dokunan = ana.dep[5]; ana.ev[7].position = Vector3(-2, 0, 18); ana._duran_baslat("serbest", 1, Vector3(h * 27.0, 0.11, 9))
 			for q in 200: await _k(1); if ana._atici == null: break
 			ana.deg_hak[1] = 5; var dp = ana.ev.filter(func(q): return q != ana.duran_oyuncu and q.mevki != "K" and not q.dis); dp.sort_custom(func(a, b): return a.position.z > b.position.z)
-			print("VIDEO basla ", Engine.get_frames_drawn()); print("DEG istek=", ana.degisim_iste(dp[0], 0)); await _k(3)
+			print("VIDEO basla ", Engine.get_frames_drawn()); print("DEG istek=", ana.degisim_iste(dp[0], ana.deg_uygun_yedek(dp[0]))); await _k(3)
 			var bk: String = {"deg_cik": "cik", "deg_cak": "cak", "deg_gir": "gir"}.get(s, ""); var n := 0
 			while n < 900 and ana.degs.suruyor():
 				await _k(1); n += 1
@@ -160,7 +160,7 @@ func kur(s: String):
 				"kam_guvenlik": yer = Vector3(44.5, 1.6, -32.0); bak = Vector3(48.0, 1.1, -36.1)
 				"kam_taraftar": print("ON_SIRA ", ana.stadyum.on_sira); yer = Vector3(-8.0, 2.6, -35.0); bak = Vector3(-13.0, 2.6, -41.0)
 				"kam_taraftar2": ana.stadyum.coskula(1.0, 20.0, 0.0); await _k(30); yer = Vector3(10.0, 2.4, -31.0); bak = Vector3(2.0, 2.6, -40.0)
-				"kam_dorduncu": ana.durum = "duran"; ana.degisim_iste(ana.ev[9], 0); await _k(20); yer = Vector3(-2.6, 1.9, 31.6); bak = Vector3(-4.3, 1.7, 35.0)
+				"kam_dorduncu": ana.durum = "duran"; ana.degisim_iste(ana.ev[9], ana.deg_uygun_yedek(ana.ev[9])); await _k(20); yer = Vector3(-2.6, 1.9, 31.6); bak = Vector3(-4.3, 1.7, 35.0)
 				"kam_sedye", "kam_sedye2":   # 2: oyuncunun yanında, sedye yerde
 					var sy = ana.saglik; var sk = ana.ev[6]; sk.position.x = 18.0 if s == "kam_sedye" else 9.0; ana._sakatlik_ver(sk); await _k(int(OS.get_environment("SD_K")) if OS.get_environment("SD_K") != "" else (90 if s == "kam_sedye" else 240))
 					var mx: float = sy.orta(); yer = Vector3(mx - 3.5, 1.7, 30.8); bak = Vector3(mx, 0.7, 35.3)
@@ -176,7 +176,7 @@ func kur(s: String):
 			await _k(20); var c := Camera3D.new(); c.fov = 52.0; ana.add_child(c); c.make_current(); _gecici = c
 			if s == "vid_tabela":
 				c.position = Vector3(-2.6, 1.9, 31.6); c.look_at(Vector3(-4.3, 1.6, 35.0)); print("VIDEO basla ", Engine.get_frames_drawn()); await _k(30)
-				ana.durum = "duran"; ana.degisim_iste(ana.ev[9], 0); await _k(130)
+				ana.durum = "duran"; ana.degisim_iste(ana.ev[9], ana.deg_uygun_yedek(ana.ev[9])); await _k(130)
 			elif s == "vid_kameraman":
 				c.position = Vector3(-12.6, 1.7, -32.4); c.look_at(Vector3(-16.0, 1.2, -36.0)); print("VIDEO basla ", Engine.get_frames_drawn()); await _k(150)
 			elif s == "vid_toplayici":

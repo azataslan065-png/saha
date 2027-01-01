@@ -147,14 +147,24 @@ func _degisim_ciz(mesaj: String):
 	var v := _cerceve("Oyuncu değişikliği", 940); var hk := T.yazi("Kalan hak %d" % kalan, 24, VURGU if kalan > 0 else KIRMIZI, T.B7); hk.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.get_child(0).add_child(hk)
 	if bekleyen.size() > 0:
 		v.add_child(_e("Sırada (ilk ölü topta): " + ", ".join(bekleyen.map(func(k): return "%s ↔ %s" % [k.p.ad, k.yedek.get("ad", "")])), 14, SARI))
+	# Yedek yalnız aynı oyun alanındaki oyuncunun yerine girer (saha.html _degUyumlu): uymayanlar soluk ve kapalı
+	var yd: Array = ana.yedekler[tk]; var secy = yd[_sec_yedek] if _sec_yedek >= 0 and _sec_yedek < yd.size() else null
+	var ip := "Çıkacak oyuncuya ya da girecek yedeğe dokun. Yalnız aynı oyun alanındaki oyuncular eşleşir."
+	if kalan <= 0: ip = "Değişiklik hakkın kalmadı."
+	elif _sec_saha != null and secy != null: ip = "%s çıkıyor, %s giriyor." % [_sec_saha.ad, secy.get("ad", "")]
+	elif _sec_saha != null and not yd.any(func(q): return ana.deg_uyumlu(_sec_saha, q)): ip = "Yedeklerde %s oyuncusu yok." % ana.ALAN_AD[ana.deg_alan(_sec_saha)]
+	elif _sec_saha != null: ip = "%s (%s) yerine girecek yedeği seç." % [_sec_saha.ad, ana.ALAN_AD[ana.deg_alan(_sec_saha)]]
+	elif secy != null: ip = "%s için oyundan çıkacak oyuncuyu seç." % secy.get("ad", "")
+	v.add_child(_e(ip, 16, SOLUK))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); v.add_child(h)
 	var sol := VBoxContainer.new(); sol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sol)
 	sol.add_child(T.yazi("Çıkacak oyuncu", 20, SOLUK, T.B6))
-	var sk := ScrollContainer.new(); sk.custom_minimum_size = Vector2(0, min(330.0, get_viewport_rect().size.y - 260)); sk.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sol.add_child(sk)
+	var sk := ScrollContainer.new(); sk.custom_minimum_size = Vector2(0, min(330.0, get_viewport_rect().size.y - 300)); sk.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sol.add_child(sk)
 	var sl := VBoxContainer.new(); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sk.add_child(sl)
 	for o in (ana.ev if tk == 1 else ana.dep):
 		if o.dis or bekleyen.any(func(k): return k.p == o): continue
-		var b := _oyuncu_sat(String(o.forma_no), o.ad if o.ad != "" else "Oyuncu", String(veri_mevki(o)), int(o.kond), o.sari > 0, o == _sec_saha, KIRMIZI, func(): _sec_saha = o; _degisim_ciz(""))
+		var b := _oyuncu_sat(String(o.forma_no), o.ad if o.ad != "" else "Oyuncu", String(veri_mevki(o)), int(o.kond), o.sari > 0, o == _sec_saha, KIRMIZI, func(): _sec_saha = null if _sec_saha == o else o; _degisim_ciz(""))
+		if o != _sec_saha and (kalan <= 0 or (secy != null and not ana.deg_uyumlu(o, secy))): _kapat(b)
 		sl.add_child(b)
 	var sag := VBoxContainer.new(); sag.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sag)
 	sag.add_child(T.yazi("Girecek oyuncu", 20, SOLUK, T.B6))
@@ -165,7 +175,11 @@ func _degisim_ciz(mesaj: String):
 	for i in y.size():
 		var p: Dictionary = y[i]
 		var ii := i
-		sr.add_child(_oyuncu_sat(str(p.get("no", "")), String(p.get("ad", "")), String(p.get("mevki", "")), 100, false, i == _sec_yedek, VURGU, func(): _sec_yedek = ii; _degisim_ciz("")))
+		var yb := _oyuncu_sat(str(p.get("no", "")), String(p.get("ad", "")), String(p.get("mevki", "")), 100, false, i == _sec_yedek, VURGU, func(): _sec_yedek = -1 if _sec_yedek == ii else ii; _degisim_ciz(""))
+		if i != _sec_yedek and (kalan <= 0 or (_sec_saha != null and not ana.deg_uyumlu(_sec_saha, p))): _kapat(yb)
+		sr.add_child(yb)
+	var ck: Array = ana.cikanlar[tk]
+	if ck.size() > 0: var cl := _e("Oyundan çıkanlar (geri giremez): " + ", ".join(ck.map(func(q): return String(q.ad))), 14, SOLUK); cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sag.add_child(cl)
 	if mesaj != "": v.add_child(_e(mesaj, 15, KIRMIZI))
 	_kay_k = [sk, sk2]; var ky := _kay.duplicate()
 	(func(): await get_tree().process_frame; for i in 2: if is_instance_valid([sk, sk2][i]): [sk, sk2][i].scroll_vertical = ky[i]).call()
@@ -173,10 +187,11 @@ func _degisim_ciz(mesaj: String):
 	degisimde = true
 	var b1 := _btn("Geri", false, func(): _geri.call()); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(b1)
 	var b2 := _btn("Değiştir", true, func(): _degistir()); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b2.disabled = _sec_saha == null or _sec_yedek < 0 or kalan <= 0
+	b2.disabled = _sec_saha == null or secy == null or kalan <= 0 or not ana.deg_uyumlu(_sec_saha, secy)
 	b2.size_flags_stretch_ratio = 2.0; if b2.disabled: T.dugme_zemin(b2, T.kutu(T.S2, 12, Color(0, 0, 0, 0), 14, 8), METIN, 19); for x in b2.find_children("*", "Label", true, false): x.add_theme_color_override("font_color", Color(METIN, 0.35))
 	alt.add_child(b2)
 
+func _kapat(b: Button): b.disabled = true; b.modulate.a = 0.34
 func _oyuncu_sat(no: String, ad: String, mevki: String, kond: int, sari: bool, sec: bool, renk: Color, f: Callable) -> Button:
 	var b := Button.new(); b.custom_minimum_size = Vector2(0, 52); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.mouse_filter = Control.MOUSE_FILTER_PASS
 	T.dugme_zemin(b, T.kutu(Color(renk, 0.16) if sec else T.S2, 10, Color(renk, 0.85) if sec else Color(0, 0, 0, 0), 12, 4), METIN, 16)
