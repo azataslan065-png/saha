@@ -1,9 +1,18 @@
-SIRA: Claude Duet (31 Aralık 2026, 14:45) · sürüm 44 telefonda denendi ve AZAT onayladı, yarım kod yok.
+SIRA: Claude Duet (1 Ocak 2027, 11:25) · sürüm 45'in beş işi bitti, APK derleniyor; yarım kod yok.
 
 # DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
 **İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın istekleri ve telefonda bulduğu hatalar.
 
 ## Durum
+- Sürüm 45 (31 Ara–1 Oca, kod 6da5093, adım 45a–45e). AZAT'ın 31 Ara 14:33 isteği: "1. Lig bitince kupa kazanan bir takım olacağından eksikleri gider. 2. Taraftar setini uygula. 3. Baraj mankeni uygula. 4. Antrenman setini uygula. 5. Avantaj için gerekenleri uygula." Beşi de bitti, yarım kod YOK.
+  - 45a kupa töreni: `toren.gd kupa_baslat/kupa_temizle/kupa_konuk`, `main.gd _kupa_kontrol` (Baglam.son → sonLigSampiyon/sonTurnuvaSampiyon; `baglam.gd sampiyon()` artık "lider" de döner). Podyum orta çizgide (PODYUM 0,0,8), kaptan kupayı sağ eline alır (BoneAttachment RightHand), h_kupa_kaldirma; takım podyum önünde; konuğa "tr.kp" ile gider.
+  - 45b avantaj: `main.gd _avantaj_uygun/_avantaj_baslat/_avantaj_adim/_avt_kart_goster`, `_faul` → `_faul_karar(…, x, z, dus)`. 2,5 sn; top rakibe geçerse ya da rakip lehine duran top çıkarsa faul ilk yerinde; atak sürerse kart ilk duran topta/golden sonra. Ceza sahasında ve DOGSO'da avantaj yok. `set_meta("avantaj_yok")` sınama senaryolarında avantajı kapatır. Senaryo `--senaryo=avantaj`.
+  - 45c taraftar seti: `stadyum.gd _on_sira_kur`, yeni `scripts/taraftar3d.gdshader`; yan tribünlerin alt katının en ön sırası (%55) üç boyutlu, 284 kişi, forma tarafın renginde, golde zıplar (coskula), düşük kalitede yok.
+  - 45d baraj mankeni: `main.gd _manken_kur/_manken_adim/_manken_temizle`; serbest vuruş antrenmanında 4 manken, top çarpınca seker, "Barajda kaldı".
+  - 45e antrenman seti: `main.gd _ant_parca/_hrk_koni(…, ad)/_ant_istasyon`; slalom direkleri, koridorda huni+disk, kenarda merdiven+engel+disk.
+  - Oyunda artık 24 modelin 24'ü, 42 hareketin 41'i (kalan: çak).
+  - Sınama: `--hareket-test` 153/153 (üç kez üst üste). Nöbetçi metni 153'e, zaman aşımı 420 sn'ye çıktı. Fotoğraf/video `/mnt/project-files/saha/kareler/45*`, panoda kayıtlar var.
+  - Kalan: APK'yi indir, boyutunu yaz, denetçilere (ortak-oyun #2) ve SAHA Grubu'na yaz, "İş bitti" raporu.
 - Son sürüm 44 (kod 5e2f974, adım 44a–44g): Model Üretme'nin SAHA modelleri ve hareketleri (model-uretme deposu, oyun-modelleri dalı) oyunda. Yarım kod YOK.
   - 44a: dokular inceltildi (81 MB → 14 MB), `godot/assets/yeni/{insan,nesne,hareket}`; hareket aktarıcı `scripts/insan.gd` (iskeletler arası, açılışta ~0,4 sn).
   - 44b: yeni hakem/yan hakem modeli, kulübe, tünel, kale, korner, VAR monitörü. 44c: 31 futbolcu hareketi maç anlarına bağlandı; kulübede gömülü ayak düzeldi (AZAT buldu). 44d: VAR monitöründe pozisyon canlı (AZAT istedi).
@@ -18,12 +27,12 @@ SIRA: Claude Duet (31 Aralık 2026, 14:45) · sürüm 44 telefonda denendi ve AZ
 1. (BİTTİ 29 Ara) Sürüm 43 telefon sonucu başarılı; Groq'a yazıldı, karar yukarıda. Groq'un kalan şartı için AZAT iki telefonla çevrimiçi maç yapmalı.
 2. Sınanmadı: çevrimiçi rakip ekranında parmakla kaydırma; iki gerçek telefonla maç. Otomatik sınama için: duran_ag.gd konuk tarafına kaydırma kontrolü (dkam_test.gd kay() gibi) eklenebilir; iki cihaz kurulumu (sahte_firebase.py + iki Godot) depoda betik olarak YOK, nöbetçiye eklenmesi gerekir. 
 3. (BİTTİ 31 Ara, sürüm 44) Model Üretme modelleri ve hareketleri eklendi; telefon denemesi AZAT onayladı; AZAT "Teste kalsın" dedi.
-4. Kalan: taraftar seti, baraj mankeni, antrenman seti; kupa töreni AZAT'a soruldu, cevap yok. AZAT'tan istek gelmeden yeni iş başlatma.
+4. (BİTTİ 1 Oca, sürüm 45) kupa töreni, taraftar seti, baraj mankeni, antrenman seti, avantaj. AZAT'tan istek gelmeden yeni iş başlatma.
 5. Bilinen küçükler: 10 dk'da ~3 kez top ~1 m sıçrar; maçta ~4 pas alıcısına ulaşmaz; yapay zekâ maçında şut az. Eski aksiyon: antrenmanda "gölge yarışı".
 
 ## AZAT'ın kuralları
 - Türkçe, kısa, hatayı açıkça üstlen. Her cevabın sonunda: 💬 **SAHA Grubu:** https://claude.ai/artifact/4bAZLaiojyoWAq35pmri9U
-- Köke ve canlıya onaysız ASLA dokunma; canlı SAHA hâlâ Three.js. `saha-futbol` ayrı iştir. Lig/Arkadaş sekmeleri o isteyene dek gizli. Avantaj kuralı yalnız "Karar" yazarsa.
+- Köke ve canlıya onaysız ASLA dokunma; canlı SAHA hâlâ Three.js. `saha-futbol` ayrı iştir. Lig/Arkadaş sekmeleri o isteyene dek gizli. Avantaj kuralı AZAT'ın 31 Ara isteğiyle eklendi.
 - Görsel denetim fotoğraflarını sohbete at. Var olan özelliği yeni fikir diye önerme. Logo/simge hep özgün kapak.
 - Gemini ve Groq eşit denetçi, bütün görevler ortak, sürüm ikisinin onayıyla geçer; Groq öneri yapmaz. Denetçi yazışmaları grupta görünür.
 - Her ilerlemede oyun içi fotoğraf VE video: hem ana sohbete dosya olarak hem Proje Panosu'na (30 Ara).
