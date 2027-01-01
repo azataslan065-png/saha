@@ -1,6 +1,6 @@
 # Yalnız test (--sahne=ad,ad --sahne-cikti=klasör): denetçilerin istediği ekranı açar, gerçek görüntüsünü ve o anki ölçülen durumu kaydeder
 extends Node
-const MENU := {"menu_kadro": "takim", "menu_transfer": "takim", "menu_antrenman": "antrenman", "menu_ayarlar": "ayarlar"}
+const MENU := {"menu_kadro": "takim", "menu_transfer": "takim", "menu_antrenman": "antrenman", "menu_ayarlar": "ayarlar", "menu_forma": "takim", "menu_mac": "rastgele", "menu_ayar_mac": "ayarlar", "menu_ayar_kontrol": "ayarlar", "menu_kadro2": "takim", "menu_sat": "takim", "menu_piyasa": "takim"}
 var ana; var K := ""; var C := []
 func _k(n: int): for i in n: await get_tree().process_frame
 func dok(p: Vector2, bas: bool, i := 0): var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = bas; ana.get_viewport().push_input(e, true)
@@ -12,7 +12,7 @@ func _ready():
 		if a.begins_with("--sahne-cikti="): K = a.substr(14)
 	while ana.menu == null or ana.veri.takimlar.is_empty(): await _k(5)
 	await _k(30)
-	for s in S.filter(func(x): return MENU.has(x)): ana.menu._alt = "transfer" if s == "menu_transfer" else "kadro"; ana.menu._ac(MENU[s]); await _k(25); await cek(s)
+	for s in S.filter(func(x): return MENU.has(x)): ana.menu._alt = "forma" if s == "menu_forma" else ("transfer" if s in ["menu_transfer", "menu_sat", "menu_piyasa"] else "kadro"); ana.menu._tr_alt = {"menu_sat": "sat", "menu_piyasa": "piyasa"}.get(s, "al"); ana.menu._ayar_bolum = {"menu_ayar_mac": "mac", "menu_ayar_kontrol": "kontrol"}.get(s, "ses"); ana.menu._kay_y["takim"] = 460 if s == "menu_kadro2" else 0; ana.menu._ac(MENU[s]); await _k(25); await cek(s)
 	S = S.filter(func(x): return not MENU.has(x))
 	if S.size() > 0:
 		ana._mac_baslat("rastgele"); await _k(15)
@@ -20,6 +20,10 @@ func _ready():
 		ana._mac_gir("rastgele", "", {}); await _k(5)
 	for s in S: await kur(s); await cek(s); ana._panel_kapat()
 	var f := FileAccess.open(K + "/durum.json", FileAccess.WRITE); f.store_string(JSON.stringify(C)); f.close(); print("SAHNE bitti ", C.size()); get_tree().quit()
+func _ornek_ist():   # dolu istatistik ve goller (görüntü denetimi)
+	for t in [1, -1]: for k in ana.istat[t]: if k in ["sut", "isabet", "korner", "faul", "ofsayt", "sari"]: ana.istat[t][k] = {"sut": [11, 7], "isabet": [6, 3], "korner": [5, 2], "faul": [8, 12], "ofsayt": [1, 3], "sari": [1, 2]}[k][0 if t == 1 else 1]
+	ana.istat[1].sahiplik = 58.0; ana.istat[-1].sahiplik = 42.0; ana.skor = [2, 1]
+	ana.olaylar = [{"type": "goal", "team": "home", "min": 23, "player": "Ali Ateş", "player2": "Can Güneş"}, {"type": "pen_goal", "team": "away", "min": 41, "player": "Fehim Duman"}, {"type": "yellow", "team": "away", "min": 55, "player": "Koç"}, {"type": "goal", "team": "home", "min": 78, "player": "Polat"}]
 func temiz():
 	if ana.toren != null and ana.toren.aktif: ana.toren.bitis = Callable(); ana.toren.bitir()
 	ana._panel_kapat(); ana._tekrar_dugme(false); ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.hud.tekrar_gizle = false; ana.hud.var_ekran = false; ana._kam_mac = ""; ana.devre = 1; ana.sure = 60.0; ana.durum = "oyun"; ana.duran_oyuncu = null
@@ -33,7 +37,7 @@ func kur(s: String):
 		"toren_giris", "toren_giris_gec": ana._baslama_vurusu(-1, false); ana._toren().basla("giris", func(): ana.durum = "baslama"; ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
 		"toren_ikinci", "toren_ikinci_gec":
 			ana.devre = 2; ana.sure = ana.HALF; ana._baslama_vurusu(1, false); ana._toren().basla("ikinci", func(): ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
-		"devre_arasi": ana.durum = "devre"; ana._devre_paneli(); await _k(8)
+		"devre_arasi": _ornek_ist(); ana.durum = "devre"; ana._devre_paneli(); await _k(8)
 		"duraklat": ana._duraklat(); await _k(8)
 		"kilit", "kilit_devam":   # telefon ekranı kapanıp açılır (gerçek bildirimlerle, ikişer kez)
 			await _k(30); for w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_RESUMED]: get_tree().root.propagate_notification(w)
@@ -49,7 +53,7 @@ func kur(s: String):
 				if ana.toren != null and ana.toren.aktif: await gec()
 			await _k(12)
 		"degisim": get_tree().paused = true; ana._ekran().degisim(func(): pass); await _k(8)
-		"mac_sonu": ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
+		"mac_sonu": _ornek_ist(); ana.durum = "bitti"; ana._mac_sonu_paneli(); await _k(10)
 		"tac": ana.top.hiz = Vector3(0, 0, 8); ana._out_oldu(Vector3(10, 0.1, 34.6), r); await _k(70)
 		"tac_vurus":   # top gerçekten dışarı vurulur (doğrudan _out_oldu çağırmak topun uçmasını gizliyordu)
 			ana.top.position = Vector3(-9.0, 0.11, 32.0); await _k(8); ana.top.son_dokunan = ana.ev[7]; ana.top.hiz = Vector3(1.5, 7.0, 24.0); await _k(int(OS.get_environment("TV")) if OS.has_environment("TV") else 22)
