@@ -1,7 +1,7 @@
 # Zorunlu güncelleme (globalConfig/minSurum), pil / bağlantı / veri tasarrufu uyarıları ve teşhis rozeti (diagnostics/flags)
 extends CanvasLayer
 const T = preload("res://scripts/tema.gd")
-const YAPIM := "2027-01-02-A"   # saha.html APP_BUILD ile aynı biçim; yöneticinin yazdığı en düşük sürümle karşılaştırılır
+const YAPIM := "2027-01-02-B"   # saha.html APP_BUILD ile aynı biçim; yöneticinin yazdığı en düşük sürümle karşılaştırılır
 const MAGAZA := "https://github.com/azataslan065-png/uygulama-merkezi/releases/download/apk/Uygulama-Merkezi.apk"
 var ana
 var _t := 0.0

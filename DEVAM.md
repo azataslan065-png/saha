@@ -1,4 +1,11 @@
-SIRA: Toprak (Claude) (2 Ocak 2027, 00:16 İstanbul) · v1.1.0 yeni skorbordlu test APK'sı hazır (f9d7654, SAHA.apk, 99 MB); AZAT'ın telefon denemesi bekleniyor. Yarım kod yok. Groq ONAY (ortak-oyun #2).
+SIRA: Toprak (Claude) (2 Ocak 2027, 00:57 İstanbul) · v1.1.0 kalan işler bitti, test APK'sı derleniyor. Yarım kod yok.
+
+# Kalan işler (2 Oca 2027, AZAT: "Sana ait olanları bitir")
+- **Kamera:** `--kam-olc` dört açıda 20.482 kare; yayın açısı hiç ters dönmüyor, kod değişmedi.
+- **Eski SAHA karşılaştırması** (kaynak `test/saha.html`): eksik 3 kural taşındı: oyun alanı kuralı (`main.deg_uyumlu`, `mac_ekran._degisim_ciz`), taçtan doğrudan gol yok (`_tac_at` → `_dolayli`), rakibin yorgunluk değişikliği (`_rakip_degisim`). Web'e özgü kalan: canlı izleme sayfası (TV), teşhis paneli, maç özeti oynatıcısı. Hata: kalecisi atılan takımın kale vuruşu düzeltildi.
+- **Parçalar:** `scripts/parca.gd` (bayrak direkleri tek çoklu ağ, yan hakem bayrağı, kart). VAR monitörünün kutu yedeği silindi.
+- **Kumaş ve seyirci:** `futbolcu.gdshader` `kivrim_h`, `taraftar.gdshader` giysi/atkı/bere, `taraftar3d.gdshader`. Yakındayken çalışır.
+- **Not:** ekran görüntüsünde "signal 4" çökmesi = eski Mesa önbelleği; `MESA_SHADER_CACHE_DIR` yeni klasöre verilir.
 
 # Yeni skorbord (1-2 Oca 2027, AZAT)
 - **Seçim:** tamamen yeni gövde; gol ve değişiklik 7. öneri; sarı/kırmızı kart, VAR, uzatma 3. öneri. Etiketlerin hepsi en solda. Baskı grafiği, maç çizgisi, simgeler ve seken top KALDIRILDI (AZAT 23:26, 23:49): geri koyma.

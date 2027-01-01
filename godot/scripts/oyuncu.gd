@@ -454,15 +454,7 @@ func bayrak_tak():
 	if _bayrak: return
 	var ba := _el_ek("Bayrak")
 	var g := Node3D.new(); ba.add_child(g); g.position = Vector3(0, 0.08, 0.02)
-	var sap := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.012; cm.bottom_radius = 0.012; cm.height = 0.55; sap.mesh = cm
-	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.16, 0.16, 0.16); sap.material_override = sm
-	sap.position = Vector3(0, 0.2, 0); g.add_child(sap)
-	var img := Image.create(4, 3, false, Image.FORMAT_RGB8)
-	for i in 4:
-		for j in 3: img.set_pixel(i, j, Color("#f2d21b") if (i + j) % 2 else Color("#e1261c"))
-	var bez := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.3, 0.24); bez.mesh = qm
-	var bm := StandardMaterial3D.new(); bm.albedo_texture = ImageTexture.create_from_image(img); bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bez.material_override = bm; bez.position = Vector3(0.16, 0.36, 0); g.add_child(bez)
+	g.add_child(preload("res://scripts/parca.gd").yan_bayrak())
 	_bayrak = ba
 
 # hakemin elindeki kart (sarı/kırmızı)
@@ -470,8 +462,8 @@ func kart_goster(renk: Color, sure := 1.8):
 	if yay.is_valid(): yay.call(self, "kg", {"c": "#" + renk.to_html(false), "sn": sure})
 	if _kart == null:
 		var ba := _el_ek("Kart")
-		_kart = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.09, 0.13, 0.006); _kart.mesh = bm
-		_kart.material_override = StandardMaterial3D.new(); _kart.position = Vector3(0, 0.12, 0.03); ba.add_child(_kart)
+		_kart = MeshInstance3D.new(); _kart.mesh = preload("res://scripts/parca.gd").kart()
+		var km := StandardMaterial3D.new(); km.roughness = 0.38; km.metallic_specular = 0.5; km.clearcoat_enabled = false; _kart.material_override = km; _kart.position = Vector3(0, 0.12, 0.03); ba.add_child(_kart)
 	(_kart.material_override as StandardMaterial3D).albedo_color = renk
 	if tip >= INSAN and ap.has_animation("h_hakem_kart"):   # cebinden çıkarıp kaldırır (0,35-1,55 sn arası elde)
 		tek("h_hakem_kart", 1.8); _kart_t = 0.0; _kart.visible = false; return

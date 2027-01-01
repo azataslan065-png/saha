@@ -422,21 +422,19 @@ func _yayin_alan():
 # Köşe bayrakları ve ön sıradaki sallanan dev bayraklar
 func _bayraklar():
 	var sh := preload("res://scripts/bayrak.gdshader")
-	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.42, 0.43, 0.45); dm.metallic = 0.6; dm.roughness = 0.4
 	var Y := []
 	for x in [-20.0, -9.0, 9.0, 20.0]: Y.append(Vector3(-63.8, 3, x)); Y.append(Vector3(63.8, 3, x))
 	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))   # yalnız karşı tribün: bu yanda kameranın önünü kapatır
+	var dh := 3.4; add_child(preload("res://scripts/parca.gd").direkler(Y, dh))
 	for i in Y.size() + 4:
 		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
 		if kose:   # korner direği (30 Ara, Model Üretme saha_korner): bayrak sahanın dışına bakar
 			var kn: Node3D = _I.nesne("korner"); kn.name = "korner_%d" % i; add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)) + signf(p.x) * signf(p.z) * 0.95; continue
-		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
-		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 18; pm.subdivide_depth = 5; b.mesh = pm
-		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(2.6, 1.7); pm.subdivide_width = 18; pm.subdivide_depth = 5; b.mesh = pm
+		b.position = p + Vector3(pm.size.x / 2, dh - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("faz", i * 1.7); m.set_shader_parameter("desen", [0, 2, 1, 3, 4, 2, 0, 3, 1, 4, 0, 2][i % 12]); b.material_override = m; add_child(b)
-		if not kose and absf(p.x) > 60.0: b.rotation.y = PI / 2; b.position = p + Vector3(0, cy.height - pm.size.y / 2, -pm.size.x / 2)
-		if kose: m.set_shader_parameter("c1", Color("#d8443a")); m.set_shader_parameter("c2", Color.WHITE)
-		else: _bayrak.append(b)
+		if absf(p.x) > 60.0: b.rotation.y = PI / 2; b.position = p + Vector3(0, dh - pm.size.y / 2, -pm.size.x / 2)
+		_bayrak.append(b)
 
 # Coşku: gol/şut sonrası tribün zıplar, yavaşça durulur (taraf: -1 x<0, 1 x>0, 0 hepsi)
 func coskula(miktar: float, sure := 5.0, taraf := 0.0):

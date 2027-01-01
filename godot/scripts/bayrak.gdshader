@@ -7,12 +7,13 @@ uniform vec3 c2 : source_color = vec3(1.0);
 uniform float faz = 0.0;
 uniform int desen = 0;
 uniform float isik = 1.0;
+uniform float olcek = 1.0;   // kumaşın boyu / 2,6 m (yan hakem bayrağı küçük)
 varying float kivrim;
 float dalga(vec2 u, float t){ return (sin(u.x * 6.2 - t * 5.2 + u.y * 1.6) * 0.20 + sin(u.x * 11.5 - t * 7.7 - u.y * 2.4) * 0.07 + sin(u.x * 2.1 - t * 2.0) * 0.14) * (0.12 + 0.88 * u.x); }
 void vertex(){
 	float t = TIME + faz; vec2 u = UV; float e = 0.03; float d = dalga(u, t);
 	float dx = (dalga(u + vec2(e, 0.0), t) - d) / (e * 2.6), dy = (dalga(u + vec2(0.0, e), t) - d) / (e * -1.7);
-	VERTEX.z += d; VERTEX.y += sin(u.x * 3.0 - t * 3.6) * 0.07 * u.x - 0.20 * u.x * u.x; VERTEX.x -= 0.16 * u.x * u.x * (0.6 + 0.4 * sin(t * 1.3));
+	VERTEX.z += d * olcek; VERTEX.y += (sin(u.x * 3.0 - t * 3.6) * 0.07 * u.x - 0.20 * u.x * u.x) * olcek; VERTEX.x -= 0.16 * u.x * u.x * (0.6 + 0.4 * sin(t * 1.3)) * olcek;
 	NORMAL = normalize(vec3(-dx, -dy, 1.0)); kivrim = d;
 }
 void fragment(){

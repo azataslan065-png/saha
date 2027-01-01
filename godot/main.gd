@@ -4414,7 +4414,7 @@ func _var_monitor_kur():
 	if _monitor: _monitor.visible = true; return
 	_monitor = Node3D.new(); add_child(_monitor)
 	_monitor.position = Vector3(4.5, 0, SAHA_Z + 2.6)
-	# 30 Ara: Model Üretme saha_var_monitor (ekranı sahaya dönük); eski kutular yalnız model yüklenemezse
+	# 30 Ara: Model Üretme saha_var_monitor (ekranı sahaya dönük)
 	var vm: Node3D = preload("res://scripts/insan.gd").nesne("var_monitor")
 	if vm != null:
 		vm.rotation.y = PI; _monitor.add_child(vm)
@@ -4428,13 +4428,6 @@ func _var_monitor_kur():
 				var em := ShaderMaterial.new(); em.shader = Shader.new(); em.set_shader_parameter("don", int(OS.get_environment("MON_DON")) if OS.get_environment("MON_DON") != "" else MON_DON)
 				em.shader.code = "shader_type spatial;\nrender_mode unshaded;\nuniform sampler2D t : source_color, filter_linear;\nuniform bool acik = false;\nuniform int don = 1;\nvoid fragment(){ vec2 u = UV; if (don == 1) u = vec2(u.y, 1.0 - u.x); else if (don == 2) u = vec2(1.0 - u.x, 1.0 - u.y); else if (don == 3) u = vec2(1.0 - u.y, u.x); ALBEDO = acik ? texture(t, u).rgb * 1.08 : vec3(0.02, 0.02, 0.03); }"
 				_mon_ekran = mi; _mon_mat = em; mi.material_override = em
-		return
-	var ayak := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(0.08, 1.2, 0.08); ayak.mesh = am; ayak.position.y = 0.6
-	ayak.material_override = _malzeme(Color(0.12, 0.12, 0.14), 0.0, 0.0); _monitor.add_child(ayak)
-	var ek := MeshInstance3D.new(); var em := BoxMesh.new(); em.size = Vector3(0.95, 0.6, 0.07); ek.mesh = em; ek.position.y = 1.45
-	ek.material_override = _malzeme(Color(0.05, 0.05, 0.07), 0.0, 0.0); _monitor.add_child(ek)
-	var yazi := Label3D.new(); yazi.text = "VAR"; yazi.font_size = 64; yazi.modulate = Color("#c4b5fd"); yazi.position = Vector3(0, 1.45, -0.04); yazi.rotation.y = PI
-	yazi.outline_size = 0; _monitor.add_child(yazi)
 
 var _var_geri := []
 var _var_cizgi: Array = []
