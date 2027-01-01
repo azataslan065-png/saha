@@ -161,6 +161,14 @@ func kur(s: String):
 			else:
 				ana._hrk_basla("slalom"); await _k(30); c.position = Vector3(-18.5, 2.0, -ana.SAHA_Z + 11.5); c.look_at(Vector3(-14.0, 0.3, -ana.SAHA_Z + 5.0))
 			for q in 4: await get_tree().process_frame; c.make_current()
+		"vid_slalom":   # 31 Ara: antrenman seti; slalom direkleri ve kenardaki ısınma istasyonu
+			await _k(10); var c := Camera3D.new(); c.fov = 52.0; ana.add_child(c); c.make_current(); _gecici = c
+			ana._hrk_basla("slalom"); ana.set_meta("oto", true); ana.kontrol = ana.HRK.atan; await _k(20)
+			print("VIDEO basla ", Engine.get_frames_drawn())
+			for q in 240:
+				await _k(1); var t: float = q / 240.0
+				c.position = Vector3(lerpf(-19.0, 14.0, t), lerpf(2.2, 3.0, t), lerpf(-ana.SAHA_Z + 12.0, 9.0, t)); c.look_at(Vector3(lerpf(-14.0, 20.0, t), 0.4, lerpf(-ana.SAHA_Z + 5.0, 0.0, t)))
+			print("VIDEO bitti ", Engine.get_frames_drawn()); ana.remove_meta("oto")
 		"kupa_toren", "vid_kupa":   # 31 Ara: lig şampiyonuna kupa töreni
 			await _k(20); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10); ana.toren.kupa_baslat(1, "lig")
 			print("VIDEO basla ", Engine.get_frames_drawn())
