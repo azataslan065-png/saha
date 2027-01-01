@@ -36,8 +36,7 @@ var fps_goster := true
 var oyuncu_metni := ""     # kontrol edilen oyuncu: "9 Ateş"
 var veri_metni := ""       # veri durumu (test veritabanı / örnek / çevrimdışı)
 var mesaj := ""
-var kart_renk := Color.TRANSPARENT   # adım 8: hakemin gösterdiği kart (saha.html #kart, 1,3 sn)
-var kart_sure := 0.0
+var sb                       # scripts/skorbord.gd: skor, saat, maç çizgisi, gol / değişiklik / kart / VAR / uzatma şeritleri
 var duraklat_simge := false
 var kaleci := false
 var hassas := 1.0            # adım 11: çubuk hassasiyeti (saha.html dokunmaHassas 0,5-2)
@@ -87,6 +86,7 @@ func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = T.Y8
+	sb = preload("res://scripts/skorbord.gd").new(); sb.hud = self; sb.ana = ana; add_child(sb)
 
 func _dugmeler() -> Dictionary:
 	var D := _dugmeler_varsayilan()
@@ -287,7 +287,6 @@ func _process(dt):
 	if mesaj_sure > 0.0:
 		mesaj_sure -= dt
 		if mesaj_sure <= 0.0: mesaj = ""
-	kart_sure = max(0.0, kart_sure - dt)
 	agirlik_acik = max(0.0, agirlik_acik - dt)
 	if not gol_bant.is_empty():
 		_gb_t += dt
@@ -298,8 +297,8 @@ func _process(dt):
 		if (_db_t > 2.0 and not bek) or (deg_bant.size() == 2 and ana.degs != null and ana.degs.faz == "gir"): deg_bant.pop_front(); _db_t = 0.0
 	queue_redraw()
 
-func kart(renk: Color):
-	kart_renk = renk; kart_sure = 1.3
+func kart(renk: Color, tk := -1, ad := "", no := ""):   # skorbordda kart şeridi (ekran ortasındaki dikdörtgenin yerine)
+	sb.kart(renk, maxi(0, tk), ad, no, renk.g < 0.5)
 
 # Maç sürerken olay yazısı gösterilmez (saha.html SAHA_OLAY_YAZI = false); antrenmanda ve zorunlu bildirimde görünür
 var mesaj_zorla := false
@@ -320,62 +319,6 @@ func _yuv_kutu(r: Rect2, z: Color, yc: float, kenar := Color(0, 0, 0, 0)):
 	var st := StyleBoxFlat.new(); st.bg_color = z; st.set_corner_radius_all(int(yc)); st.border_color = kenar; st.set_border_width_all(1 if kenar.a > 0.0 else 0); draw_style_box(st, r)
 
 func _gen(f: Font, m: String, b: int) -> float: return f.get_string_size(m, HORIZONTAL_ALIGNMENT_LEFT, -1, b).x
-
-# SKORBORD (saha.html #board): kod | skor | kod | süre; değişiklikte bant, golde altında gol bandı
-func _tabela() -> Rect2:
-	var k := _olc() * 0.98; var h := 38.0 * k; var y0 := 0.0
-	var cam: Rect2
-	if kod[0] == "":   # antrenman: metin
-		var f1 := int(20 * k); cam = Rect2(0, 0, _gen(T.B7, skor, f1) + 28 * k + (_gen(T.B7, dakika, f1) + 12 * k if dakika != "" else 0.0), h)
-		if skor.strip_edges() == "": return Rect2(0, 0, 10, h)
-		_yuv_kutu(cam, Color(0.035, 0.055, 0.08, 0.88), 9 * k, Color(1, 1, 1, 0.12))
-		draw_string(T.B7, Vector2(14 * k, h * 0.5 + f1 * 0.36), skor, HORIZONTAL_ALIGNMENT_LEFT, -1, f1, Color.WHITE)
-		if dakika != "": draw_string(T.B7, Vector2(cam.size.x - 14 * k - _gen(T.B7, dakika, f1), h * 0.5 + f1 * 0.36), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, f1, Color("#f0c14b"))
-		return cam
-	var fk := int(18 * k); var fs := int(26 * k); var ft := int(18 * k)
-	var kw := [_gen(T.B8, kod[0], fk) + 22 * k, _gen(T.B8, kod[1], fk) + 22 * k]
-	var sm := "%d - %d" % skor_s; var sw := _gen(T.B8, sm, fs) + 22 * k + (34 * k if ag_cubuk.size() == 2 else 0.0); var tw := maxf(_gen(T.B7, dakika, ft), 34 * k) + 18 * k + (_gen(T.B7, ek_metin, int(20 * k)) + 6 * k if ek_metin != "" else 0.0)
-	cam = Rect2(0, 0, 8 * k + kw[0] + sw + kw[1] + 8 * k + tw, h)
-	draw_circle(Vector2(-100, -100), 1, Color.WHITE)
-	_yuv_kutu(cam, Color(0.035, 0.055, 0.08, 0.88), 9 * k, Color(1, 1, 1, 0.12))
-	var x := 4 * k; var by := h * 0.5
-	for i in 2:
-		if i == 1: x += sw + 4 * k
-		_yuv_kutu(Rect2(x, 4 * k, kw[i], h - 8 * k), renk[i], 6 * k); draw_string(T.B8, Vector2(x + 11 * k, by + fk * 0.36), kod[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fk, yazi[i]); x += kw[i]
-	if ag_cubuk.size() == 2:   # şebeke çubukları (odaAgCubuk): solda odayı kuranın, sağda konuğun kendi ölçümü
-		for i in 2:
-			var sv := int(ag_cubuk[i]); var ax: float = 4 * k + kw[0] + 5 * k if i == 0 else 4 * k + kw[0] + sw - 17 * k
-			for j in 4:
-				var bh: float = (4.0 + 3.0 * j) * k; var rk := Color(1, 1, 1, 0.22)
-				if sv == 0: rk = Color(0.9, 0.325, 0.24, 0.5 if Time.get_ticks_msec() % 1000 < 500 else 0.15)
-				elif j < sv: rk = Color("#34d27b") if sv >= 3 else (Color("#f0c14b") if sv == 2 else Color("#e5533d"))
-				draw_rect(Rect2(ax + j * 3.6 * k, by + 7 * k - bh, 2.4 * k, bh), rk)
-	draw_string(T.B8, Vector2(4 * k + kw[0] + 2 * k, by + fs * 0.36), sm, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, Color.WHITE)
-	x += 4 * k; draw_line(Vector2(x, 8 * k), Vector2(x, h - 8 * k), Color(1, 1, 1, 0.14), 1.0)
-	draw_string(T.B7, Vector2(x + 9 * k, by + ft * 0.36), dakika, HORIZONTAL_ALIGNMENT_LEFT, -1, ft, Color(1, 1, 1, 0.92))
-	if ek_metin != "": draw_string(T.B7, Vector2(x + 14 * k + _gen(T.B7, dakika, ft), by + ft * 0.36), ek_metin, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * k), Color("#f0c14b"))
-	if not deg_bant.is_empty():
-		var d: Dictionary = deg_bant[0]; var gir: bool = d.faz == "gir"; var fa := int(19 * k); var fe := int(11.5 * k)
-		var ad := String(d.ad).replace("i", "İ").to_upper(); var dg := maxf(cam.size.x, _gen(T.B8, d.kod, fk) + _gen(T.B8, ad, fa) + 80 * k + _gen(T.B7, d.sira, int(14 * k)))
-		var ka := clampf(_db_t / 0.3, 0.0, 1.0)
-		var dr := Rect2(0, 0, dg * ka, h); _yuv_kutu(dr, Color("#0d1216"), 9 * k, Color(1, 1, 1, 0.12))
-		if ka >= 1.0:
-			var dk: float = _gen(T.B8, d.kod, fk) + 18 * k; _yuv_kutu(Rect2(4 * k, 4 * k, dk, h - 8 * k), d.renk, 6 * k); draw_string(T.B8, Vector2(13 * k, by + fk * 0.36), d.kod, HORIZONTAL_ALIGNMENT_LEFT, -1, fk, d.yazi)
-			draw_rect(Rect2(dk + 8 * k, 4 * k, 24 * k, h - 8 * k), Color("#2fae7a") if gir else Color("#d8443a"))
-			var uc := Vector2(dk + 20 * k, by); var u := -5.0 * k if gir else 5.0 * k; draw_colored_polygon(PackedVector2Array([uc + Vector2(-6 * k, -u), uc + Vector2(6 * k, -u), uc + Vector2(0, u)]), Color.WHITE)
-			draw_string(T.B7, Vector2(dk + 40 * k, by - 5 * k), "OYUNA GİRİYOR" if gir else "OYUNDAN ÇIKIYOR", HORIZONTAL_ALIGNMENT_LEFT, -1, fe, Color(1, 1, 1, 0.65)); draw_string(T.B8, Vector2(dk + 40 * k, by + 11 * k), ad, HORIZONTAL_ALIGNMENT_LEFT, -1, fa, Color.WHITE)
-			if d.sira != "": draw_string(T.B7, Vector2(0, by + 4 * k), d.sira, HORIZONTAL_ALIGNMENT_RIGHT, dg - 9 * k, int(14 * k), Color(1, 1, 1, 0.7))
-	if not gol_bant.is_empty():
-		var g: Dictionary = gol_bant; var ac := clampf(_gb_t / 0.4, 0.0, 1.0) * clampf((5.4 - _gb_t) / 0.35, 0.0, 1.0); var gh := 36.0 * k; var gy := h + 4 * k
-		var ga := (String(g.ad) if g.ad != "" else "Gol").replace("i", "İ").to_upper(); var f3 := int(20 * k); var gk: float = _gen(T.B8, g.kod, fk) + 24 * k; var dks := "%d'" % g.dk
-		var gw := maxf(cam.size.x, gk + 36 * k + maxf(_gen(T.B8, ga, f3), 70 * k) + 24 * k + _gen(T.B7, dks, int(16 * k)) + 20 * k)
-		_yuv_kutu(Rect2(0, gy, gw, gh * ac), Color("#0d1216"), 9 * k, Color(1, 1, 1, 0.12))
-		if ac > 0.95:
-			_yuv_kutu(Rect2(0, gy, gk, gh), g.renk, 9 * k); draw_string(T.B8, Vector2(12 * k, gy + gh * 0.5 + fk * 0.36), g.kod, HORIZONTAL_ALIGNMENT_LEFT, -1, fk, g.yazi)
-			draw_char(T.IKON, Vector2(gk + 9 * k, gy + gh * 0.5 + 7 * k), String.chr(0xe95d), int(17 * k), Color.WHITE)
-			draw_string(T.B7, Vector2(gk + 36 * k, gy + 13 * k), "KENDİ KALESİNE" if g.kk else "GOL", HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), Color("#f0c14b")); draw_string(T.B8, Vector2(gk + 36 * k, gy + 29 * k), ga, HORIZONTAL_ALIGNMENT_LEFT, -1, f3, Color.WHITE)
-			draw_string(T.B7, Vector2(0, gy + gh * 0.5 + 4.5 * k), dks, HORIZONTAL_ALIGNMENT_RIGHT, gw - 14 * k, int(16 * k), Color(1, 1, 1, 0.75))
-	return cam
 
 func _ust_ciz():
 	var k := _olc(); var Y := _ust_yerler(); var sol: float = Y.kam.position.x if not Y.has("agr") else Y.agr.position.x
@@ -441,20 +384,7 @@ func _radar_ciz():
 func _draw():
 	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
 	if not duzen_modu and not tekrar_gizle and not var_ekran: _isimler(); _radar_ciz()
-	var r := _tabela() if not skor_gizli and not tekrar_gizle else Rect2(Vector2(18, 14) * o, Vector2(10, 36 * o))
 	if not tekrar_gizle and not var_ekran and not duzen_modu: _ust_ciz()
-	# VAR bandı ve tekrar çerçevesi (saha.html varBand / yayın ekranı)
-	if var_ekran:
-		pass   # tekrarda yazı / çerçeve yok (AZAT, 25 Ara)
-	if var_bant != "":
-		var bs := int(18 * o); var as_ := int(13 * o)
-		var bw: float = max(_font.get_string_size(var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x, _font.get_string_size(var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_).x) + 86 * o
-		var br := Rect2(Vector2((size.x - bw) * 0.5, 62 * o), Vector2(bw, 52 * o))
-		_yuv_kutu(br, Color(0.035, 0.055, 0.08, 0.94), 9 * o, Color(1, 1, 1, 0.12))
-		_yuv_kutu(Rect2(br.position, Vector2(56 * o, br.size.y)), var_renk, 9 * o)
-		draw_string(_font, br.position + Vector2(8 * o, 33 * o), var_kutu, HORIZONTAL_ALIGNMENT_CENTER, 40 * o, int(17 * o), Color.WHITE)
-		draw_string(_font, br.position + Vector2(68 * o, 23 * o), var_bant, HORIZONTAL_ALIGNMENT_LEFT, -1, bs, Color.WHITE)
-		draw_string(_font, br.position + Vector2(68 * o, 42 * o), var_alt, HORIZONTAL_ALIGNMENT_LEFT, -1, as_, Color(1, 1, 1, 0.72))
 	# penaltı atışları tablosu (saha.html penTablo): ekranın üstünde ortada
 	if not pen_tablo.is_empty():
 		var n: int = max(5, max(pen_tablo.a.size(), pen_tablo.b.size()))
@@ -480,12 +410,6 @@ func _draw():
 		var p := Vector2((size.x - w) / 2.0, size.y * 0.36)
 		draw_string_outline(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, int(8 * o), Color(0, 0, 0, 0.6))
 		draw_string(_font, p, mesaj, HORIZONTAL_ALIGNMENT_LEFT, -1, ms, Color(1, 1, 1))
-	# kart
-	if kart_sure > 0.0:
-		var a: float = clamp(kart_sure / 0.3, 0.0, 1.0)
-		var kr := Rect2(Vector2(size.x / 2.0 - 34 * o, size.y * 0.46 - 48 * o), Vector2(68 * o, 96 * o))
-		draw_rect(Rect2(kr.position + Vector2(4, 5) * o, kr.size), Color(0, 0, 0, 0.35 * a))
-		draw_rect(kr, Color(kart_renk.r, kart_renk.g, kart_renk.b, a))
 	if duzen_modu:   # düzenleme ekranı: karartma + başlık + alt düğmeler
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
 		draw_string(_font, Vector2(0, 70 * o), "Joystick ve düğmeleri parmağınla sürükleyerek yerleştir", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(17 * o), Color.WHITE)

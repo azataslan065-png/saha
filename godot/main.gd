@@ -1769,7 +1769,7 @@ func _veri_hazir(takimlar: Array, lig_adi: String):
 		if a == "--ag-gol-test":   # iki cihaz: değişiklik, kart, gol → konukta bant / ses / kart
 			get_tree().create_timer(13.0).timeout.connect(func():
 				if ag_rol != "host": return
-				_hakem_kart(Color("#f0c14b")); hud.kart(Color("#f0c14b")); deg_kuyruk.clear(); degisim_iste(ev[8], 0)
+				_hakem_kart(Color("#f0c14b"), ev[8]); deg_kuyruk.clear(); degisim_iste(ev[8], 0)
 				await get_tree().create_timer(4.0).timeout
 				durum = "oyun"; var g = ev[9]; g.position = Vector3(hy(1) * 44.0, 0, 2.0); g.rotation.y = atan2(hy(1), 0.0); for q in dep: if q.mevki == "K": q.position = Vector3(hy(1) * 51.0, 0, -14.0)
 				top.sahip = g; top.position = g.position + Vector3(hy(1), 0.1, 0); _sut(g, 0.7, Vector3(hy(1), 0, 0)))
@@ -2729,7 +2729,7 @@ func _kart_ver(p, agir: bool, ozel := ""):
 	if ozel == "dogsoKirmizi": _kirmizi(p, p.sari); return
 	if ozel == "dogsoSari" or (ozel == "spa" and randf() < 0.7):
 		if p.sari >= 1: _kirmizi(p, p.sari); return
-		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _hakem_kart(Color("#f0c14b")); _kart_ses("sari", p); return
+		p.sari += 1; ist.sari += 1; _olay("yellow", p); _hakem_kart(Color("#f0c14b"), p); _kart_ses("sari", p); return
 	var onceki: int = p.sari
 	var r := randf()
 	var kirmizi_esik := 0.05 if agir else 0.0
@@ -2741,12 +2741,12 @@ func _kart_ver(p, agir: bool, ozel := ""):
 		return
 	if r < kirmizi_esik or (p.sari >= 1 and r < sari_esik): _kirmizi(p, onceki)
 	elif r < sari_esik:
-		p.sari += 1; ist.sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _hakem_kart(Color("#f0c14b")); _kart_ses("sari", p)
+		p.sari += 1; ist.sari += 1; _olay("yellow", p); _hakem_kart(Color("#f0c14b"), p); _kart_ses("sari", p)
 
 func _kirmizi(p, onceki: int):
 	p.sari = 2; p.dis = true; istat[p.takim].kirmizi += 1
 	_olay("yellow2red" if onceki >= 1 else "red", p)
-	hud.kart(Color("#d8443a")); _hakem_kart(Color("#d8443a"))
+	_hakem_kart(Color("#d8443a"), p)
 	set_meta("kirmizi_ilk", (ev if p.takim == 1 else dep).filter(func(q): return q.dis).size() == 1)
 	_kart_ses("yellow2red" if onceki >= 1 else "kirmizi", p)
 	if top.sahip == p: top.sahip = null
@@ -4258,8 +4258,9 @@ func _hakemler_adim(dt: float):
 		r.position.z = clamp(r.position.z, -36.5, 36.5)
 
 # kartta hakem kolunu kaldırıp kartı gösterir
-func _hakem_kart(renk: Color):
-	ag_ol.yay("kr", {"c": "#" + renk.to_html(false)})
+func _hakem_kart(renk: Color, p = null):
+	var ki := -1 if p == null else (0 if p.takim == 1 else 1); var kad := "" if p == null else String(p.ad); var kno := "" if p == null else String(p.forma_no)
+	hud.kart(renk, ki, kad, kno); ag_ol.yay("kr", {"c": "#" + renk.to_html(false), "i": ki, "ad": kad, "no": kno})
 	if hakem: hakem.kart_goster(renk, 1.8)
 
 # penaltıda kolunu penaltı noktasına uzatır
@@ -4297,7 +4298,7 @@ func _var_pen_var(m, i, agir: bool, spot: Vector3):
 
 func _var_sari(p):
 	if p.sari >= 1: _kirmizi(p, p.sari); return
-	p.sari += 1; istat[p.takim].sari += 1; _olay("yellow", p); hud.kart(Color("#f0c14b")); _hakem_kart(Color("#f0c14b")); _kart_ses("sari", p)
+	p.sari += 1; istat[p.takim].sari += 1; _olay("yellow", p); _hakem_kart(Color("#f0c14b"), p); _kart_ses("sari", p)
 
 # ═════════════════════════ KONUM KAYDI + VAR (adım 8d; saha.html VAR / varBaslat / varAdim / varOfsaytIncele) ═════════════════════════
 # Kayıt: 30 Hz, son 5 sn — top konumu ve her oyuncunun x, z, yön açısı. VAR tekrarı ve gol tekrarı bundan oynatılır.

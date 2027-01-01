@@ -106,6 +106,28 @@ func kur(s: String):
 				await _k(1); n += 1
 				if bk != "" and bk == ana.degs.faz and ana.degs.t > {"cik": 1.2, "cak": 0.45, "gir": 1.3}[bk]: break
 			print("DEG faz=", ana.degs.faz, " kare=", n); print("VIDEO bitti ", Engine.get_frames_drawn())
+		"skorbord", "vid_skorbord":   # yeni skorbord: bütün olaylar gerçek oyun yollarından; "skorbord" levha, "vid_" video
+			if OS.get_cmdline_user_args().has("--hizli3b"): ana.get_viewport().scaling_3d_scale = 0.3
+			var H = ana.hud; var levha: Image = null; var kr := 0; var vid: bool = s == "vid_skorbord"; ana.demo = false; ana.set_meta("oto", true); await _k(20); ana.sure = ana.HALF + ana.HALF * 0.4; ana.devre = 2
+			ana.olaylar = [{"type": "goal", "min": 23, "player": "Ateş", "team": "home"}, {"type": "yellow", "min": 34, "player": "Koç", "team": "home"}, {"type": "goal", "min": 51, "player": "Uslu", "team": "away"}]; ana.skor = [1, 1]; await _k(40); print("VIDEO basla ", Engine.get_frames_drawn())
+			var o1 = ana.ev[9]; var o2 = ana.dep[5]; var ADIM := [
+				["gol", func(): ana._olay("goal", o1); ana.skor[0] += 1; H.gol_bant = {"kod": H.kod[0], "renk": H.renk[0], "yazi": H.yazi[0], "ad": "Mert Ateş", "dk": 64, "kk": false}; H._gb_t = 0.0, [8, 12, 18, 80], 170], ["sari", func(): ana._olay("yellow", o2); ana._hakem_kart(Color("#f0c14b"), o2), [5, 12, 40, 90], 105],
+				["degis", func(): var L := [["cik", "Mert Şahin"], ["gir", "Kaan Öztürk"]]; ana._olay("sub", ana.ev[7]); for x in L: H.deg_bant.append({"faz": x[0], "ad": x[1], "kod": H.kod[0], "renk": H.renk[0], "yazi": H.yazi[0], "sira": ""}); H._db_t = 0.0, [10, 40, 66, 100], 140],
+				["gol2", func(): ana._olay("goal", o2); ana.skor[1] += 1; H.gol_bant = {"kod": H.kod[1], "renk": H.renk[1], "yazi": H.yazi[1], "ad": "Abdurrahman Karamustafaoğlu", "dk": 67, "kk": true}; H._gb_t = 0.0, [9, 20, 60, 142], 170], ["var", func(): H.var_bant = "VAR KONTROLÜ"; H.var_alt = "Gol inceleniyor"; H.var_renk = Color("#8b5cf6"), [6, 14, 40, 60], 62],
+				["iptal", func(): H.var_bant = "GOL İPTAL"; H.var_alt = "Ofsayt"; H.var_renk = Color("#d8443a"); ana.skor[1] -= 1; ana.olaylar.pop_back(), [5, 9, 16, 60], 90], ["kapan", func(): H.var_bant = "", [5, 10], 40],
+				["kirmizi", func(): ana._olay("red", o2); ana._hakem_kart(Color("#d8443a"), o2), [12, 60], 105], ["uzatma", func(): ana.sure = ana.HALF * 2.0 + 2.0; ana.uzatma = ana.HALF * 4.0 / 45.0; ana.uzatma_verildi = true, [14, 50], 110],
+				["ofsayt", func(): H.var_kutu = ""; H.var_bant = "OFSAYT"; H.var_alt = "Fark 0,23 m · Mert Şahin önde"; H.var_renk = Color("#d8443a"), [14, 40], 60], ["son", func(): H.var_kutu = "VAR"; H.var_bant = ""; ana._boya_renk[1][0] = Color("#f2b705"); ana._boya_renk[-1][0] = Color("#14181d"); ana.hud_tabela(), [14, 26, 36, 60], 70]]
+			for A in ADIM:
+				if A[0] == "ofsayt" or A[0] == "kapan": pass
+				A[1].call(); var n := 0
+				while n < A[3]:
+					await _k(1); n += 1
+					if not vid and n in A[2]:
+						await RenderingServer.frame_post_draw; var im: Image = ana.get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var g := int(im.get_width() * 0.40); var yk := int(im.get_height() * 0.27)
+						if levha == null: levha = Image.create(g * 4, yk * 9, false, Image.FORMAT_RGB8)
+						levha.blit_rect(im, Rect2i(0, 0, g, yk), Vector2i(kr % 4 * g, kr / 4 * yk)); kr += 1
+			print("VIDEO bitti ", Engine.get_frames_drawn()); ana.remove_meta("oto")
+			if levha != null: levha.save_jpg(K + "/levha.jpg", 0.9); print("LEVHA ", kr)
 		"vid_mac":   # yayın kamerasında açık oyun (titreme ve hareket denetimi)
 			ana.set_meta("oto", true); await _k(20); print("VIDEO basla ", Engine.get_frames_drawn()); await _k(210); print("VIDEO bitti ", Engine.get_frames_drawn()); ana.remove_meta("oto")
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)

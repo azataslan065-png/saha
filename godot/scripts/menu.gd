@@ -1343,7 +1343,7 @@ static func _yen_kat(n: String) -> Array:   # SahaDestek kategori
 	if var_mi.call(["eklendi", "sistemi", "özelliği"]): return ["Yeni Özellik", Color("#4ade80")]
 	return ["İyileştirme", Color("#60a5fa")]
 const SURUM_NOTU := {"v": "1.1.0", "date": "Ocak 2027", "notes": ["Yeni: Baştan tasarlanan arayüz. Menü solda sabit, kadro tek ekranda, bütün pencereler aynı düzende.",
-	"Yeni: Duran toplarda hedef halkası ve topun gideceği yol. Çubukla noktayı sen seçersin.", "Yeni: Oyuncu değişikliği sahnesi. Çıkan oyuncu çizgide giren oyuncuyla çakar, sonra kulübeye gider.",
+	"Yeni: Baştan tasarlanan skorbord. Gol, değişiklik, kart, VAR ve uzatma kendi animasyonuyla, en solda açılır.", "Yeni: Duran toplarda hedef halkası ve topun gideceği yol. Çubukla noktayı sen seçersin.", "Yeni: Oyuncu değişikliği sahnesi. Çıkan oyuncu çizgide giren oyuncuyla çakar, sonra kulübeye gider.",
 	"Yeni: Devre arasında maç istatistikleri.", "Düzeltme: Baskı düğmesine basılıyken topu kapınca istemeden şut çekilmiyor.", "Düzeltme: Giriş videosu takılmıyor.", "Düzeltme: Seyirci ve saha kenarındakilerde siyah leke kalmıyor."]}
 func yenilikler():
 	if _main and _main.hizmet.surumler.size() > 0: ayarlar.yaz("yenilikGor", String(_main.hizmet.surumler[0].get("v", "")))

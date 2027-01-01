@@ -59,7 +59,7 @@ func _uygula(k: String, x: Dictionary, S: Dictionary):
 		"gm": ana.ses.gol_muzik(String(x.get("u", "")))
 		"gb": gb_t = ana._zaman(); ana.hud_tabela(); var i := int(x.i); h.gol_bant = {"kod": h.kod[i], "renk": h.renk[i], "yazi": h.yazi[i], "ad": String(x.get("ad", "")), "dk": int(x.get("dk", 0)), "kk": bool(x.get("kk", false))}; h._gb_t = 0.0
 		"dg": ana.hud_tabela(); var i := int(x.i); h.deg_bant.append({"faz": x.faz, "ad": String(x.ad), "kod": h.kod[i], "renk": h.renk[i], "yazi": h.yazi[i], "sira": ""})
-		"kr": h.kart(Color(String(x.c)))
+		"kr": h.kart(Color(String(x.c)), int(x.get("i", -1)), String(x.get("ad", "")), String(x.get("no", "")))
 		"kg", "is":
 			var H: Array = [ana.hakem] + ana.yan_hakemler; var i := int(x.i)
 			if i < H.size() and H[i] != null:
