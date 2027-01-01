@@ -34,7 +34,7 @@ class Canli extends Control:   # sol, sağ ve hareket çubuğu + basılan tuşla
 static func kur(m) -> Control:
 	var hud = m._main.hud; var H: Dictionary = hud.kol_hrk; var kay: ScrollContainer = m._kaydir(); var v: VBoxContainer = kay.get_child(0)
 	var yaz := func(k: String, d): var h: Dictionary = (m.ayarlar.al("kolHareket", {}) as Dictionary).duplicate(); h[k] = d; m.ayarlar.yaz("kolHareket", h); m._ac("kol")
-	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 14); v.add_child(ust); ust.add_child(m._dug("‹ Ayarlar", func(): hud.kol_dinle = ""; m._ac("ayarlar"), true)); ust.add_child(T.yazi("Konsol kolu", 21, T.TX, T.Y9))
+	m._bas_orta.add_child(m._dug("‹ Ayarlar", func(): hud.kol_dinle = ""; m._ac("ayarlar"), true))
 	var L := Input.get_connected_joypads(); var k1: VBoxContainer = m._ayar_kart("Kol", v)
 	if L.is_empty(): k1.add_child(T.yazi("Kol görünmüyor. Kolu bağla ve herhangi bir tuşuna bas.", 16, Color(T.TX, 0.7), T.Y5))
 	for i in L:
@@ -43,9 +43,9 @@ static func kur(m) -> Control:
 	var k3: VBoxContainer = m._ayar_kart("Çubuk ve hareket", v)
 	var seg := func(k: String, S: Array) -> Control:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
-		for x in S: h.add_child(m._hap(x[1], H[k] == x[0], func(): yaz.call(k, x[0])))
+		for x in S: h.add_child(m._cip(x[1], H[k] == x[0], func(): yaz.call(k, x[0])))
 		return h
-	var ac := func(k: String) -> Control: return m._hap("Açık" if H[k] else "Kapalı", H[k], func(): yaz.call(k, not H[k]))
+	var ac := func(k: String) -> Control: var an: Button = T.Anahtar.new(H[k]); an.pressed.connect(func(): yaz.call(k, not H[k])); return an
 	k3.add_child(m._ayar_satir("Hareket çubuğu", "Otomatik: hangisi itilirse", seg.call("cubuk", [["oto", "Otomatik"], ["sol", "Sol"], ["sag", "Sağ"], ["ozel", "Özel"]])))
 	var ab: Button = m._hap("Çubuğu algıla", false, func(): pass); k3.add_child(m._ayar_satir("Çubuk tanınmıyor mu?", ("Özel: eksen %d / %d" % [int(H.ax[0]), int(H.ax[1])]) if H.cubuk == "ozel" else "Kolun eksenlerini kendisinden öğren", ab))
 	ab.pressed.connect(func():

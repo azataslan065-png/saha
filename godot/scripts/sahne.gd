@@ -13,7 +13,24 @@ func _ready():
 	while ana.menu == null or ana.veri.takimlar.is_empty(): await _k(5)
 	await _k(30)
 	for s in S.filter(func(x): return MENU.has(x)): ana.menu._alt = "forma" if s == "menu_forma" else ("transfer" if s in ["menu_transfer", "menu_sat", "menu_piyasa"] else "kadro"); ana.menu._tr_alt = {"menu_sat": "sat", "menu_piyasa": "piyasa"}.get(s, "al"); ana.menu._ayar_bolum = {"menu_ayar_mac": "mac", "menu_ayar_kontrol": "kontrol"}.get(s, "ses"); ana.menu._kay_y["takim"] = 460 if s == "menu_kadro2" else 0; ana.menu._ac(MENU[s]); await _k(25); await cek(s)
-	S = S.filter(func(x): return not MENU.has(x))
+	for s in S.filter(func(x): return String(x).begins_with("pop_")):
+		var M = ana.menu; M._alt = "kadro"; M._kay_y["takim"] = 0; M._ac("takim"); await _k(12); var ids: Array = ana.veri.havuz.keys(); var sat: Array = ids.filter(func(i): return ana.veri.havuz[i] is Dictionary and ana.veri.havuz[i].get("satista", false) and not ana.veri.artirma_aktif(ana.veri.havuz[i])); var ben: String = ana.veri.kadro_ham().ilk11[9]
+		match s:
+			"pop_cikis": M._onay("Çıkış", [], "SAHA kapatılsın mı?", "Kapat", true)
+			"pop_detay": M._oyuncu_detay(ben)
+			"pop_al": M._al_sor(sat[0])
+			"pop_teklif": M._teklif_sor(ids.filter(func(i): return ana.veri.artirma_aktif(ana.veri.havuz[i]))[0])
+			"pop_para": M.ek.para_ac()
+			"pop_yenilik": M.yenilikler()
+			"pop_rehber": M.rehber_ac(1)
+			"pop_duran": M._duran_secici("penalti", "Penaltı")
+			"pop_karsilas": M.ek.karsilastir(sat[0])
+			"pop_kol": M._ac("kol")
+			"pop_gb": M._ac("geribildirim")
+			"pop_talimat": M._ac("talimat")
+		await _k(20); await cek(s)
+		for c in M.get_children(): if c.get_index() > 3 and c is Control and c.find_children("*", "CenterContainer", false, false).size() > 0: c.queue_free()
+	S = S.filter(func(x): return not MENU.has(x) and not String(x).begins_with("pop_"))
 	if S.size() > 0:
 		ana._mac_baslat("rastgele"); await _k(15)
 		if ana.oncesi != null and ana.oncesi.acik: ana.oncesi.kapat()
@@ -39,6 +56,10 @@ func kur(s: String):
 			ana.devre = 2; ana.sure = ana.HALF; ana._baslama_vurusu(1, false); ana._toren().basla("ikinci", func(): ana.durum_sure = 1.2); await _k(45); if s.ends_with("_gec"): await gec()
 		"devre_arasi": _ornek_ist(); ana.durum = "devre"; ana._devre_paneli(); await _k(8)
 		"duraklat": ana._duraklat(); await _k(8)
+		"mac_oncesi": ana._baslama_yer(); ana._oncesi_ac(ana._oncesi_bilgi("Rastgele maç", 8), func(): pass, func(): pass); await _k(90)
+		"gir_ana", "gir_panel":
+			var ck := CanvasLayer.new(); ck.layer = 20; ana.add_child(ck); var gg = preload("res://scripts/giris.gd").new(); ck.add_child(gg); gg.kur(ana.veri); if s == "gir_panel": gg._menu_ac()
+			await _k(30); _gecici_k = ck
 		"kilit", "kilit_devam":   # telefon ekranı kapanıp açılır (gerçek bildirimlerle, ikişer kez)
 			await _k(30); for w in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_RESUMED]: get_tree().root.propagate_notification(w)
 			await _k(10); if s == "kilit_devam": ana._devam(); await _k(20)
@@ -194,8 +215,10 @@ func kur(s: String):
 			while n < 3000 and not (ana.VAR.get("faz", "") == "izle" and ana.VAR.t > (1.3 if s == "var_canli" else 4.0)): await _k(1); n += 1
 		_: await _k(40)   # mac: açık oyun
 var _gecici: Camera3D
+var _gecici_k: CanvasLayer
 func cek(s: String):
 	await RenderingServer.frame_post_draw; ana.get_viewport().get_texture().get_image().save_jpg(K + "/" + s + ".jpg", 0.88)
+	if _gecici_k: _gecici_k.queue_free(); _gecici_k = null
 	if _gecici: _gecici.queue_free(); _gecici = null; ana.kamera.make_current()
 	var hud = ana.hud; C.append({"sahne": s, "kamera": ana._kam_ad(), "durum": ana.durum, "duraklatilmis": get_tree().paused, "mac_ekrani_gorunur": hud.is_visible_in_tree(), "cubuk_takili": hud._joy_id != -1, "kos_basili": hud.kos_basili, "sut_basili": hud.sut_basili, "duran_top": ana.duran_tur if ana.durum in ["duran", "baslama"] else "", "topu_kullanan_kontrolde": ana.kontrol == ana.duran_oyuncu})
 	print("SAHNE ", C[-1])
