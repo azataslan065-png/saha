@@ -173,10 +173,11 @@ func _ready():
 	var el_y: float = stc._tabela.global_position.y; b("tabela elde, baş hizasında", el_y > 1.5 and el_y < 2.6, el_y)
 	for q in 260: await _k(1)
 	b("tabela 3,5 sn sonra iner", not stc._tabela.visible)
-	var cak_oldu := false; var en_el := 9.0; ana.durum = "duran"; var tam := false; var dug := true; var kam_y := 99.0; var skor_var := false; var top_bekler := true
+	var cak_oldu := false; var en_el := 9.0; ana.durum = "duran"; var tam := false; var dug := true; var kam_y := 99.0; var skor_var := false; var top_bekler := true; var saat0 := -1.0; var saat1 := -1.0
 	ana.degs.bitir(); ana.deg_hak[1] = 3; dp = ana.ev[8]; dp.position = Vector3(-4, 0, 20); ana.degisim_iste(dp, ana.deg_uygun_yedek(dp)); await _k(3)
 	for q in 1400:
 		ana.durum = "duran"; await _k(1)
+		if ana.degs.cekim: saat1 = ana.sure; saat0 = ana.sure if saat0 < 0.0 else saat0
 		if ana.degs.cekim: tam = true; dug = dug and ana.hud.sahne_gizle; kam_y = minf(kam_y, ana.kamera.position.y); skor_var = ana.hud.sb.gorunur(); top_bekler = top_bekler and ana.durum_sure > 0.0
 		if ana.degs.faz == "cak" and ana.degs._cakti and ana.degs.giren != null:
 			cak_oldu = true; var els := []
@@ -186,6 +187,7 @@ func _ready():
 	b("iki oyuncu çakar, elleri buluşur", cak_oldu and en_el < 0.25, [cak_oldu, snappedf(en_el, 0.01)])
 	b("değişiklik tam ekranda: ana kamera çeker, köşe penceresi yok", tam and kam_y < 3.0 and ana.degs.find_children("*", "SubViewport", true, false).is_empty(), [tam, snappedf(kam_y, 0.1)])
 	b("sahnede düğmeler gizli, skorbord görünür, oyun bekler", dug and skor_var and top_bekler, [dug, skor_var, top_bekler])
+	b("sahne sürerken maç saati durur", saat0 >= 0.0 and absf(saat1 - saat0) < 0.05, [saat0, saat1])
 	await _k(3); b("sahne bitince maçın açısı ve düğmeler geri gelir", not ana.hud.sahne_gizle and ana.kamera.position.y > 4.0 and ana._kam_ad() == String(ana.ayarlar.al("kamera", "yayin")), [ana.hud.sahne_gizle, ana.kamera.position.y])
 	ana.deg_hak[1] = 3; ana.yedekler[1] = y_kop; ana.durum = "duran"; var dq = ana.ev[7]
 	for a7 in ana.ev: if a7.mevki != "K" and not a7.dis and a7 != ana.duran_oyuncu and ana.deg_uygun_yedek(a7) >= 0: dq = a7

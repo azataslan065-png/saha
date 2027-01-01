@@ -1,4 +1,4 @@
-SIRA: Toprak (Claude) (2 Ocak 2027, 01:09 İstanbul) · v1.1.0 kalan işler bitti; test APK'sı hazır (6c150ec, SAHA.apk, 99 MB). AZAT'ın telefon denemesi bekleniyor. Yarım kod yok. Gemini ONAY, Groq ONAY (ortak-oyun #2).
+SIRA: Toprak (Claude) (2 Ocak 2027, 02:25 İstanbul) · Skorbord eski boyuna indi (218 birim), oyuncu değişikliği tam ekran (köşe penceresi kalktı, Geç düğmesi, saat durur). Sınama 201/201. Test APK'sı derleniyor, denetim bekleniyor. Yarım kod yok.
 
 # Kalan işler (2 Oca 2027, AZAT: "Sana ait olanları bitir")
 - **Kamera:** `--kam-olc` dört açıda 20.482 kare; yayın açısı hiç ters dönmüyor, kod değişmedi.

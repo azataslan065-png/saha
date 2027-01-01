@@ -2215,6 +2215,7 @@ func _saat_metni() -> String:
 func _saat_adim(dt: float):
 	if ant_tur != "" or _serbest(): return       # antrenmanda süre ve devre yok
 	if not PEN.is_empty() and PEN.faz != "bitti": return   # penaltı atışlarında saat durur
+	if degs and degs.cekim: return   # tam ekran değişiklik sahnesinde saat durur (gol tekrarındaki gibi); uzatmaya sabit 30 sn eklenir
 	var durdu := durum == "duran" or durum == "gol" or durum == "var" or durum == "tekrar"
 	if durum == "oyun" or durdu:
 		sure += dt

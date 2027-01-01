@@ -129,7 +129,9 @@ func kamera(k: Camera3D, dt: float) -> bool:
 	var c: Vector3 = cikan.position; var yakin: float = clampf(1.0 - (c.distance_to(yer) - 1.5) / 5.0, 0.0, 1.0) if faz != "gir" else 0.0; yakin = smoothstep(0.0, 1.0, yakin)
 	var h := c.lerp(yer + Vector3(-YAN / 2, 0, ARA / 2), yakin) + Vector3(0, lerpf(1.0, 1.15, yakin), 0); var yer2: Vector3
 	if faz == "gir": yer2 = c + Vector3(-3.6 * signf(c.x), 2.2, -5.4)
-	else: yer2 = (c + Vector3(3.6 * signf(-c.x + 0.01), 1.9, -4.8)).lerp(yer + Vector3(-3.35 * signf(yer.x), 1.65, -0.8), yakin)
+	else: yer2 = (c + Vector3(3.6 * signf(-c.x + 0.01), 1.9, -4.8)).lerp(yer + Vector3(-3.15 * signf(yer.x), 1.65, -0.62), yakin)
 	if _bak == Vector3.ZERO: _bak = h; _yer = yer2
 	var s := 1.0 - exp(-dt * 3.2); _bak = _bak.lerp(h, s); _yer = _yer.lerp(yer2, s)
-	k.position = _yer; k.fov = _fov; k.look_at(_bak); return true
+	k.position = _yer; k.fov = _fov; k.look_at(_bak)
+	if faz == "gir" and p and is_instance_valid(p): p.visible = not p.dis and Vector2(p.position.x - _yer.x, p.position.z - _yer.z).length() > 1.4   # yerine koşarken merceğe girmesin
+	return true
