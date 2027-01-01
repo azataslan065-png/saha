@@ -1,3 +1,11 @@
+SIRA: Toprak (Claude) (1 Ocak 2027, 18:55 İstanbul) · v1.1.0 çalışması sürüyor.
+
+# v1.1.0 (1 Oca 2027, AZAT'ın 16:11 isteği)
+- **İstek:** ad her yerde SAHA; giriş videosu takılması; Baskı bırakılınca şut çekilmesi; duran top hedef göstergesi ve taşınmamış özellikler; v1.1.0 arayüzü (pencereler dahil); AAA görüntü; bağımsız eleştirmen ve ikinci tur. Panodan: "Çak modelini ekle".
+- **Biten:** ad/sürüm (APK adı SAHA.apk, paket kimliği aynı); `acilis.gd` (video bitince kurulum, `main._nefes`); `hud.baski_dugmesi`; `duran_hedef.gd` + `hedef_*.gdshader`; `degisim_sahne.gd` (çak, köşe penceresi, ana kamera değişmez); yeni tema (`tema.gd` B6/B7/B8 Barlow Condensed, `secim`, `Anahtar`), sol menü, kadro, ortak `_cerceve`/`_pencere`, HUD simgeleri; `bayrak.gdshader`; seyirci renk çeşitliliği.
+- **Bulunan nedenler:** Mobil işleyicide ALPHA_SCISSOR_THRESHOLD değişken olunca seyirci siyah kalıyor, eşik sabit olmalı. Model Üretme AO dokuları bozuk gelebiliyor: yeni modelde `python3 godot/araclar/ao_duzelt.py`. Hareket/model değişirse `araclar/hareket_pisir.gd` yeniden çalışmalı.
+- **Zayıf kalan:** yakın plan seyirci ve forma kumaşı; gerçek telefonda hız ölçülmedi; iki telefonla maç.
+
 SIRA: Claude (1 Ocak 2027, 12:40 İstanbul) · sürüm 45 telefonda denendi; yarım kod YOK, yeni iş AZAT'tan istek gelince.
 
 # SÜRÜM 45 TELEFON SONUCU (1 Oca 2027, 12:33)

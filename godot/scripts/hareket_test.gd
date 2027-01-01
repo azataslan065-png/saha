@@ -285,4 +285,15 @@ func _ready():
 	ana._hrk_basla("hizSurus"); await _k(5)
 	b("hızlı top sürme koridorunda huni ve disk", say_ad.call("ant_huni") >= 10 and say_ad.call("ant_disk") >= 10, [say_ad.call("ant_huni"), say_ad.call("ant_disk")])
 	ana._hrk_temizle(); ana.ant_tur = ""; await temiz()
+	# v1.1.0: Baskı basılıyken top kazanılınca şut çekmesin
+	var hh = ana.hud; hh.birak(); hh.rakip_topta = true; hh._bas("sut", true); b("rakip toptayken düğme Baskı", hh.baski_basili and not hh.sut_basili)
+	hh.rakip_topta = false; hh.etiket.sut = "Şut"; hh._bas("sut", false); b("top kazanılınca Baskı bırakılır, şut çekilmez", hh.sut_birakti < 0.0 and not hh.baski_basili and not hh.sut_basili, hh.sut_birakti)
+	hh._bas("sut", true); b("yeniden basınca Şut dolar", hh.sut_basili); hh.birak()
+	# v1.1.0: duran topta top, halkanın gösterdiği yerden geçer
+	for kn in [["penalti", Vector3(ana.hy(1) * 41.5, 0.11, 0)], ["serbest", Vector3(ana.hy(1) * 29.0, 0.11, 8)], ["korner", Vector3(ana.hy(1) * 52.0, 0.11, 33.5)]]:
+		await temiz(); ana.remove_meta("baraj"); ana.top.position = kn[1]; ana.duran_tur = kn[0]; ana.dh.sifirla()
+		for cb in [Vector2.ZERO, Vector2(0.8, -0.6), Vector2(-0.9, 0.3)]:
+			var Hh: Dictionary = ana.dh.hesapla(kn[0], 1, cb); if Hh.is_empty(): b("hedef var %s" % kn[0], false); continue
+			var yl: PackedVector3Array = ana.dh.ucus(Vector3(kn[1].x, 0.11, kn[1].z), Hh.v, Hh.p, true); var so: Vector3 = yl[yl.size() - 2]; var sp: float = so.distance_to(Hh.p) if Hh.kale else Vector2(so.x - Hh.p.x, so.z - Hh.p.z).length()
+			b("%s: top halkadan geçer %s" % [kn[0], cb], sp < 0.6, snappedf(sp, 0.01))
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()

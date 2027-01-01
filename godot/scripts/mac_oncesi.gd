@@ -29,9 +29,9 @@ func ac(b: Dictionary, gir: Callable, geri: Callable, ayar: Callable):   # b: st
 	# iki yan
 	for i in 2:
 		var tk: Dictionary = b.ev if i == 0 else b.dep; var cx := W * (0.14 if i == 0 else 0.86)
-		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(W * (0.28 if i == 0 else 0.72), 76); add_child(ar); _logo_koy(ar, String(b.get("ev_id" if i == 0 else "dep_id", "")))
-		var ad: Label = _golge(T.yazi(tk.ad, 40, Color.WHITE, T.B7), 7); ad.position = Vector2(W * 0.28 - 60 - 300 if i == 0 else W * 0.72 + 60, 34); ad.size = Vector2(300, 48); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; ad.clip_text = true; add_child(ad)
-		var et: Label = _golge(T.yazi("Ev sahibi" if i == 0 else "Deplasman", 20, Color(1, 1, 1, 0.75), T.B6)); et.position = Vector2(W * 0.28 - 360 if i == 0 else W * 0.72 + 60, 80); et.size = Vector2(300, 24); et.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; add_child(et)
+		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(W * (0.32 if i == 0 else 0.68), 76); add_child(ar); _logo_koy(ar, String(b.get("ev_id" if i == 0 else "dep_id", "")))
+		var ad: Label = _golge(T.yazi(tk.ad, 40, Color.WHITE, T.B7), 7); ad.position = Vector2(W * 0.32 - 360 if i == 0 else W * 0.68 + 60, 34); ad.size = Vector2(300, 48); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; ad.clip_text = true; add_child(ad)
+		var et: Label = _golge(T.yazi("Ev sahibi" if i == 0 else "Deplasman", 20, Color(1, 1, 1, 0.75), T.B6)); et.position = Vector2(W * 0.32 - 360 if i == 0 else W * 0.68 + 60, 80); et.size = Vector2(300, 24); et.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; add_child(et)
 	# bilgi hapları
 	var bh := HBoxContainer.new(); bh.alignment = BoxContainer.ALIGNMENT_CENTER; bh.position = Vector2(W * 0.22, H - 142); bh.size = Vector2(W * 0.56, 40); bh.add_theme_constant_override("separation", 9); add_child(bh)
 	for xi in [[0xe95d if String(b.tur).begins_with("Lig") else 0xe974, b.tur], [0xe927, "%d dk" % b.dk], [0xe961, ("Hakem: " + b.hakem) if b.get("hakem", "") != "" else ""], [0xea03, b.get("zor", "")]]:
