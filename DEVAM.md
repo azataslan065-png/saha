@@ -4,7 +4,7 @@ SIRA: Claude (1 Ocak 2027, 12:40 İstanbul) · sürüm 45 telefonda denendi; yar
 - **AZAT:** "Oyunda lig ve mini turnuva kapalı durumda, yeni bir karar çıkmadı, çoklu cihaz denemesi yapılmadı, kalanlar geçti." Geçen: avantaj, ön sıra taraftarlar, baraj mankeni, antrenman seti.
 - **Denenemeyen:** kupa töreni ve iki telefonla maç. Neden: menu.gd GIZLI lig ve arkadas sekmelerini kapatıyor; mini turnuva da Arkadaş sayfasının içinde. Kupa töreni yalnız otomatik sınamada (8 kontrol) çalıştı.
 - **Groq (12:33, ortak-oyun #2, soru 8278042370):** yine RET. 1) Sekmeler gizli olduğu için kupaya ulaşılamıyor (doğru ama AZAT'ın kararı). 2) "sync" kelimesi yok, eşitleme kodu eksik (YANLIŞ: kod başka adlarla var). Gemini ONAY.
-- **Karar AZAT'ta:** sekmeler kapalı kaldıkça kupa ve iki telefonlu maç telefonda denenemez. İstemeden açma.
+- **Karar (AZAT, panodan 1 Oca 12:44):** "Şimdilik beklesin". Lig ve Arkadaş sekmeleri kapalı kalıyor; kupa töreni ve iki telefonla maç beklemede. İstemeden açma, tekrar sorma.
 
 # LİMİT DEVRİ (1 Oca 2027, 11:50)
 - **İstenen iş (AZAT, 31 Ara 14:33):** "1. Lig bitince kupa kazanan bir takım olacağından eksikleri gider. 2. Taraftar setini uygula. 3. Baraj mankeni uygula. 4. Antrenman setini uygula. 5. Avantaj için gerekenleri uygula." Bütün akışı kontrol et, yalnız test dalı, foto+video ile bildir, sonunda yeni test APK'si.
