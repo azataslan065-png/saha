@@ -32,7 +32,11 @@ func _ready():
 	for m in ["yayin", "yakin", "arkadan", "kus"]:
 		ana._kam_mac = m
 		for t in ["tac", "tacuzak", "korner", "korneruzak", "kale", "serbest"]:
-			var ad: String = m + "/" + t; await kur(t, 1); var o = ana.duran_oyuncu
+			var ad: String = m + "/" + t
+			for dn in 3:   # önceki vuruş bu arada gol ya da VAR'a gidebilir: durum temizlenip yeniden kurulur
+				ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.top.golde = false; ana.top.disarida = false; ana.hud.tekrar_gizle = false; ana.hud.var_ekran = false; ana.durum = "oyun"; await _k(4)
+				await kur(t, 1); if ana.durum == "duran" and ana.duran_oyuncu != null: break
+			var o = ana.duran_oyuncu
 			if ana.durum != "duran" or o == null: b(ad + " kurulamadi", false, ana.durum); continue
 			var k: Vector3 = ana.kamera.global_position; var d: Vector3 = o.position - k; d.y = 0; var e: Vector2 = ana.kamera.unproject_position(o.position + Vector3(0, 1, 0)) / ana.get_viewport().get_visible_rect().size
 			b(ad + " kamera aticinin arkasinda", d.length() < 15.0 and d.normalized().dot(ileri()) > 0.9 and k.y < 9.0, "uzak=%.1f yon=%.2f y=%.1f" % [d.length(), d.normalized().dot(ileri()), k.y])

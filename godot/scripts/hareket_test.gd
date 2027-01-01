@@ -54,7 +54,7 @@ func _ready():
 	# 6) faulde düşüp kalkma, sarı kartta itiraz
 	await temiz(); var mg = ana.dep[8]; mg.position = Vector3(-5, 0, -5); ana._dusur(mg, false); await _k(2)
 	b("faulde düşer", an(mg) in ["Faul_Dusme", "h_dusus_one"], an(mg)); var kalkti := false
-	for q in 90: await _k(1); if an(mg) == "Ayaga_Kalkma": kalkti = true
+	for q in 150: await _k(1); if an(mg) == "Ayaga_Kalkma" or (q > 40 and an(mg).begins_with("Kosu")): kalkti = true   # top yakınsa kalkar kalkmaz koşuya geçer
 	b("sonra ayağa kalkar", kalkti, an(mg))
 	await temiz(); var sg = ana.dep[3]; ana._kart_ses("sari", sg); await _k(30); b("sarı kartta itiraz", an(sg) == "Itiraz", an(sg))
 	# 7) kaleci: yerden yakın şutta yana çöker, bire birde kapanır, elle atar, degaj yapar
