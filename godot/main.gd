@@ -1632,7 +1632,7 @@ func _senaryo(ad: String):
 			if duran_oyuncu != null: print("SENARYO penalti tur=%s vurucu=%s olay=%s" % [duran_tur, duran_oyuncu.no, olaylar])
 		"avantaj", "vid_avantaj":   # 31 Ara: faule rağmen atak sürer, hakem avantaj verir
 			durum = "oyun"; var d := hy(1)
-			for q in dep: if q.mevki != "K": q.position = Vector3(-d * 25.0, 0, -20.0 + q.no * 3.5)
+			for q in dep: if q.mevki != "K": q.position = Vector3(d * 33.0, 0, -20.0 + q.no * 3.5)   # savunma hattı önde: ofsayt yok, topa uzak
 			ev[8].position = Vector3(d * 6.0, 0, -4.0); ev[8].rotation.y = atan2(d, 0.0); ev[8].hiz = Vector3(d * 6.0, 0, 0)
 			ev[9].position = Vector3(d * 14.0, 0, -2.0); dep[4].position = Vector3(d * 5.2, 0, -4.4)
 			if hakem: hakem.position = Vector3(d * -2.0, 0, 6.0)
@@ -2590,9 +2590,17 @@ func _avantaj_baslat(m, i, agir: bool, dg: String):
 	var yon: Vector3 = m.hiz if Vector2(m.hiz.x, m.hiz.z).length() > 1.0 else m.ileri(); yon.y = 0.0
 	if yon.length() < 0.1: yon = Vector3(hy(m.takim), 0, 0)
 	yon = yon.normalized()
-	if top.sahip == m:   # top ayağından çıkar, hücum yönünde yuvarlanır
-		top.sahip = null; top.vur(yon * 6.0 + Vector3(0, 0.2, 0), Vector3.ZERO, m)
+	if top.sahip == m:   # top ayağından çıkar, hücum yönündeki en yakın arkadaşa doğru yuvarlanır
+		var hd = null; var hu := 1e9
+		for q in (ev if m.takim == 1 else dep):
+			if q == m or q.dis or q.mevki == "K": continue
+			var f: Vector3 = q.position - top.position; f.y = 0.0; var fu := f.length()
+			if fu > 2.0 and fu < 16.0 and f.normalized().dot(yon) > 0.55 and fu < hu: hu = fu; hd = q
+		var hz := 6.0
+		if hd != null: var f2: Vector3 = hd.position - top.position; f2.y = 0.0; yon = f2.normalized(); hz = clampf(hu * 0.9 + 2.5, 5.0, 11.0)
+		top.sahip = null; top.vur(yon * hz + Vector3(0, 0.2, 0), Vector3.ZERO, m)
 	AVT["sd"] = top.son_dokunan
+	if is_instance_valid(i): i.vurus_bekle = maxf(i.vurus_bekle, 1.8); i.hiz *= 0.3   # faul yapan müdahalenin sonunda dengesiz: topa hemen uzanamaz
 	m.tek("h_topallama" if m.ap and m.ap.has_animation("h_topallama") else "Faul_Dusme", 0.7, 1.4); m.vurus_bekle = 0.8   # sendeler, düşmez
 	hud.goster("AVANTAJ", 2.0, true); _s("avantaj", m)
 	if hakem != null:
@@ -2759,7 +2767,7 @@ func _ai_kayma(o, s, dt: float):
 
 # ── duran top: serbest vuruş / penaltı ──
 func _duran_baslat(tur: String, takim: int, nokta: Vector3, dolayli := false):
-	if not AVT.is_empty() and takim != AVT.takim and tur in ["tac", "kale", "korner"] and AVT.t > 0.0 and is_instance_valid(AVT.m) and is_instance_valid(AVT.i):
+	if not AVT.is_empty() and takim != AVT.takim and tur in ["tac", "kale", "korner", "serbest"] and AVT.t > 0.0 and is_instance_valid(AVT.m) and is_instance_valid(AVT.i):
 		var a := AVT; AVT = {}; hud.goster("Avantaj işlemedi · Faul", 1.4, true)   # top kısa sürede dışarı gitti: faul ilk yerinde
 		_faul_karar(a.m, a.i, a.agir, a.dg, a.x, a.z, false); return
 	_avt_kart_goster()

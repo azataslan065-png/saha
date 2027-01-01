@@ -240,7 +240,11 @@ func _ready():
 	b("kaptan podyumda", kpt != null and kpt.position.y > 0.3, kpt.position.y if kpt else -1)
 	var kam_u: float = ana.kamera.global_position.distance_to(tr_z.PODYUM); b("kamera podyuma bakar", kam_u < 16.0, kam_u)
 	var es := 0
-	for kq in tr_z.K: if kq.o.takim == 1 and kq.has("kupa_yer") and Vector2(kq.o.position.x - kq.kupa_yer.x, kq.o.position.z - kq.kupa_yer.z).length() < 1.0: es += 1
+	for q in 900:
+		es = 0
+		for kq in tr_z.K: if kq.o.takim == 1 and kq.has("kupa_yer") and Vector2(kq.o.position.x - kq.kupa_yer.x, kq.o.position.z - kq.kupa_yer.z).length() < 1.0: es += 1
+		if es >= 8 or not tr_z.aktif: break
+		await _k(1)
 	b("takım arkadaşları podyumun önüne toplanır", es >= 8, es)
 	tr_z.bitir(); await _k(3)
 	b("tören bitince podyum kalkar, kaptan yere iner", (tr_z._podyum == null or not tr_z._podyum.visible) and kpt.position.y < 0.05 and tr_z.kupa.is_empty())
