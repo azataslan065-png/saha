@@ -244,4 +244,29 @@ func _ready():
 	b("takım arkadaşları podyumun önüne toplanır", es >= 8, es)
 	tr_z.bitir(); await _k(3)
 	b("tören bitince podyum kalkar, kaptan yere iner", (tr_z._podyum == null or not tr_z._podyum.visible) and kpt.position.y < 0.05 and tr_z.kupa.is_empty())
+	# TARAFTAR SETİ (31 Ara): yan tribünlerin ön sırası üç boyutlu taraftar
+	var stz = ana.stadyum; var f3 := 0
+	for f in stz._fig: if f.name.begins_with("on_sira"): f3 += 1
+	b("tribün ön sırasında üç boyutlu taraftarlar", stz.on_sira >= 150 and f3 >= 6, [stz.on_sira, f3])
+	b("taraftar formaları takım rengine boyanır", stz._f3_mat.size() >= 2 and stz._f3_mat.any(func(m): return float(m.get_shader_parameter("forma")) > 0.5))
+	# BARAJ MANKENİ (31 Ara): serbest vuruş antrenmanında baraj mankenleri, top çarpınca seker
+	await temiz(); ana._ant_basla("serbest"); await _k(10)
+	b("serbest vuruş antrenmanında 4 manken baraj kurar", ana._manken.size() == 4, ana._manken.size())
+	var mk0 = ana._manken[1] if ana._manken.size() > 1 else null; var sek := false
+	if mk0:
+		ana.durum = "oyun"; ana.top.sahip = null; var ydn: Vector3 = mk0.position - Vector3(ana.top.position.x, 0, ana.top.position.z); ydn.y = 0
+		ana.top.position = mk0.position - ydn.normalized() * 2.0 + Vector3(0, 0.6, 0); ana.top.vur(ydn.normalized() * 20.0 + Vector3(0, 0.5, 0), Vector3.ZERO, null)
+		for q in 30:
+			await _k(1); if ana.top.hiz.dot(ydn) < 0.0: sek = true; break
+	b("top mankene çarpınca geri seker", sek)
+	b("ekranda 'Barajda kaldı' yazar", ana.hud.mesaj == "Barajda kaldı", ana.hud.mesaj)
+	ana.ant_tur = ""; ana._manken_temizle(); b("antrenman bitince mankenler kalkar", ana._manken.is_empty())
+	# ANTRENMAN SETİ (31 Ara): slalomda direkler, koşuda huni ve disk, kenarda merdiven, engel ve diskler
+	await temiz(); ana._hrk_basla("slalom"); await _k(5)
+	var say_ad := func(on: String) -> int: return ana._hrk_nesne.filter(func(n): return is_instance_valid(n) and ("ant_" + String(n.get_meta("ant", ""))) == on).size()
+	b("slalom kapıları slalom direğinden", say_ad.call("ant_slalom_diregi") == 14, say_ad.call("ant_slalom_diregi"))
+	b("kenarda çeviklik merdiveni, engeller ve diskler", say_ad.call("ant_merdiven") == 1 and say_ad.call("ant_engel") == 3 and say_ad.call("ant_disk") == 6)
+	ana._hrk_basla("hizSurus"); await _k(5)
+	b("hızlı top sürme koridorunda huni ve disk", say_ad.call("ant_huni") >= 10 and say_ad.call("ant_disk") >= 10, [say_ad.call("ant_huni"), say_ad.call("ant_disk")])
+	ana._hrk_temizle(); ana.ant_tur = ""; await temiz()
 	print("HRKT SONUC kontrol=", say, " hata=", hata); get_tree().quit()

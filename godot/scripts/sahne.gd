@@ -147,6 +147,20 @@ func kur(s: String):
 			print("VIDEO basla ", Engine.get_frames_drawn()); await _k(60); ana.stadyum.coskula(1.0, 8.0, 0.0)
 			for q in 180: await _k(1); c.position.x -= 0.03; c.look_at(Vector3(2.0 - q * 0.02, 2.6, -40.0))
 			print("VIDEO bitti ", Engine.get_frames_drawn())
+		"kam_manken", "kam_slalom", "kam_istasyon", "vid_manken":   # 31 Ara: baraj mankeni ve antrenman seti
+			await _k(10); var c := Camera3D.new(); c.fov = 52.0; ana.add_child(c); c.make_current(); _gecici = c
+			if s in ["kam_manken", "vid_manken"]:
+				ana._ant_basla("serbest"); await _k(40); var tp: Vector3 = ana.top.position; var u: Vector3 = Vector3(ana.SAHA_X, 0, 0) - tp; u.y = 0; u = u.normalized()
+				c.position = tp - u * 4.5 + Vector3(0, 2.0, 0) + Vector3(-u.z, 0, u.x) * 1.2; c.look_at(tp + u * 9.0 + Vector3(0, 1.0, 0))
+				if s == "vid_manken":
+					print("VIDEO basla ", Engine.get_frames_drawn()); await _k(40)
+					ana.duran_oyuncu.tek("Sut_1", 0.6, 1.25); await _k(14); ana.durum = "oyun"; ana.top.sahip = null; ana.top.vur(u * 22.0 + Vector3(0, 2.2, 0), Vector3.ZERO, ana.duran_oyuncu); ana._son_sut_takim = 1
+					await _k(120); print("VIDEO bitti ", Engine.get_frames_drawn())
+			elif s == "kam_slalom":
+				ana._hrk_basla("slalom"); await _k(30); c.position = Vector3(-13.0, 2.6, 7.0); c.look_at(Vector3(6.0, 0.6, 0.0))
+			else:
+				ana._hrk_basla("slalom"); await _k(30); c.position = Vector3(-18.5, 2.0, -ana.SAHA_Z + 11.5); c.look_at(Vector3(-14.0, 0.3, -ana.SAHA_Z + 5.0))
+			for q in 4: await get_tree().process_frame; c.make_current()
 		"kupa_toren", "vid_kupa":   # 31 Ara: lig şampiyonuna kupa töreni
 			await _k(20); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10); ana.toren.kupa_baslat(1, "lig")
 			print("VIDEO basla ", Engine.get_frames_drawn())

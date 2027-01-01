@@ -824,7 +824,7 @@ func _physics_process(dt: float):
 		hud.skor = "%s  ·  %s %d / %d" % [ANT_AD.get(ant_tur, "Antrenman"), "Kurtarış" if ant_tur == "kurtaris" else "Başarı", ANT.gol, ANT.deneme]
 		hud.dakika = ""
 	faul_cd = max(0.0, faul_cd - dt)
-	_avantaj_adim(dt)
+	_avantaj_adim(dt); _manken_adim()
 	for k in _kay_cd.keys(): _kay_cd[k] = max(0.0, _kay_cd[k] - dt)
 	_kondisyon_adim(dt)
 	_kayit_adim(dt)
@@ -935,7 +935,7 @@ func _duran_kullan(o, yon: Vector3, g: float, pen_yan: float, tur := "", st := "
 	durum = "oyun"; _duran_kam = 1.2
 	if duran_tur == "penalti": _penalti_vur(o, true, pen_yan, g if g >= 0.0 else 0.5)   # penaltıda yalnız şut
 	elif duran_tur == "korner" and o.takim == 1 and _korner_var != "" and g < 0.0: _korner_vur(o, _korner_var)
-	elif duran_tur == "serbest" and g >= 0.0 and _dolayli == null and st == "normal" and not get_meta("baraj", []).is_empty(): _serbest_vur(o, yon, "ust" if g > 0.3 else "alt")
+	elif duran_tur == "serbest" and g >= 0.0 and _dolayli == null and st == "normal" and (not get_meta("baraj", []).is_empty() or not _manken.is_empty()): _serbest_vur(o, yon, "ust" if g > 0.3 else "alt")
 	elif duran_tur == "kale" and g >= 0.0: _kaleci_uzak(o, 18.0, 60.0, 24.0 + g * 30.0, yon.normalized() if yon.length() > 0.25 else Vector3.ZERO, 0.8 + g * 0.3, false)
 	elif g >= 0.0: _sut(o, g, yon, false, st)
 	else: _pas(o, yon, tur)
@@ -2125,7 +2125,7 @@ func _mac_sifirla():
 	en_kotu = {1: 0, -1: 0}; gec_gol = false
 	_yon_ayarla(1)
 	devre = 1; uzatma = 0.0; uzatma_verildi = false; durma = {1: 0.0, 2: 0.0}
-	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; AVT = {}; avt_kart = []; oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; klipler = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
+	istat = {1: bos_istat(), -1: bos_istat()}; olaylar = [{"type": "match_start", "min": 1, "player": "", "player2": "", "team": "home"}]; faul_cd = 0.0; AVT = {}; avt_kart = []; _manken_temizle(); oyist = {}; PEN = {}; hud.pen_tablo = {}; _kayit = []; klipler = []; _ofs_anlar = []; _kacan = null; VAR = {}; TEK = {}; _konuk_tk = false; hud.tekrar_gizle = false; hud.var_ekran = false
 	if _gecis != null: _gecis.iptal()
 	if stadyum: stadyum.gol(false)
 	toplayici.sifirla()
@@ -2621,6 +2621,48 @@ func _avt_kart_goster():
 	get_tree().create_timer(0.9).timeout.connect(func():
 		if is_instance_valid(k[0]) and not k[0].dis and durum != "oyun": _kart_ver(k[0], k[1]))
 
+# ── BARAJ MANKENİ (31 Ara, AZAT: "Baraj mankeni uygula") ──
+# Serbest vuruş antrenmanında rakip oyuncu yok; barajı sarı antrenman mankenleri kurar (toptan 7 m, 0,6 m aralık, 4 manken).
+# Top mankene çarparsa seker ("Barajda kaldı"); barajın üstünden ya da yanından falsolu vuruş (serbest vuruş nişanı) açık.
+var _manken := []          # Node3D listesi
+var _mk_top := Vector3.INF # topun önceki karedeki yeri (hızlı topta çarpışma atlanmasın)
+const MANKEN_R := 0.27
+const MANKEN_Y := 1.8
+
+func _manken_kur(nokta: Vector3, n := 4):
+	_manken_temizle()
+	var kale := Vector3(SAHA_X, 0, 0); var u: Vector3 = kale - nokta; u.y = 0; u = u.normalized(); var dik := Vector3(-u.z, 0, u.x)
+	for i in n:
+		var m: Node3D = preload("res://scripts/insan.gd").nesne("manken"); m.name = "manken_%d" % i; add_child(m)
+		m.position = nokta + u * 7.0 + dik * ((i - (n - 1) / 2.0) * 0.6); m.rotation.y = atan2(-u.x, -u.z)   # yüzü topa dönük
+		_manken.append(m)
+	_mk_top = Vector3.INF
+
+func _manken_temizle():
+	for m in _manken: if is_instance_valid(m): m.queue_free()
+	_manken = []; _mk_top = Vector3.INF
+
+func _manken_adim():
+	if _manken.is_empty() or top == null: return
+	var a: Vector3 = _mk_top; var b: Vector3 = top.position; _mk_top = b
+	if a == Vector3.INF or durum != "oyun" or top.sahip != null or b.y > MANKEN_Y + 0.1: return
+	for m in _manken:
+		if not is_instance_valid(m): continue
+		var c: Vector2 = Vector2(m.position.x, m.position.z); var p0 := Vector2(a.x, a.z); var p1 := Vector2(b.x, b.z)
+		var seg := p1 - p0; var t := 0.0 if seg.length_squared() < 1e-6 else clampf((c - p0).dot(seg) / seg.length_squared(), 0.0, 1.0)
+		var yk: Vector2 = p0 + seg * t
+		var h: float = lerpf(a.y, b.y, t)
+		if yk.distance_to(c) < MANKEN_R + Top.R and h < MANKEN_Y:
+			var nn := (yk - c); nn = nn.normalized() if nn.length() > 0.02 else -Vector2(top.hiz.x, top.hiz.z).normalized()
+			var v := Vector2(top.hiz.x, top.hiz.z); var vn := v.dot(nn)
+			if vn >= 0.0: continue
+			v = (v - 1.5 * vn * nn).rotated(randf_range(-0.25, 0.25)) * 0.5
+			top.position = Vector3(c.x + nn.x * (MANKEN_R + Top.R + 0.02), maxf(Top.R, h), c.y + nn.y * (MANKEN_R + Top.R + 0.02))
+			top.vur(Vector3(v.x, maxf(0.4, absf(top.hiz.y) * 0.3), v.y), Vector3.ZERO, null)
+			_son_sut_takim = 0; ses.vurus(0.35); hud.goster("Barajda kaldı", 1.0, true); _mk_top = top.position
+			var tw := create_tween(); tw.tween_property(m, "rotation:x", -0.12, 0.08); tw.tween_property(m, "rotation:x", 0.0, 0.35)   # manken sallanır
+			return
+
 # Faulde düşüş (30 Ara): öne ya da geriye düşer, sert faulde yerde acıyla kıvranır, sonra ayağa kalkar
 func _dusur(m, agir: bool):
 	m.tek("h_dusus_one" if randf() < 0.4 and m.ap and m.ap.has_animation("h_dusus_one") else "Faul_Dusme", 1.2)   # kilit zamanlayıcıdan uzun: kalkma atlanmasın
@@ -3059,6 +3101,7 @@ func _ant_basla(tur: String):
 
 func _ant_kur():
 	_ant_kuruluyor = true
+	_manken_temizle()
 	top.sahip = null; top.hiz = Vector3.ZERO; top.donus = Vector3.ZERO; top.golde = false; top.disarida = false
 	_ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0
 	for o in oyuncular:
@@ -3086,7 +3129,9 @@ func _ant_kur():
 			for q in dep: if q.mevki == "K": kl = q
 			_out_oldu(Vector3(SAHA_X + 0.8, Top.R, ANT.kose * (SAHA_Z - 0.6)), kl)
 			for q in _korner_rol: q.position = _korner_rol[q]; q.hiz = Vector3.ZERO   # antrenmanda hücumcular yerinde başlar
-		"serbest": _duran_baslat("serbest", 1, Vector3(SAHA_X - (18.0 + randf() * 10.0), 0, randf_range(-14.0, 14.0)))
+		"serbest":
+			var sn := Vector3(SAHA_X - (18.0 + randf() * 10.0), 0, randf_range(-14.0, 14.0))
+			_duran_baslat("serbest", 1, sn); _manken_kur(sn)
 		"sut":   # top ceza sahası çevresinde rastgele bir noktaya konur, oyun akar
 			durum = "oyun"
 			top.position = Vector3(SAHA_X - (16.0 + randf() * 10.0), Top.R, randf_range(-16.0, 16.0))
@@ -3283,11 +3328,32 @@ func _hrk_halka(renk: Color, r: float) -> MeshInstance3D:
 	add_child(m); _hrk_nesne.append(m)
 	return m
 
-func _hrk_koni(renk: Color, r: float, h: float, p: Vector3) -> MeshInstance3D:
-	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = r; c.height = h; c.radial_segments = 12
-	m.mesh = c; var mat := StandardMaterial3D.new(); mat.albedo_color = renk; m.material_override = mat
-	m.position = Vector3(p.x, h / 2.0, p.z); add_child(m); _hrk_nesne.append(m)
+# ANTRENMAN SETİ (31 Ara, AZAT: "Antrenman setini uygula"): alıştırmaların konileri, slalom direkleri, diskleri, engelleri ve
+# çeviklik merdiveni Model Üretme'nin antrenman_seti modelinden gelir (huni, slalom_diregi, disk, engel, merdiven).
+var _ant_set: Node3D
+func _ant_parca(ad: String, renk := Color(0, 0, 0, 0)) -> Node3D:
+	if _ant_set == null or not is_instance_valid(_ant_set): _ant_set = preload("res://scripts/insan.gd").nesne("antrenman_seti")
+	var kay: Node = _ant_set.find_child(ad, true, false)
+	if kay == null: return Node3D.new()
+	var n: Node3D = kay.duplicate(); n.position = Vector3.ZERO; n.name = "ant_" + ad; n.set_meta("ant", ad)
+	if renk.a > 0.0:   # alıştırmanın rengi (ör. kapı avında sarı huni): dokunun üstüne renk verilir
+		for mi: MeshInstance3D in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false):
+			for si in mi.mesh.get_surface_count():
+				var mt = mi.get_active_material(si)
+				if mt is BaseMaterial3D: var mk: BaseMaterial3D = mt.duplicate(); mk.albedo_color = renk; mi.set_surface_override_material(si, mk)
+	return n
+
+func _hrk_koni(renk: Color, r: float, h: float, p: Vector3, ad := "huni") -> Node3D:
+	var m := _ant_parca(ad, renk if ad == "huni" else Color(0, 0, 0, 0))
+	if ad == "huni": m.scale = Vector3.ONE * clampf(h / 0.4, 1.4, 2.0)   # modelin 30 cm'lik hunisi alıştırmada biraz büyük görünsün
+	m.position = Vector3(p.x, 0.0, p.z); add_child(m); _hrk_nesne.append(m)
 	return m
+
+# alıştırma alanının kenarında ısınma istasyonu: çeviklik merdiveni, üç engel, diskler
+func _ant_istasyon(p: Vector3):
+	var mr := _ant_parca("merdiven"); mr.position = p; mr.rotation.y = PI / 2.0; add_child(mr); _hrk_nesne.append(mr)
+	for i in 3: var e := _ant_parca("engel"); e.position = p + Vector3(-2.0 + i * 1.4, 0, 2.4); add_child(e); _hrk_nesne.append(e)
+	for i in 6: var dk := _ant_parca("disk"); dk.position = p + Vector3(-2.5 + i * 1.0, 0, -1.8 + (0.5 if i % 2 else 0.0)); add_child(dk); _hrk_nesne.append(dk)
 
 func _hrk_gizle(o):
 	o.dis = true; o.visible = false; o.position = Vector3(0, 0, -60.0); o.hiz = Vector3.ZERO
@@ -3304,7 +3370,7 @@ func _hrk_top_basina(c, bx: float, bz: float, gx: float, gz: float):
 	top.son_dokunan = c; _son_d = c
 
 func _hrk_kur():
-	_hrk_temizle()
+	_hrk_temizle(); _manken_temizle()
 	_ant_kuruluyor = true
 	durum = "oyun"; _ofs_temizle(); _dolayli = null; _penalti_vurucu = null; _pen_bekle = 0.0
 	top.sahip = null; top.hiz = Vector3.ZERO; top.donus = Vector3.ZERO; top.golde = false; top.disarida = false
@@ -3374,7 +3440,7 @@ func _hrk_kur():
 			HRK.kayipT = 0.0; HRK.bas = -30.0 * d; HRK.bitis = 15.0 * d
 			_hrk_goster(oyn, Vector3(HRK.bas - d * 0.9, 0, 0), Vector3(d, 0, 0)); top.position = Vector3(HRK.bas, Top.R, 0)
 			for xi in 10:
-				for z in [-3.0, 3.0]: _hrk_koni(Color("#35c3ff"), 0.24, 0.6, Vector3(HRK.bas + d * xi * 5.0, 0, z))
+				for z in [-3.0, 3.0]: _hrk_koni(Color("#35c3ff"), 0.24, 0.6, Vector3(HRK.bas + d * xi * 5.0, 0, z), "disk" if xi % 2 else "huni")
 			var bh := _hrk_halka(Color("#2fae7a"), 2.2); bh.position = Vector3(HRK.bitis, 0.04, 0)
 			var en_h := _hrk_en_iyi()
 			_hrk_panel("Hızlı top sürme · deneme %d" % (HRK.deneme + 1), "Koridordan çıkmadan bitişe depar%s" % ((" · en iyi %.1f sn" % en_h) if en_h > 0 else ""))
@@ -3389,12 +3455,13 @@ func _hrk_kur():
 			HRK.kapilar = []; HRK.kapi = 0; HRK.ceza = 0.0; HRK.kayipT = 0.0
 			for i in 7:
 				var gx := -6.0 * d + d * i * 7.0; var gz := 5.0 if i % 2 else -5.0
-				for o in [-1.7, 1.7]: _hrk_koni(Color("#ff7a1a"), 0.28, 0.75, Vector3(gx, 0, gz + o))
+				for o in [-1.7, 1.7]: _hrk_koni(Color("#ff7a1a"), 0.28, 0.75, Vector3(gx, 0, gz + o), "slalom_diregi")
 				HRK.kapilar.append(Vector2(gx, gz))
 			HRK.bitis = -6.0 * d + d * 7.0 * 7.0
 			var bt := _hrk_halka(Color("#2fae7a"), 2.2); bt.position = Vector3(HRK.bitis, 0.04, 0)
 			var en_sl := _hrk_en_iyi()
 			_hrk_panel("Slalom · deneme %d" % (HRK.deneme + 1), "Kapılardan topla geç%s" % ((" · en iyi %.1f sn" % en_sl) if en_sl > 0 else ""))
+	_ant_istasyon(Vector3(-14.0, 0, -SAHA_Z + 5.0))
 	_ant_kuruluyor = false
 	HRK.faz = "hazir"; HRK.t = 0.0
 	HRK.sut_say = istat[1].sut + istat[-1].sut
