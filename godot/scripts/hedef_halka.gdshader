@@ -12,6 +12,6 @@ void fragment() {
 	float g = smoothstep(ic + 0.02, 0.0, r) * 0.16 + exp(-pow((r - ic) * 9.0, 2.0)) * 0.35;
 	float k = max(max(h, t), n);
 	float kont = (smoothstep(ic - 0.07 - e, ic - 0.06, r) - smoothstep(ic + 0.06, ic + 0.07 + e, r)) * 0.55;
-	ALBEDO = mix(vec3(0.0), renk.rgb * (1.0 + 0.5 * k), clamp(k + g, 0.0, 1.0) / max(0.001, clamp(k + g + kont * (1.0 - k), 0.0, 1.0)));
+	ALBEDO = mix(vec3(0.0), renk.rgb * (1.5 + 0.9 * k), clamp(k + g, 0.0, 1.0) / max(0.001, clamp(k + g + kont * (1.0 - k), 0.0, 1.0)));
 	ALPHA = clamp(k + g + kont * (1.0 - k), 0.0, 1.0) * guc * (1.0 - smoothstep(0.92, 1.0, r));
 }

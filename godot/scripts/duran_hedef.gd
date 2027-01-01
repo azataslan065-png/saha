@@ -98,9 +98,9 @@ func adim(dt: float):
 	_hm.set_shader_parameter("guc", _gor); _ym.set_shader_parameter("guc", _gor)
 	if h.is_empty(): return
 	var renk := MAVI if gk else SARI; _hm.set_shader_parameter("renk", renk); _ym.set_shader_parameter("renk", renk)
-	var p: Vector3 = h.p
-	if h.kale: halka.transform = Transform3D(Basis(Vector3.UP, PI / 2.0 * -signf(p.x)).scaled(Vector3.ONE * 1.15), p - Vector3(signf(p.x) * 0.04, 0, 0))
-	else: halka.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3.ONE * 2.6), Vector3(p.x, 0.035, p.z))
+	var p: Vector3 = h.p; var uz: float = ana.kamera.global_position.distance_to(p)   # uzakta da ekranda aynı okunur boyda kalır
+	if h.kale: halka.transform = Transform3D(Basis(Vector3.UP, PI / 2.0 * -signf(p.x)).scaled(Vector3.ONE * clampf(uz * 0.042, 1.15, 2.0)), p - Vector3(signf(p.x) * 0.04, 0, 0))
+	else: halka.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3.ONE * clampf(uz * 0.085, 2.6, 5.2)), Vector3(p.x, 0.035, p.z))
 	if gk: return
 	var an := "%.2f %.2f %.2f %s" % [p.x, p.y, p.z, str(h.v.snappedf(0.05))]
 	if an != _son: _son = an; _pt = ucus(Vector3(ana.top.position.x, Top.R, ana.top.position.z), h.v, p, h.kale)
@@ -120,6 +120,6 @@ func _serit(P: PackedVector3Array):   # kameraya dönük ince şerit; uv.x metre
 	var k: Vector3 = ana.kamera.global_position; var m := 0.0; _im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in P.size():
 		var t: Vector3 = (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]).normalized(); if i > 0: m += P[i].distance_to(P[i - 1])
-		var y := t.cross((k - P[i]).normalized()).normalized() * (0.055 + 0.0022 * k.distance_to(P[i])); var or_ := float(i) / (P.size() - 1)
+		var y := t.cross((k - P[i]).normalized()).normalized() * (0.06 + 0.0036 * k.distance_to(P[i])); var or_ := float(i) / (P.size() - 1)
 		for s in [-1.0, 1.0]: _im.surface_set_uv(Vector2(m, s * 0.5 + 0.5)); _im.surface_set_uv2(Vector2(or_, 0)); _im.surface_add_vertex(P[i] + y * s)
 	_im.surface_end()

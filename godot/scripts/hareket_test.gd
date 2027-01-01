@@ -169,9 +169,21 @@ func _ready():
 	var stc = ana.stadyum; b("dördüncü hakem ve tabela", stc.dorduncu != null and stc._tabela != null and not stc._tabela.visible, [stc.dorduncu, stc._tabela, stc._tabela.visible if stc._tabela else null, stc._tabela_t])
 	var dp = ana.ev[9]; var eski_no: String = String(dp.forma_no); ana.durum = "duran"; var e: String = ana.degisim_iste(dp, 0); await _k(3)
 	b("değişiklikte tabela kalkar", e == "" and stc._tabela.visible and stc._tabela_yazi.text == eski_no and stc._tabela_yazi2.text != "", [e, stc._tabela_yazi.text, eski_no])
+	b("değişiklik sahnesi başlar, sahadaki oyuncu saklanır", ana.degs.faz == "cik" and not dp.visible and ana.degs.cikan != null and ana.degs.giren != null, [ana.degs.faz, dp.visible])
 	var el_y: float = stc._tabela.global_position.y; b("tabela elde, baş hizasında", el_y > 1.5 and el_y < 2.6, el_y)
 	for q in 260: await _k(1)
 	b("tabela 3,5 sn sonra iner", not stc._tabela.visible)
+	var cak_oldu := false; var en_el := 9.0; ana.durum = "duran"
+	if not ana.degs.suruyor(): ana.deg_hak[1] = 3; dp = ana.ev[8]; dp.position = Vector3(-4, 0, 20); ana.degisim_iste(dp, 0); await _k(3)
+	for q in 1400:
+		ana.durum = "duran"; await _k(1)
+		if ana.degs.faz == "cak" and ana.degs._cakti and ana.degs.giren != null:
+			cak_oldu = true; var els := []
+			for kk in [ana.degs.cikan, ana.degs.giren]: var sk2: Skeleton3D = kk.model.find_children("*", "Skeleton3D", true, false)[0]; els.append((sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("RightHand"))).origin)
+			en_el = minf(en_el, (els[0] as Vector3).distance_to(els[1]))
+		if not ana.degs.suruyor(): break
+	b("iki oyuncu çakar, elleri buluşur", cak_oldu and en_el < 0.25, [cak_oldu, snappedf(en_el, 0.01)])
+	b("sahne biter, giren sahada görünür", not ana.degs.suruyor() and dp.visible and dp.ad != "", [ana.degs.faz, dp.visible])
 	# şut ve savunma hareketleri: aşırtma, vole, röveşata, dalarak kafa, kafayla uzaklaştırma, ayakla blok, topuk pas, omuz, fren dönüş, kaleci penaltı
 	await temiz(); var sv = ana.ev[9]; sv.position = Vector3(30, 0, 0); sv.rotation.y = PI / 2.0; ana.top.position = sv.position + Vector3(0.5, 0.11, 0)
 	ana._sut(sv, 0.6, Vector3(1, 0, 0), false, "asirtma"); await _k(2); b("aşırtma hareketi", an(sv) == "h_asirtma", an(sv))

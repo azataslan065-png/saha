@@ -167,6 +167,7 @@ func _ready():
 	top = Top.new(); top.name = "Top"; add_child(top)
 	toplayici = preload("res://scripts/toplayici.gd").new(); add_child(toplayici); toplayici.kur(self, top.mesh.mesh, top.mesh.material_override)
 	saglik = preload("res://scripts/saglik.gd").new(); add_child(saglik); saglik.kur()
+	degs = preload("res://scripts/degisim_sahne.gd").new(); degs.ana = self; add_child(degs)
 	top.gol.connect(_gol_oldu)
 	top.direk.connect(_direk)
 	top.out_oldu.connect(_out_oldu)
@@ -604,6 +605,7 @@ func _gol_say(atan: int, son):
 	if stadyum: stadyum.kulube_gol(atan)
 
 var toplayici   # scripts/toplayici.gd
+var degs        # scripts/degisim_sahne.gd (oyuncu değişikliği sahnesi, çak)
 var saglik      # scripts/saglik.gd (sağlık ekibi, sedye)
 func _out_oldu(p: Vector3, son):
 	var cikis_hiz: Vector3 = top.hiz
@@ -865,7 +867,8 @@ func _physics_process(dt: float):
 		"baslama", "duran":
 			durum_sure -= dt
 			if not toplayici.aktif.is_empty(): durum_sure = maxf(durum_sure, 0.05)   # top gelmeden duran top kullanılmaz
-			_duran_bekci(dt)
+			if degs.aktif(): durum_sure = maxf(durum_sure, 0.3)   # değişiklik bitmeden oyun başlamaz (saha.html degisimSuruyor)
+			else: _duran_bekci(dt)
 		"devre":
 			durum_sure -= dt
 			if (demo or has_meta("ikinci_oto")) and durum_sure <= 0.0: _ikinci_yari()
@@ -880,6 +883,7 @@ func _physics_process(dt: float):
 	_kullanici(dt)
 	_yapay_zeka(dt)
 	_uzak_oyuncu(dt)
+	degs.adim(dt)
 	_top_kontrol(dt)
 	if top.disarida and durum == "oyun" and ant_tur == "" and PEN.is_empty(): top.disarida = false   # yok sayılan çıkış yeniden bildirilir
 	top.tutan = top.sahip != null and top.sahip.has_meta("elde_t")
@@ -2169,6 +2173,7 @@ func _mac_sifirla():
 	if stadyum: stadyum.gol(false)
 	toplayici.sifirla()
 	if saglik: saglik.sifirla()
+	if degs: degs.bitir()
 	if _var_yayin != null: _var_yayin.kapat()
 	_tekrar_dugme(false)
 	hud.var_bant = ""
@@ -2964,7 +2969,7 @@ func _degisim_uygula():
 	for k in deg_kuyruk:
 		var p = k.p; var y: Dictionary = k.yedek
 		if p.dis or deg_hak[p.takim] <= 0: continue
-		var cikan: String = p.ad
+		var cikan: String = p.ad; var eski_no := String(p.forma_no)
 		if stadyum and stadyum.has_method("tabela_goster"): stadyum.tabela_goster(String(p.forma_no), String(y.get("no", "")))   # 30 Ara: dördüncü hakem tabelayı kaldırır
 		cikanlar[p.takim].append({"ad": cikan, "no": p.forma_no, "id": p.havuz_id, "kond": p.kond})
 		p.ad = String(y.get("ad", "")); p.forma_no = String(y.get("no", "")); p.havuz_id = String(y.get("id", "")); p.sari = 0
@@ -2980,8 +2985,13 @@ func _degisim_uygula():
 		hud_tabela(); var di := 0 if p.takim == 1 else 1
 		for x in [["cik", cikan], ["gir", String(p.ad)]]: hud.deg_bant.append({"faz": x[0], "ad": x[1], "kod": hud.kod[di], "renk": hud.renk[di], "yazi": hud.yazi[di], "sira": ""}); ag_ol.yay("dg", {"i": di, "faz": x[0], "ad": x[1]})
 		ses.olay("degisiklik", p.takim == 1); _s("degisiklik", p); ses.anons_olay("sub", String(p.ad), {"cikan": cikan})
+		if deg_kuyruk.size() == 1 and ag_rol == "" and ant_tur == "" and not demo: _degisim_sahnesi.call_deferred(p, eski_no)
 	if not deg_kuyruk.is_empty(): ozel_uygula()
 	deg_kuyruk = []
+# Tek değişiklik sahneyle yapılır; aynı duraklamada birden çok değişiklik, santra, devre arası ve topu kullanacak oyuncu hızlı geçer (saha.html _degTopluBaslat)
+func _degisim_sahnesi(p, eski_no: String):
+	if durum != "duran" or p == duran_oyuncu or (_atici is Array and p in _atici) or p.dis or p.mevki == "K" or not PEN.is_empty() or _serbest(): p.forma_tazele(); return
+	degs.basla(p, eski_no)
 
 # ── maç ekranları ──
 const MacEkran = preload("res://scripts/mac_ekran.gd")

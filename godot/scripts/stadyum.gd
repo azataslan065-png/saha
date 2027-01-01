@@ -42,7 +42,7 @@ func kulube(sahne: PackedScene, renkler: Dictionary, sayilar: Dictionary):
 	for t in [1, -1]:
 		var n: int = mini(int(sayilar.get(t, 5)), 7); var kx: float = -t * KULUBE_X
 		for i in n:   # yedekler kulübenin ortasındaki koltuklarda
-			var tp: int = (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m)
+			var tp: int = (i * 3 + (1 if t < 0 else 0)) % 7; var m: Node3D = load("res://assets/futbolcu/f%d.scn" % tp).instantiate(); add_child(m); _oturan.append(m); m.set_meta("yedek", t)
 			var k: int = i - n / 2 + 4; m.position = Vector3(kx + (k - 4) * KOLTUK, KULUBE_ZEMIN, KULUBE_Z + 0.25); m.rotation.y = PI
 			for b in m.find_children("*", "BoneAttachment3D", true, false): b.queue_free()
 			for mi in m.find_children("*", "MeshInstance3D", true, false):

@@ -292,7 +292,8 @@ func _process(dt):
 		if _gb_t > 5.4: gol_bant = {}
 	if not deg_bant.is_empty():
 		_db_t += dt
-		if _db_t > 2.0: deg_bant.pop_front(); _db_t = 0.0
+		var bek: bool = ana.degs != null and ana.degs.suruyor() and (deg_bant.size() == 2 if ana.degs.aktif() else false)   # sahne sürerken bant sahneyle birlikte ilerler
+		if (_db_t > 2.0 and not bek) or (deg_bant.size() == 2 and ana.degs != null and ana.degs.faz == "gir"): deg_bant.pop_front(); _db_t = 0.0
 	queue_redraw()
 
 func kart(renk: Color):

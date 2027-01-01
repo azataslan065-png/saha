@@ -71,6 +71,16 @@ func kur(s: String):
 			if s.ends_with("_kay"):
 				dok(Vector2(560, 200), true, 4); for q in 10: var e := InputEventScreenDrag.new(); e.index = 4; e.position = Vector2(560 + q * 25, 200); e.relative = Vector2(25, 0); ana.get_viewport().push_input(e, true); await _k(1)
 				dok(Vector2(810, 200), false, 4); await _k(12)
+		"deg_cik", "deg_cak", "deg_gir", "vid_degisim":   # v1.1.0: oyuncu değişikliği sahnesi (çak); ana kamera yerinde kalır, köşede yayın penceresi
+			ana.demo = false; ana.top.sahip = null; ana.top.son_dokunan = ana.dep[5]; ana.ev[7].position = Vector3(-2, 0, 18); ana._duran_baslat("serbest", 1, Vector3(h * 27.0, 0.11, 9))
+			for q in 200: await _k(1); if ana._atici == null: break
+			ana.deg_hak[1] = 5; var dp = ana.ev.filter(func(q): return q != ana.duran_oyuncu and q.mevki != "K" and not q.dis); dp.sort_custom(func(a, b): return a.position.z > b.position.z)
+			print("VIDEO basla ", Engine.get_frames_drawn()); print("DEG istek=", ana.degisim_iste(dp[0], 0)); await _k(3)
+			var bk: String = {"deg_cik": "cik", "deg_cak": "cak", "deg_gir": "gir"}.get(s, ""); var n := 0
+			while n < 900 and ana.degs.suruyor():
+				await _k(1); n += 1
+				if bk != "" and bk == ana.degs.faz and ana.degs.t > {"cik": 1.2, "cak": 0.45, "gir": 1.3}[bk]: break
+			print("DEG faz=", ana.degs.faz, " kare=", n); print("VIDEO bitti ", Engine.get_frames_drawn())
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
 		"kose1", "kose2", "kose3", "kose4":   # dört köşe, gerçek vuruşla (1-2 sağ, 3-4 sol; tek sayı yakın)
 			var sg: float = h if s in ["kose1", "kose2"] else -h; ana.top.sahip = null; ana.top.position = Vector3(sg * 49.0, 0.11, 14.0 if s in ["kose1", "kose3"] else -14.0); ana.top.son_dokunan = ana.dep[5] if sg == h else ana.ev[3]; ana.top.hiz = Vector3(sg * 22.0, 4.0, 0)

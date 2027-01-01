@@ -278,6 +278,9 @@ func vurus(g: float):
 	_gun("v", g)
 	var k := 2 if g < 0.35 else (5 if g < 0.65 else 8)
 	_cal(_b["vurus_%d" % k], (0.16 + g * 0.2) / (0.16 + k / 10.0 * 0.2))
+func cak():   # oyuncu değişikliğinde çakılan eller
+	if not _b.has("cak"): var a := _bos(0.09); _alkis(a, 0.0, 0.5); _b.cak = _wav(a)
+	_cal(_b.cak)
 func ag(): _gun("ag"); _cal(_b.ag)
 func ohh(g := 0.7): _gun("o", g); _cal(_b.ohh, clamp(g, 0.2, 1.0))
 func yuh(g := 0.6, zorla := false): _gun("y", g); _cal(_b.yuh, clamp(g, 0.2, 1.0), 0.0, zorla)
