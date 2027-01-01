@@ -48,5 +48,7 @@ func _ready():
 			for q in 240: await _k(1); if ana.durum == "oyun": break
 			await _k(4); b(ad + " pas oyunu baslatir", ana.durum == "oyun", ana.durum); b(ad + " atici baktigi yone doner", o.ileri().dot(by) > 0.6, snappedf(o.ileri().dot(by), 0.01))
 			await _k(200); if ana.durum == "oyun": b(ad + " sonra secilen aciya doner", ana._kam_dg == 0.0 and ana._kam_ad() == m and not ana.hud.kaydir_acik, ana._kam_dg)
-		await kur("korner", -1); b(m + "/rakip kornerinde secilen aci korunur", ana._kam_dg < 0.05 and not ana.hud.kaydir_acik, ana._kam_dg)
+		for dn in 4:   # rakip korneri çabuk kullanıp top bize geçtiyse (kendi kale vuruşumuz: kamera haklı olarak arkada) yeniden kur
+			await kur("korner", -1); if ana.durum == "duran" and ana.duran_oyuncu != null and ana.duran_oyuncu.takim == -1: break
+		if ana.durum == "duran" and ana.duran_oyuncu != null and ana.duran_oyuncu.takim == -1: b(m + "/rakip kornerinde secilen aci korunur", ana._kam_dg < 0.05 and not ana.hud.kaydir_acik, ana._kam_dg)
 	print("DKAM SONUC kontrol=", say, " hata=", hata); get_tree().quit()
