@@ -1,4 +1,4 @@
-SIRA: Toprak (Claude) (1 Ocak 2027, 18:55 İstanbul) · v1.1.0 çalışması sürüyor.
+SIRA: Toprak (Claude) (1 Ocak 2027, 19:31 İstanbul) · v1.1.0 test APK'sı hazır (276be35, SAHA.apk, 99 MB); AZAT'ın telefon denemesi bekleniyor. Yarım kod yok. Gemini ONAY, Groq RET (ortak-oyun #2).
 
 # v1.1.0 (1 Oca 2027, AZAT'ın 16:11 isteği)
 - **İstek:** ad her yerde SAHA; giriş videosu takılması; Baskı bırakılınca şut çekilmesi; duran top hedef göstergesi ve taşınmamış özellikler; v1.1.0 arayüzü (pencereler dahil); AAA görüntü; bağımsız eleştirmen ve ikinci tur. Panodan: "Çak modelini ekle".
