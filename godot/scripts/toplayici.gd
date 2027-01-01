@@ -94,4 +94,4 @@ func _yuvarla(dt: float):   # çıkan top: seker, yavaşlar, panoya çarpıp dur
 		if absf(p.x) > X - 0.5: p.x = sign(p.x) * (X + 0.3); _tv.x = 0.0
 		else: p.z = (sign(p.z) if p.z != 0.0 else 1.0) * (Z + 0.3); _tv.z = 0.0
 	_terk.position = p; _terk.rotate_x(_tv.z * dt / R); _terk.rotate_z(-_tv.x * dt / R)
-	if _tt > 7.0: _terk.visible = false
+	if _tt > 7.0 or (_tt > 1.6 and absf(_tv.x) + absf(_tv.z) < 0.5): _terk.visible = false   # duran ikinci top sahada unutulmuş gibi görünmesin

@@ -96,6 +96,8 @@ func _dugmeler() -> Dictionary:
 	if egt_gorunur is Array and not duzen_modu:
 		for k in D.keys():
 			if not egt_gorunur.has(k): D.erase(k)
+	elif not duzen_modu and ana != null and ana._duran_bekliyor() and ana.duran_oyuncu != null and ana.duran_oyuncu == ana.kontrol and not ana.demo and ana.ag_rol != "konuk" and ana.ant_tur == "":   # kendi duran topun: yalnız işe yarayan düğmeler
+		for k in (["kay", "mud", "kos", "pas"] if ana.duran_tur == "penalti" else ["kay", "mud", "kos"]): D.erase(k)
 	return D
 
 # joystick boşta gösterim yeri (yerleşimde taşınabilir)
@@ -404,24 +406,30 @@ func _dugme_simge(k: String, ad: String) -> String:
 		"kos": return "hizSurus"
 		"mud": return "savunma"
 	return "kay"
-func _isimler():
+func _isimler():   # öncelik: kontrol ettiğin, topu olan, sonra yakından uzağa; üst üste binen isim yazılmaz, baraj ve nişan alınan kaleci yazılmaz
 	if ana == null or ana.kamera == null or not ana.oyun_acik: return
-	var cam: Camera3D = ana.kamera; var f := 1.0 / tan(deg_to_rad(cam.fov) * 0.5) * size.y * 0.5
+	var cam: Camera3D = ana.kamera; var f := 1.0 / tan(deg_to_rad(cam.fov) * 0.5) * size.y * 0.5; var L := []; var dolu: Array[Rect2] = []
+	var brj: Array = ana.get_meta("baraj", []); var nisan: bool = ana.dh != null and not ana.dh.H.is_empty() and ana.dh.H.get("kale", false)
 	for o in ana.oyuncular:
-		if o.dis or not o.visible or o.ad == "": continue
+		if o.dis or not o.visible or o.ad == "" or o in brj or (nisan and o.mevki == "K" and o.takim == -1): continue
 		var p: Vector3 = o.global_position + Vector3(0, 2.12, 0)
 		if cam.is_position_behind(p): continue
-		var d := cam.global_position.distance_to(p); var b := int(clampf(f / d * 0.36, 6.0, 15.0 * _olc())); var e := cam.unproject_position(p)
+		var d := cam.global_position.distance_to(p); L.append([d - (1000.0 if o == ana.kontrol else (500.0 if ana.top.sahip == o else 0.0)), d, o, p])
+	L.sort_custom(func(a, b): return a[0] < b[0])
+	for x in L:
+		var o = x[2]; var b := int(clampf(f / x[1] * 0.36, 6.0, 15.0 * _olc())); var e := cam.unproject_position(x[3]); var bu: bool = o == ana.kontrol
 		if e.x < -40 or e.x > size.x + 40 or e.y < 0 or e.y > size.y: continue
 		var ps := String(o.ad).strip_edges().split(" ", false); var ad: String = ps[ps.size() - 1]; if o.mevki == "K" and ps.size() > 1: ad = ps[0].substr(0, 1) + ". " + ad
-		var bu: bool = o == ana.kontrol; if bu: b = int(b * 1.2)
-		var w := _gen(T.Y7, ad, b); var yp := Vector2(e.x - w / 2, e.y - b * 0.18); draw_string_outline(T.Y7, yp, ad, HORIZONTAL_ALIGNMENT_LEFT, -1, b, maxi(3, int(b * 0.34)), Color(0.02, 0.04, 0.06, 0.72)); draw_string(T.Y7, yp, ad, HORIZONTAL_ALIGNMENT_LEFT, -1, b, Color(1, 1, 1, 1.0 if bu else 0.88))
-		var u := b * 0.32; draw_colored_polygon(PackedVector2Array([Vector2(e.x - u, e.y + b * 0.35), Vector2(e.x + u, e.y + b * 0.35), Vector2(e.x, e.y + b * 0.8)]), renk[0 if o.takim == 1 else 1])
+		if bu: b = int(b * 1.2)
+		var w := _gen(T.Y7, ad, b); var r := Rect2(e.x - w / 2 - 2, e.y - b * 1.1, w + 4, b * 1.25); var u := b * 0.32
+		if bu or not dolu.any(func(q): return q.intersects(r)):
+			dolu.append(r); var yp := Vector2(e.x - w / 2, e.y - b * 0.18); draw_string_outline(T.Y7, yp, ad, HORIZONTAL_ALIGNMENT_LEFT, -1, b, maxi(3, int(b * 0.34)), Color(0.02, 0.04, 0.06, 0.72)); draw_string(T.Y7, yp, ad, HORIZONTAL_ALIGNMENT_LEFT, -1, b, Color(1, 1, 1, 1.0 if bu else 0.88))
+		draw_colored_polygon(PackedVector2Array([Vector2(e.x - u, e.y + b * 0.35), Vector2(e.x + u, e.y + b * 0.35), Vector2(e.x, e.y + b * 0.8)]), renk[0 if o.takim == 1 else 1])
 
 # RADAR (saha.html #radar 186×120, altta ortada)
 func _radar_ciz():
 	if ana == null or not ana.oyun_acik or not ana.ayarlar.al("radar", true) or not duraklat_simge or ana.ant_tur != "" or kaydir_acik: return
-	var k := _olc(); var W := 158.0 * k; var H := 102.0 * k; var r := Rect2((size.x - W) / 2, size.y - H - 10 * k, W, H); var pd := 5.0 * k
+	var k := _olc(); var W := 146.0 * k; var H := 94.0 * k; var r := Rect2((size.x - W) / 2, size.y - H - 10 * k, W, H); var pd := 5.0 * k
 	_yuv_kutu(r, Color(0.03, 0.055, 0.08, 0.46), 8 * k)
 	var ic := r.grow(-pd); draw_rect(ic, Color(1, 1, 1, 0.28), false, 1.2); draw_line(Vector2(r.get_center().x, ic.position.y), Vector2(r.get_center().x, ic.end.y), Color(1, 1, 1, 0.35), 1.4); draw_arc(r.get_center(), 12 * k, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.4, true)
 	var yer := func(v: Vector3) -> Vector2: return ic.position + Vector2(clampf((v.x + 52.5) / 105.0, 0, 1) * ic.size.x, clampf((v.z + 34.0) / 68.0, 0, 1) * ic.size.y)

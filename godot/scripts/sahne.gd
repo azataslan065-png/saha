@@ -106,6 +106,8 @@ func kur(s: String):
 				await _k(1); n += 1
 				if bk != "" and bk == ana.degs.faz and ana.degs.t > {"cik": 1.2, "cak": 0.45, "gir": 1.3}[bk]: break
 			print("DEG faz=", ana.degs.faz, " kare=", n); print("VIDEO bitti ", Engine.get_frames_drawn())
+		"vid_mac":   # yayın kamerasında açık oyun (titreme ve hareket denetimi)
+			ana.set_meta("oto", true); await _k(20); print("VIDEO basla ", Engine.get_frames_drawn()); await _k(210); print("VIDEO bitti ", Engine.get_frames_drawn()); ana.remove_meta("oto")
 		"cizgi": ana.top.position = Vector3(12, 0.11, 33.2); ana.ev[7].position = Vector3(11, 0, 32.8); ana.top.sahip = ana.ev[7]; ana.kontrol = ana.ev[7]; ana._kam_otur = true; await _k(6)
 		"kose1", "kose2", "kose3", "kose4":   # dört köşe, gerçek vuruşla (1-2 sağ, 3-4 sol; tek sayı yakın)
 			var sg: float = h if s in ["kose1", "kose2"] else -h; ana.top.sahip = null; ana.top.position = Vector3(sg * 49.0, 0.11, 14.0 if s in ["kose1", "kose3"] else -14.0); ana.top.son_dokunan = ana.dep[5] if sg == h else ana.ev[3]; ana.top.hiz = Vector3(sg * 22.0, 4.0, 0)

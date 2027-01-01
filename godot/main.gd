@@ -5374,7 +5374,7 @@ func _baglam_on():   # maç önü: tören başında stadın / maçın özel kay�
 func _stad_adi() -> String:
 	var t = veri.ham_takimlar.get(lig_fk.homeId, {}) if lig_fk != null else {}
 	if t is Dictionary and t.get("stadium"): return String(t.stadium)
-	return {"azatspor": "Azatspor Arena", "fehimspor": "Fehimspor Stadı", "mazlumsp": "Mazlumsp Stadı", "naimspor": "Naimspor Stadı", "notr": "Saha Stadyum"}.get(stadyum.tema, "") if stadyum else ""
+	return {"azatspor": "Azatspor Arena", "fehimspor": "Fehimspor Stadı", "mazlumsp": "Mazlumspor Stadı", "naimspor": "Naimspor Stadı", "notr": "Saha Stadyum"}.get(stadyum.tema, "") if stadyum else ""
 func _baglam_son(fk):
 	if demo or ant_tur != "" or get_meta("mac_tur", "") == "serbest": return
 	var B: Array = await Baglam.son(self, fk); ses.baglam_soyle(B, false)
@@ -6642,8 +6642,7 @@ func _duran_panel():
 	_ds_anahtar = an
 	if _ds_panel == null:
 		_ds_panel = PanelContainer.new()
-		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.07, 0.1, 0.82); sb.set_corner_radius_all(24); sb.content_margin_left = 14; sb.content_margin_right = 10; sb.content_margin_top = 6; sb.content_margin_bottom = 6
-		sb.border_color = Color(1, 1, 1, 0.18); sb.set_border_width_all(1)
+		var sb := SahaTema.kutu(Color(0.035, 0.055, 0.08, 0.90), 12, Color(1, 1, 1, 0.12), 8, 6); sb.content_margin_left = 16
 		_ds_panel.add_theme_stylebox_override("panel", sb)
 		_ds_panel.anchor_left = 0.5; _ds_panel.anchor_right = 0.5; _ds_panel.offset_top = 60; _ds_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		hud.get_parent().add_child(_ds_panel)
@@ -6652,14 +6651,11 @@ func _duran_panel():
 	_ds_panel.visible = tur != ""; _ds_panel.offset_left = 0.0; _ds_panel.offset_right = 0.0; _ds_panel.offset_bottom = _ds_panel.offset_top   # hep ortada (reset_size her yenilemede sola kaydırıyordu)
 	if tur == "": return
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); _ds_panel.add_child(h)
-	var et := Label.new(); et.add_theme_font_size_override("font_size", 14); et.add_theme_color_override("font_color", Color(1, 1, 1, 0.75)); et.text = "KORNER" if tur == "korner" else "BARAJ"; h.add_child(et)
+	var et := Label.new(); et.add_theme_font_override("font", SahaTema.B7); et.add_theme_font_size_override("font_size", 22); et.add_theme_color_override("font_color", Color(1, 1, 1, 0.75)); et.text = "Korner" if tur == "korner" else "Baraj"; h.add_child(et)
 	var dug := func(m: String, f: Callable, secili := false, zip := false):
-		var bt := Button.new(); bt.text = m; bt.focus_mode = Control.FOCUS_NONE; bt.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS; bt.custom_minimum_size = Vector2(44, 40)
-		var st := StyleBoxFlat.new(); st.bg_color = Color("#e2a32b") if zip else (Color("#3f8a45") if secili else Color(0, 0, 0, 0)); st.set_corner_radius_all(20); st.content_margin_left = 14; st.content_margin_right = 14
-		if not zip and not secili: st.border_color = Color(1, 1, 1, 0.28); st.set_border_width_all(1)
-		for k in ["normal", "hover", "pressed"]: bt.add_theme_stylebox_override(k, st)
-		for k in ["font_color", "font_hover_color", "font_pressed_color"]: bt.add_theme_color_override(k, Color("#151515") if zip else Color.WHITE)
-		bt.add_theme_font_size_override("font_size", 16); bt.pressed.connect(f); h.add_child(bt)
+		var bt := Button.new(); bt.text = m; bt.focus_mode = Control.FOCUS_NONE; bt.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS; bt.custom_minimum_size = Vector2(48, 46)
+		var st: StyleBox = SahaTema.kutu(Color("#f0b93a"), 10, Color(0, 0, 0, 0), 16, 6) if zip else (SahaTema.secim(16, 6, 10) if secili else SahaTema.kutu(SahaTema.S2, 10, SahaTema.BR, 16, 6))
+		SahaTema.dugme_zemin(bt, st, Color("#16110a") if zip else (SahaTema.AC if secili else SahaTema.TX), 17, SahaTema.Y7); bt.pressed.connect(f); h.add_child(bt)
 	if tur == "korner":
 		for k in KORNER_VAR: dug.call(k[1], korner_var_sec.bind(k[0]), _korner_var == k[0])
 		if antk:

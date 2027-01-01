@@ -22,32 +22,26 @@ func ac(b: Dictionary, gir: Callable, geri: Callable, ayar: Callable):   # b: st
 	gu.texture = gt; gu.set_anchors_and_offsets_preset(PRESET_FULL_RECT); gu.mouse_filter = MOUSE_FILTER_IGNORE; add_child(gu)
 	var W := get_viewport_rect().size.x; var H := get_viewport_rect().size.y
 	# üst: stat + hava
-	var st: Label = _golge(T.yazi(b.stat, 27, Color.WHITE, T.Y8)); st.position = Vector2(W / 2 - 300, 14); st.size = Vector2(600, 36); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(st)
-	var cz := ColorRect.new(); cz.color = Color(1, 1, 1, 0.55); cz.position = Vector2(W / 2 - 182, 56); cz.size = Vector2(364, 1.5); add_child(cz)
-	var hv := HBoxContainer.new(); hv.alignment = BoxContainer.ALIGNMENT_CENTER; hv.position = Vector2(W / 2 - 200, 64); hv.size = Vector2(400, 30); hv.add_theme_constant_override("separation", 7); add_child(hv)
+	var st: Label = _golge(T.yazi(b.stat, 30, Color.WHITE, T.B7)); st.position = Vector2(W / 2 - 200, 32); st.size = Vector2(400, 38); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(st)
+	var hv := HBoxContainer.new(); hv.alignment = BoxContainer.ALIGNMENT_CENTER; hv.position = Vector2(W / 2 - 200, 76); hv.size = Vector2(400, 30); hv.add_theme_constant_override("separation", 7); add_child(hv)
 	var hi := T.ikon("top", 21, Color.WHITE); hi.text = String.chr(HAVA_AD.get(b.hava, ["", 0xe9ad])[1]); hv.add_child(_golge(hi))
 	var hl := T.yazi(HAVA_AD.get(b.hava, ["", 0])[0], 21, Color.WHITE, T.Y7); hv.add_child(_golge(hl))
 	# iki yan
 	for i in 2:
 		var tk: Dictionary = b.ev if i == 0 else b.dep; var cx := W * (0.14 if i == 0 else 0.86)
-		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(cx, 98); add_child(ar); _logo_koy(ar, String(b.get("ev_id" if i == 0 else "dep_id", "")))
-		var ad: Label = _golge(T.yazi(tk.ad, 30, Color.WHITE, T.Y9), 7); ad.position = Vector2(cx - 210, H - 158); ad.size = Vector2(420, 38); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ad.clip_text = true; add_child(ad)
-		var et: Label = _golge(T.yazi("E V   S A H İ B İ" if i == 0 else "D E P L A S M A N", 14, Color(1, 1, 1, 0.8), T.Y8)); et.position = Vector2(cx - 150, H - 116); et.size = Vector2(300, 20); et.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add_child(et)
-	# orta
-	var vp := PanelContainer.new(); vp.add_theme_stylebox_override("panel", T.kutu(Color(0.024, 0.047, 0.035, 0.6), 22, Color(0, 0, 0, 0), 24, 6)); vp.mouse_filter = MOUSE_FILTER_IGNORE; add_child(vp)
-	var vh := HBoxContainer.new(); vh.add_theme_constant_override("separation", 20); vp.add_child(vh)
-	vh.add_child(T.yazi(" ".join(b.ev.kod.split("")), 40, Color.WHITE, T.Y9)); var vs := T.yazi("vs", 24, Color(1, 1, 1, 0.7), T.Y8); vs.size_flags_vertical = SIZE_SHRINK_CENTER; vh.add_child(vs); vh.add_child(T.yazi(" ".join(b.dep.kod.split("")), 40, Color.WHITE, T.Y9))
-	vp.reset_size(); vp.position = Vector2((W - vp.get_combined_minimum_size().x) / 2, H * 0.42 - 30)
+		var ar := _Arma.new(); ar.kod = tk.kod; ar.renk = tk.renk; ar.position = Vector2(W * (0.28 if i == 0 else 0.72), 76); add_child(ar); _logo_koy(ar, String(b.get("ev_id" if i == 0 else "dep_id", "")))
+		var ad: Label = _golge(T.yazi(tk.ad, 40, Color.WHITE, T.B7), 7); ad.position = Vector2(W * 0.28 - 60 - 300 if i == 0 else W * 0.72 + 60, 34); ad.size = Vector2(300, 48); ad.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; ad.clip_text = true; add_child(ad)
+		var et: Label = _golge(T.yazi("Ev sahibi" if i == 0 else "Deplasman", 20, Color(1, 1, 1, 0.75), T.B6)); et.position = Vector2(W * 0.28 - 360 if i == 0 else W * 0.72 + 60, 80); et.size = Vector2(300, 24); et.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT; add_child(et)
 	# bilgi hapları
-	var bh := HBoxContainer.new(); bh.alignment = BoxContainer.ALIGNMENT_CENTER; bh.position = Vector2(W * 0.22, H - 134); bh.size = Vector2(W * 0.56, 40); bh.add_theme_constant_override("separation", 9); add_child(bh)
+	var bh := HBoxContainer.new(); bh.alignment = BoxContainer.ALIGNMENT_CENTER; bh.position = Vector2(W * 0.22, H - 142); bh.size = Vector2(W * 0.56, 40); bh.add_theme_constant_override("separation", 9); add_child(bh)
 	for xi in [[0xe95d if String(b.tur).begins_with("Lig") else 0xe974, b.tur], [0xe927, "%d dk" % b.dk], [0xe961, ("Hakem: " + b.hakem) if b.get("hakem", "") != "" else ""], [0xea03, b.get("zor", "")]]:
 		var x := String(xi[1])
 		if x == "": continue
-		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", T.kutu(Color(0.03, 0.063, 0.047, 0.72), 20, Color(1, 1, 1, 0.14), 16, 8)); var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 7); p.add_child(ph); var pi := T.ikon("top", 17, Color.WHITE); pi.text = String.chr(xi[0]); ph.add_child(pi); ph.add_child(T.yazi(x, 17, Color.WHITE, T.Y7)); bh.add_child(p)
-	var ay := Button.new(); ay.text = "     Maç Ayarları"; ay.position = Vector2(W / 2 - 100, H - 72); ay.size = Vector2(200, 46); T.dugme_zemin(ay, T.kutu(Color(0.03, 0.063, 0.047, 0.8), 23, Color(1, 1, 1, 0.2), 20, 8), Color.WHITE, 18, T.Y8); var ai := T.ikon("top", 19, Color.WHITE); ai.text = String.chr(0xe90e); ai.position = Vector2(22, 12); ay.add_child(ai); ay.pressed.connect(func(): get_tree().call_group("ses", "tus"); ayar.call()); add_child(ay)
-	_gb = Button.new(); _gb.text = "Maça Gir   ›"; _gb.position = Vector2(W - 278, H - 82); _gb.size = Vector2(240, 60); T.dugme_zemin(_gb, T.grad(22, 24, 10), T.ACTX, 21, T.Y9); _gb.pressed.connect(func(): get_tree().call_group("ses", "tus"); _girildi()); add_child(_gb)
+		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", T.kutu(Color(0.05, 0.075, 0.105, 0.72), 20, Color(1, 1, 1, 0.14), 16, 8)); var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 7); p.add_child(ph); var pi := T.ikon("top", 17, Color.WHITE); pi.text = String.chr(xi[0]); ph.add_child(pi); ph.add_child(T.yazi(x, 17, Color.WHITE, T.Y7)); bh.add_child(p)
+	var ay := Button.new(); ay.text = "     Maç Ayarları"; ay.position = Vector2(W / 2 - 262, H - 84); ay.size = Vector2(210, 62); T.dugme_zemin(ay, T.kutu(Color(0.05, 0.075, 0.105, 0.8), 23, Color(1, 1, 1, 0.2), 20, 8), Color.WHITE, 18, T.Y8); var ai := T.ikon("top", 19, Color.WHITE); ai.text = String.chr(0xe90e); ai.position = Vector2(22, 20); ay.add_child(ai); ay.pressed.connect(func(): get_tree().call_group("ses", "tus"); ayar.call()); add_child(ay)
+	_gb = Button.new(); _gb.text = "Maça Gir   ›"; _gb.position = Vector2(W / 2 - 40, H - 84); _gb.size = Vector2(302, 62); T.dugme_zemin(_gb, T.grad(14, 24, 10), T.ACTX, 27, T.B7); _gb.pressed.connect(func(): get_tree().call_group("ses", "tus"); _girildi()); add_child(_gb)
 	if geri.is_valid():
-		var gr := Button.new(); gr.text = "‹ Geri"; gr.position = Vector2(18, 14); gr.size = Vector2(104, 54); T.dugme_zemin(gr, T.kutu(Color(0.04, 0.06, 0.05, 0.72), 27, Color(1, 1, 1, 0.2), 20, 8), Color.WHITE, 21, T.Y8); gr.pressed.connect(func(): get_tree().call_group("ses", "tus"); kapat(); geri.call()); add_child(gr)
+		var gr := Button.new(); gr.text = "‹ Geri"; gr.position = Vector2(18, 14); gr.size = Vector2(104, 54); T.dugme_zemin(gr, T.kutu(Color(0.05, 0.075, 0.105, 0.72), 27, Color(1, 1, 1, 0.2), 20, 8), Color.WHITE, 21, T.Y8); gr.pressed.connect(func(): get_tree().call_group("ses", "tus"); kapat(); geri.call()); add_child(gr)
 	_figur_kur()
 
 func _figur_kur():

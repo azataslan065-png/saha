@@ -2,7 +2,7 @@
 # Seyirci, LED bantları, kenar panoları ve dev ekranlar gölgelendiriciyle; renkler maçın takımlarından gelir. Bir stat ~8 çizim çağrısı.
 extends Node3D
 const T := preload("res://scripts/tema.gd")
-const TEMALAR := {"notr": "Saha Stadyum", "azatspor": "Azatspor Arena", "fehimspor": "Fehimspor Stadı", "mazlumsp": "Mazlumsp Stadı", "naimspor": "Naimspor Stadı"}
+const TEMALAR := {"notr": "Saha Stadyum", "azatspor": "Azatspor Arena", "fehimspor": "Fehimspor Stadı", "mazlumsp": "Mazlumspor Stadı", "naimspor": "Naimspor Stadı"}
 var tema := ""
 var ag: MeshInstance3D
 var tribun_mat := []
@@ -30,7 +30,7 @@ func _ready():
 	_ekran_kur(); _bayraklar(); kur("notr")
 	_yapilar()
 	var ty := Label3D.new(); ty.text = "SOYUNMA ODASI"; ty.font = T.Y9; ty.font_size = 64; ty.pixel_size = 0.0052; ty.modulate = Color("#161a20"); ty.outline_size = 0; ty.position = Vector3(0, TUNEL_YAZI.y, TUNEL_YAZI.z - 0.03); ty.rotation.y = PI; add_child(ty)
-	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.1, 0.42); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, TUNEL_YAZI.y, TUNEL_YAZI.z); tz.rotation.y = PI; add_child(tz)
+	var tz := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(3.42, 0.44); tz.mesh = tq; var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e0a02c"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tz.material_override = tm; tz.position = Vector3(0, TUNEL_YAZI.y, TUNEL_YAZI.z); tz.rotation.y = PI; add_child(tz)
 
 # YEDEK KULÜBESİ: iki kulübede oturan yedekler + teknik ekip (saha.html KULUBE). Duruş bir kez verilir, hareket etmez; düşük kalitede çizilmez.
 const _FUT := preload("res://scripts/oyuncu.gd")
@@ -166,13 +166,14 @@ static func _kemik_don(sk: Skeleton3D, ad: String, eksen: Vector3, aci: float):
 	var g := sk.get_bone_global_pose(i); var ust := sk.get_bone_parent(i); var u := sk.get_bone_global_pose(ust).basis.orthonormalized() if ust >= 0 else Basis()
 	sk.set_bone_pose_rotation(i, (u.inverse() * Basis(eksen, aci) * g.basis.orthonormalized()).get_rotation_quaternion())
 
+# isik yüzeyinin 2,6 m altı saha panosunun üst çıtasıdır: ışık değil fırçalı metal (gece bembeyaz parlayıp titriyordu)
 func _renk_mat(isik: bool) -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """shader_type spatial; render_mode cull_disabled%s;
 uniform vec3 kulup : source_color = vec3(0.78, 0.06, 0.18); uniform float guc = 1.0; uniform sampler2D beton : filter_linear_mipmap, repeat_enable; varying vec3 yer; varying vec3 nd;
 void vertex(){ yer = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nd = NORMAL; }
 void fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); if (COLOR.a < 0.7) c = kulup;
-%s }""" % [", unshaded" if isik else "", "	ALBEDO = c * guc;" if isik else """	vec3 an = abs(nd); vec2 u = an.y > 0.6 ? yer.xz : (an.x > an.z ? yer.zy : yer.xy); vec4 b = texture(beton, u * 0.30); vec4 b2 = texture(beton, u * 0.043);
+%s }""" % [", unshaded" if isik else "", "	ALBEDO = yer.y < 2.6 ? vec3(0.15, 0.155, 0.165) : c * guc;" if isik else """	vec3 an = abs(nd); vec2 u = an.y > 0.6 ? yer.xz : (an.x > an.z ? yer.zy : yer.xy); vec4 b = texture(beton, u * 0.30); vec4 b2 = texture(beton, u * 0.043);
 	float yk = clamp(fwidth(u.x) * 6.0, 0.0, 1.0); float acik = clamp((c.r + c.g + c.b) * 1.2, 0.0, 1.0);
 	float dv = (1.0 - smoothstep(0.0, 2.6, yer.y)) * (1.0 - step(0.6, an.y)); c *= mix(1.0, 0.55 + 0.25 * b2.r, dv); c *= mix(1.0, 0.55, dv * step(0.985, fract((an.x > an.z ? yer.z : yer.x) / 3.0)));   // alt duvar: kir ve derzler
 	c = min(c, vec3(0.42, 0.43, 0.45)) * 0.9 + max(c - vec3(0.42), vec3(0.0)) * 0.15; ALBEDO = c * mix(1.0, (0.55 + 0.9 * b.r) * (0.70 + 0.6 * b2.r), 0.85); ROUGHNESS = clamp(0.45 + b.a * 0.55, 0.0, 1.0); SPECULAR = 0.4;
@@ -218,7 +219,7 @@ func _kale_arkasi():
 	if lm == null: return
 	for sx in [-1.0, 1.0]:
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for v in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2(16.0 if sx < 0 else 20.0, 0)); st.set_normal(Vector3(-sx, 0, 0)); st.add_vertex(Vector3(sx * (56.35 if v[1] > 0 else 56.22), 0.08 + 0.91 * v[1], sx * (v[0] - 0.5) * 9.1))
+		for v in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2(16.0 if sx < 0 else 20.0, 0)); st.set_normal(Vector3(-sx, 0, 0)); st.add_vertex(Vector3(sx * (55.85 if v[1] > 0 else 55.72), 0.08 + 0.91 * v[1], sx * (v[0] - 0.5) * 9.1))
 		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = lm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _ka.append(mi)
 
 # Taraftar figürleri: her sırada ~0,8 m arayla ayakta/oturan kişi; statı 8 dilime böler (görünmeyen dilim çizilmez). Düşük kalitede yalnız doku.
@@ -428,7 +429,7 @@ func _bayraklar():
 	for i in Y.size() + 4:
 		var kose: bool = i >= Y.size(); var p: Vector3 = Vector3([-52.4, 52.4][(i - Y.size()) % 2], 0, [-33.9, 33.9][(i - Y.size()) / 2]) if kose else Y[i]
 		if kose:   # korner direği (30 Ara, Model Üretme saha_korner): bayrak sahanın dışına bakar
-			var kn: Node3D = _I.nesne("korner"); kn.name = "korner_%d" % i; add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)); continue
+			var kn: Node3D = _I.nesne("korner"); kn.name = "korner_%d" % i; add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)) + signf(p.x) * signf(p.z) * 0.95; continue
 		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
 		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 18; pm.subdivide_depth = 5; b.mesh = pm
 		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -8,5 +8,5 @@ void fragment() {
 	 float d = fract(UV.x * 0.62 - TIME * 1.5);
 	float c = smoothstep(0.0, 0.10, d) * smoothstep(0.62, 0.52, d);
 	ALBEDO = mix(vec3(0.0), mix(renk.rgb, vec3(1.0), 0.25) * 2.0, k);
-	ALPHA = max(k, kn * 0.38) * c * guc * smoothstep(0.02, 0.10, UV2.x) * mix(0.72, 1.0, UV2.x);
+	ALPHA = max(k, kn * 0.38) * c * guc * smoothstep(0.05, 0.22, UV2.x) * mix(0.72, 1.0, UV2.x);
 }

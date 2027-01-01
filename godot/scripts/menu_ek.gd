@@ -270,7 +270,7 @@ func karsilastir(id: String):
 		for q in [[s[1], iyi > 0], [s[0], null], [s[2], iyi < 0]]: r.add_child(gen(orta(yz(q[0] if q[0] != "" else "—", 18 if q[1] != null else 15, (T.AC if q[1] else TX) if q[1] != null else SOL, T.Y9 if q[1] != null else T.Y6))))
 		g.add_child(kutu(r, Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.07), 12, 12, 7))
 	if b: var f := int(o.get("guc", 0)) - int(b.get("guc", 0)); g.add_child(orta(yz("Kadronu güçlendirir: +%d güç" % f if f > 0 else ("Aynı güçte" if f == 0 else "Kadrondaki oyuncudan %d güç zayıf" % -f), 16, T.AC if f > 0 else SOL)))
-	g.add_child(m._dug("Kapat", P[2], true))
+	pass
 func teklifciler(o: Dictionary) -> Array:
 	var a: Dictionary = o.get("artirma", {}); var en := {}; var G = a.get("gecmis", {}); var L: Array = (G.values() if G is Dictionary else []) + ([a.teklif] if a.get("teklif") is Dictionary else [])
 	for t in L:
