@@ -132,11 +132,14 @@ func kulube_gol(atan: int):
 const _I := preload("res://scripts/insan.gd")
 const KULUBE_X := 12.0; const KULUBE_Z := 38.3; const KOLTUK := 0.86
 const KULUBE_ZEMIN := 0.135   # kulübenin yükseltilmiş zemini (kauçuk), koltuk üstü 0,53 m
-const TUNEL_Z := 37.6; const TUNEL_YAZI := Vector3(0, 2.72, 34.52)
+const TUNEL_Z := 37.6; const TUNEL_YAZI := Vector3(0, 2.33, 34.47)
 func _yapilar():
 	for t in [1, -1]:
 		var k := _I.nesne("kulube"); k.name = "kulube_%d" % (t + 1); add_child(k); k.position = Vector3(-t * KULUBE_X, 0, KULUBE_Z); k.rotation.y = PI
-	var tn := _I.nesne("tunel"); tn.name = "tunel"; add_child(tn); tn.position = Vector3(0, 0, TUNEL_Z); tn.rotation.y = PI
+	var tn := _I.nesne("tunel"); tn.name = "tunel"; add_child(tn)
+	for mi: MeshInstance3D in tn.find_children("*", "MeshInstance3D", true, false):   # ışık şeridi bembeyaz patlıyordu
+		for si in mi.mesh.get_surface_count(): var tm_ = mi.mesh.surface_get_material(si); if tm_ is BaseMaterial3D and tm_.emission_enabled: tm_.emission_energy_multiplier = 1.15
+	pass; tn.position = Vector3(0, 0, TUNEL_Z); tn.rotation.y = PI
 
 # Statın birleşik ağından eski kulübe ve tünel kutuları ile kulübe camı çıkarılır (yerlerine yeni modeller gelir)
 const _ESKI := [AABB(Vector3(-17.8, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(6.2, -0.1, 36.6), Vector3(11.6, 2.2, 3.4)), AABB(Vector3(-2.0, -0.1, 34.4), Vector3(4.0, 2.9, 5.1))]
@@ -324,7 +327,9 @@ func renk(a1: Color, a2: Color, b1: Color, b2: Color, kod_a := "", kod_b := ""):
 	_atlas_ciz()
 	for i in _bayrak.size():
 		var bm: ShaderMaterial = _bayrak[i].material_override; var sol: bool = tema != "notr" or _bayrak[i].global_position.x < 0.0
-		bm.set_shader_parameter("c1", a1 if sol else b1); bm.set_shader_parameter("c2", a2 if sol else b2)
+		var r1: Color = a1 if sol else b1; var r2: Color = a2 if sol else b2
+		if Vector3(r1.r - r2.r, r1.g - r2.g, r1.b - r2.b).length() < 0.25: r2 = Color(0.95, 0.95, 0.93) if r1.get_luminance() < 0.6 else Color(0.08, 0.09, 0.12)   # tek renkli takım: bayrak düz karton gibi kalmasın
+		bm.set_shader_parameter("c1", r1); bm.set_shader_parameter("c2", r2)
 	for i in 2: if _e_kod.size() == 2: _e_kod[i].text = _kod[i]
 
 # Yönetici reklamları (reklamPanolari): pano = saha kenarı, tribun = tribün LED bandı. Öğe: {yazi, zemin, renk} ya da {_doku}
@@ -415,9 +420,8 @@ func _yayin_alan():
 
 # Köşe bayrakları ve ön sıradaki sallanan dev bayraklar
 func _bayraklar():
-	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nrender_mode cull_disabled, specular_disabled;\nuniform vec3 c1 : source_color = vec3(1.0,0.1,0.1);\nuniform vec3 c2 : source_color = vec3(1.0);\nuniform float faz = 0.0;\nvoid vertex(){ float u = UV.x; VERTEX.z += sin(u * 5.0 - TIME * 5.0 + faz) * 0.22 * u; VERTEX.y += sin(u * 3.0 - TIME * 4.0 + faz) * 0.12 * u; }\nvoid fragment(){ ALBEDO = UV.y < 0.5 ? c1 : c2; ROUGHNESS = 1.0; }"
-	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.85, 0.85, 0.85)
+	var sh := preload("res://scripts/bayrak.gdshader")
+	var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.42, 0.43, 0.45); dm.metallic = 0.6; dm.roughness = 0.4
 	var Y := []
 	for x in [-20.0, -9.0, 9.0, 20.0]: Y.append(Vector3(-63.8, 3, x)); Y.append(Vector3(63.8, 3, x))
 	for x in [-42.0, -13.0, 13.0, 42.0]: Y.append(Vector3(x, 3, -44.3))   # yalnız karşı tribün: bu yanda kameranın önünü kapatır
@@ -426,9 +430,9 @@ func _bayraklar():
 		if kose:   # korner direği (30 Ara, Model Üretme saha_korner): bayrak sahanın dışına bakar
 			var kn: Node3D = _I.nesne("korner"); kn.name = "korner_%d" % i; add_child(kn); kn.position = p; kn.rotation.y = atan2(-signf(p.z), signf(p.x)); continue
 		var d := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 1.6 if kose else 3.4; cy.top_radius = 0.02 if kose else 0.035; cy.bottom_radius = cy.top_radius; cy.radial_segments = 6; d.mesh = cy; d.material_override = dm; d.position = p + Vector3(0, cy.height / 2, 0); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(d)
-		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 10; b.mesh = pm
+		var b := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.orientation = PlaneMesh.FACE_Z; pm.size = Vector2(0.55, 0.4) if kose else Vector2(2.6, 1.7); pm.subdivide_width = 18; pm.subdivide_depth = 5; b.mesh = pm
 		b.position = p + Vector3(pm.size.x / 2, cy.height - pm.size.y / 2, 0); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("faz", i * 1.7); b.material_override = m; add_child(b)
+		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("faz", i * 1.7); m.set_shader_parameter("desen", [0, 2, 1, 3, 4, 2, 0, 3, 1, 4, 0, 2][i % 12]); b.material_override = m; add_child(b)
 		if not kose and absf(p.x) > 60.0: b.rotation.y = PI / 2; b.position = p + Vector3(0, cy.height - pm.size.y / 2, -pm.size.x / 2)
 		if kose: m.set_shader_parameter("c1", Color("#d8443a")); m.set_shader_parameter("c2", Color.WHITE)
 		else: _bayrak.append(b)

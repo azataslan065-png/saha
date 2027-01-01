@@ -22,7 +22,7 @@ func kur(a, gun: DirectionalLight3D) -> Environment:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	for ar in OS.get_cmdline_user_args(): if ar.begins_with("--ton="): env.tonemap_mode = int(ar.substr(6)) as Environment.ToneMapper
 	env.glow_enabled = true; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if false else Environment.GLOW_BLEND_MODE_ADDITIVE; env.glow_intensity = 0.55; env.glow_strength = 1.0; env.glow_bloom = 0.02; env.glow_hdr_threshold = 1.25; env.glow_hdr_scale = 1.6
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.28; env.adjustment_contrast = 1.10; env.adjustment_brightness = 1.0
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.17; env.adjustment_contrast = 1.07; env.adjustment_brightness = 1.0
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_sky_affect = 0.25; env.fog_aerial_perspective = 0.35
 	dolgu = DirectionalLight3D.new(); dolgu.shadow_enabled = false; dolgu.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(dolgu); gunes.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	golge = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true

@@ -36,7 +36,9 @@ void vertex(){
 	NORMAL = vec3(d.x, 0.0, d.y); TANGENT = sag * ayna; BINORMAL = vec3(0.0, 1.0, 0.0);
 	vec3 ana = b ? b1 : a1; vec3 iki = b ? b2 : a2;
 	vec3 gun = r2 < 0.3 ? vec3(0.02, 0.022, 0.03) : (r2 < 0.5 ? vec3(0.16, 0.17, 0.19) : (r2 < 0.65 ? vec3(0.42) : (r2 < 0.82 ? vec3(0.03, 0.05, 0.12) : vec3(0.14, 0.09, 0.05))));
-	ust_renk = (r.w < 0.66 ? ana : (r.w < 0.78 ? iki : gun)) * (0.70 + 0.35 * r1);
+	// forma tek ton olmasın: eski/yeni, koyu/açık, yıkanmış formalar ve montlar; ana renk biraz söndürülür (kumaş boyası, ışık değil)
+	vec3 fr = mix(vec3(dot(ana, vec3(0.3, 0.6, 0.1))), ana, 0.70 + 0.22 * r2); fr *= mix(0.48, 1.0, r1 * 0.65 + r3 * 0.35);
+	ust_renk = r.w < 0.56 ? fr : (r.w < 0.66 ? iki * (0.55 + 0.35 * r1) : (r.w < 0.74 ? mix(fr, vec3(0.03, 0.035, 0.045), 0.72) : gun * (0.8 + 0.5 * r1)));
 	alt_renk = r1 < 0.45 ? vec3(0.035, 0.05, 0.09) : (r1 < 0.8 ? vec3(0.018, 0.018, 0.022) : vec3(0.16, 0.13, 0.09));
 	flas = step(0.9988 - et * 0.003, fract(sin(floor(TIME * 7.0 + r1 * 9.0) * 12.9898 + r.x * 78.233 + r.y * 37.7) * 43758.5)) * (1.0 - fract(TIME * 7.0 + r1 * 9.0)) * step(0.62, isik < 0.7 ? 1.0 : 0.0);   // gece tribünde fotoğraf flaşları
 	gol = COLOR.r;                                                                       // sıra yüksekliği (çatı gölgesi)
@@ -47,7 +49,7 @@ void fragment(){
 	ALPHA = clamp(t.a + uz * 0.23, 0.0, 1.0) * step(0.02, t.a); ALPHA_SCISSOR_THRESHOLD = 0.45;   // eşik SABİT kalmalı: değişken eşik Mobil işleyicide seyirciyi siyah bırakıyor; uzaklık payı ALPHA'ya eklenir
 	float ay = 1.0 - fract(UV.y * 7.0); float ao = mix(0.35, 1.0, smoothstep(0.10, 0.62, ay));   // bacaklar öndeki sıranın gölgesinde
 	float ms = m.r + m.g; vec3 boya = mix(vec3(1.0), (ust_renk * 0.90 * m.r + alt_renk * m.g) / max(ms, 0.001), clamp(ms * 1.15, 0.0, 1.0));   // bel: iki bölge karışır, beyaz kumaş açığa çıkmaz
-	vec3 cr = t.rgb * mix(0.62, 0.95, clamp(ms, 0.0, 1.0)) * boya; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.6, 0.1))), cr, 1.35), uz); ALBEDO = max(cr, vec3(0.0)) * ao * isik * mix(1.0, 1.15, uz);
+	vec3 cr = t.rgb * mix(0.62, 0.95, clamp(ms, 0.0, 1.0)) * boya; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.6, 0.1))), cr, 1.08), uz); ALBEDO = max(cr, vec3(0.0)) * ao * isik * mix(0.92, 1.05, uz);
 	vec2 n = vec2(m.b, m.a) * 2.0 - 1.0;
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * (n.y + mix(0.25, 0.75, uz)) + NORMAL * sqrt(max(0.05, 1.0 - dot(n, n))));
 	EMISSION = vec3(1.0, 1.0, 1.05) * 2.0 * flas * 1.4 * smoothstep(0.045, 0.0, length((fract(UV * vec2(8.0, 7.0)) - vec2(0.5, 0.42)) * vec2(0.6, 1.0)));
