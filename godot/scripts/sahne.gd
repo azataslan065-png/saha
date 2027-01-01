@@ -83,7 +83,7 @@ func kur(s: String):
 			await _k(60); ana.top.position = Vector3(h * 53.0, 0.6, 0.5); ana.top.son_dokunan = ana.ev[9]; ana._gol_oldu(int(h)); var n := 0
 			while ana.durum != "tekrar" and n < 150: await _k(1); n += 1
 			await _k(20)
-		"kam_kulube", "kam_tunel", "kam_kale", "kam_korner", "kam_hakem_kart", "kam_hakem_penalti", "kam_yan_bayrak", "kam_var", "kam_toplayici", "kam_toplayici2", "kam_sedye", "kam_sedye2", "kam_kameraman", "kam_foto", "kam_dorduncu", "kam_guvenlik":   # 30 Ara: yeni modellere yakın bakış
+		"kam_kulube", "kam_tunel", "kam_kale", "kam_korner", "kam_hakem_kart", "kam_hakem_penalti", "kam_yan_bayrak", "kam_var", "kam_toplayici", "kam_toplayici2", "kam_sedye", "kam_sedye2", "kam_kameraman", "kam_foto", "kam_dorduncu", "kam_guvenlik", "kam_taraftar", "kam_taraftar2":   # 30 Ara: yeni modellere yakın bakış
 			await _k(20); var hk = ana.hakem; var bak := Vector3.ZERO; var yer := Vector3.ZERO
 			match s:
 				"kam_kulube": yer = Vector3(-12, 2.6, 31.5); bak = Vector3(-12, 0.9, 38.3)
@@ -99,6 +99,8 @@ func kur(s: String):
 				"kam_kameraman": yer = Vector3(-13.0, 1.7, -32.0); bak = Vector3(-16.0, 1.1, -36.0)
 				"kam_foto": yer = Vector3(50.5, 1.6, 14.5); bak = Vector3(55.1, 0.9, 16.5)
 				"kam_guvenlik": yer = Vector3(44.5, 1.6, -32.0); bak = Vector3(48.0, 1.1, -36.1)
+				"kam_taraftar": print("ON_SIRA ", ana.stadyum.on_sira); yer = Vector3(-8.0, 2.6, -35.0); bak = Vector3(-13.0, 2.6, -41.0)
+				"kam_taraftar2": ana.stadyum.coskula(1.0, 20.0, 0.0); await _k(30); yer = Vector3(10.0, 2.4, -31.0); bak = Vector3(2.0, 2.6, -40.0)
 				"kam_dorduncu": ana.durum = "duran"; ana.degisim_iste(ana.ev[9], 0); await _k(20); yer = Vector3(-2.6, 1.9, 31.6); bak = Vector3(-4.3, 1.7, 35.0)
 				"kam_sedye", "kam_sedye2":   # 2: oyuncunun yanında, sedye yerde
 					var sy = ana.saglik; var sk = ana.ev[6]; sk.position.x = 18.0 if s == "kam_sedye" else 9.0; ana._sakatlik_ver(sk); await _k(int(OS.get_environment("SD_K")) if OS.get_environment("SD_K") != "" else (90 if s == "kam_sedye" else 240))
@@ -138,6 +140,12 @@ func kur(s: String):
 			for q in (40 if s == "kam_avantaj" else 220):
 				await _k(1); if s == "kam_avantaj": continue
 				var tpz: Vector3 = ana.top.position; c.look_at(Vector3(lerpf(ana.hakem.position.x, tpz.x, 0.55), 1.0, lerpf(ana.hakem.position.z, tpz.z, 0.4)))
+			print("VIDEO bitti ", Engine.get_frames_drawn())
+		"vid_taraftar":   # 31 Ara: ön sıradaki üç boyutlu taraftarlar; gol coşkusunda zıplar
+			await _k(20); var c := Camera3D.new(); c.fov = 52.0; ana.add_child(c); c.make_current(); _gecici = c
+			c.position = Vector3(10.0, 2.4, -31.0); c.look_at(Vector3(2.0, 2.6, -40.0))
+			print("VIDEO basla ", Engine.get_frames_drawn()); await _k(60); ana.stadyum.coskula(1.0, 8.0, 0.0)
+			for q in 180: await _k(1); c.position.x -= 0.03; c.look_at(Vector3(2.0 - q * 0.02, 2.6, -40.0))
 			print("VIDEO bitti ", Engine.get_frames_drawn())
 		"kupa_toren", "vid_kupa":   # 31 Ara: lig şampiyonuna kupa töreni
 			await _k(20); ana.durum = "bitti"; ana._toren().basla("son", func(): pass, 1); await _k(10); ana.toren.kupa_baslat(1, "lig")

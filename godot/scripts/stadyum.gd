@@ -179,7 +179,7 @@ void fragment(){ vec3 c = COLOR.rgb; c = mix(c / 12.92, pow((c + 0.055) / 1.055,
 
 func isik_guc(g: float, tr := 1.0):
 	isik_mat.set_shader_parameter("guc", g)
-	for m in tribun_mat + [_fig_mat]: if m: m.set_shader_parameter("isik", tr)
+	for m in tribun_mat + [_fig_mat] + _f3_mat: if m: m.set_shader_parameter("isik", tr)
 	_isik = [g, tr]
 var _isik := [1.0, 1.0]
    # projektörler: gündüz sönük, gece parlar
@@ -222,6 +222,8 @@ func _kale_arkasi():
 var figur_acik := true
 var _fig := []
 var _fig_mat: ShaderMaterial
+var _f3_mat: Array = []      # ön sıradaki üç boyutlu taraftarların gövde ve forma malzemeleri
+var on_sira := 0             # ön sıraya konan üç boyutlu taraftar sayısı (sınama okur)
 # Grafik kalitesi: düşükte taraftar figürleri ve kulübe yok (yalnız tribün dokusu); ortada uzak dilimlerde seyrek
 func kalite(q: String):
 	var ac := q != "dusuk"; canli_yayin = ac
@@ -238,6 +240,7 @@ func _figurler(am: ArrayMesh):
 	if not figur_acik: return
 	var rs := RandomNumberGenerator.new(); rs.seed = 7
 	var D := []; for i in 8: D.append([])
+	var F3 := []   # TARAFTAR SETİ (31 Ara): alt tribünlerin en ön sırası üç boyutlu taraftar olur
 	for si in am.get_surface_count():
 		var ad := am.surface_get_name(si)
 		if not ad.begins_with("tribun"): continue
@@ -260,6 +263,8 @@ func _figurler(am: ArrayMesh):
 					if posmod(kl, 28) < 2 or rs.randf() > 0.94: continue   # merdiven boşluğu, boş koltuk
 					var p := p0.lerp(p1, ((kl + 0.5 + (0.5 if r % 2 == 1 else 0.0) + rs.randf_range(-0.22, 0.22)) / 788.0 * 10000.0 - us[j]) / float(us[j + 1] - us[j])); p += Vector3(rs.randf_range(-0.04, 0.04), 0, rs.randf_range(-0.04, 0.04))
 					var o := rs.randf_range(0.90, 1.04)
+					if ad.contains("alt") and r == n - 1 and absf(p.z) > 30.0 and rs.randf() < 0.55:   # yan tribünlerin ön sırası: korkuluğa yaslanan, ayakta taraftar
+						F3.append([p, rs.randf(), Color(rs.randf(), rs.randf(), rs.randf(), rs.randf())]); continue
 					D[int(fposmod(atan2(p.z, p.x), TAU) / TAU * 8.0) % 8].append([Transform3D(Basis().scaled(Vector3(o, o, o)), p), Color(rs.randf(), rs.randf(), 0.98 if ad.contains("alt") and r >= n - 2 else rs.randf(), rs.randf())])   # LED bandının altındaki iki sıra oturur
 	var kisi := _kisi_mesh()
 	for l in D:
@@ -268,6 +273,41 @@ func _figurler(am: ArrayMesh):
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kisi; mm.instance_count = l.size()
 		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_custom_data(i, l[i][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _fig_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ag.add_child(mi); _fig.append(mi)
+	_on_sira_kur(F3)
+
+# 8 kişilik taraftar setinden 8 MultiMesh: her koltuğa sıradaki kişi, yüzü sahaya dönük; formaları tarafının renginde
+func _on_sira_kur(F3: Array):
+	on_sira = 0
+	if F3.is_empty(): return
+	var set_s: Node3D = preload("res://scripts/insan.gd").nesne("taraftar_seti")
+	var M := []
+	for mi: MeshInstance3D in set_s.find_children("*", "MeshInstance3D", true, false): M.append(mi)
+	M.sort_custom(func(a, b): return a.name < b.name)
+	if _f3_mat.is_empty():
+		for k in 2:
+			var sm := ShaderMaterial.new(); sm.shader = preload("res://scripts/taraftar3d.gdshader"); sm.set_shader_parameter("forma", float(k)); _f3_mat.append(sm)
+	var L := []; for i in M.size(): L.append([])
+	for i in F3.size(): L[i % M.size()].append(F3[i])
+	for vi in M.size():
+		if L[vi].is_empty(): continue
+		var src: MeshInstance3D = M[vi]; var me: Mesh = src.mesh.duplicate()
+		var mx: float = src.get_aabb().get_center().x   # kişiler sette yan yana: kendi ortasına çek
+		for si in me.get_surface_count():
+			var sm0 = src.get_active_material(si); var tx: Texture2D = sm0.albedo_texture if sm0 is BaseMaterial3D else null
+			var sm: ShaderMaterial = (_f3_mat[1] if (sm0 != null and String(sm0.resource_name).begins_with("ust")) else _f3_mat[0]).duplicate()
+			sm.set_shader_parameter("tex", tx); me.surface_set_material(si, sm); if not sm in _f3_mat: _f3_mat.append(sm)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = L[vi].size()
+		for i in L[vi].size():
+			var p: Vector3 = L[vi][i][0]; var ry: float = atan2(-p.x * 0.35, -p.z)   # sahanın ortasına bakar
+			var o: float = 0.92 + L[vi][i][1] * 0.12
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, ry).scaled(Vector3(o, o, o)), p) * Transform3D(Basis(), Vector3(-mx, 0, 0)))
+			mm.set_instance_custom_data(i, L[vi][i][2])
+		var mi3 := MultiMeshInstance3D.new(); mi3.multimesh = mm; mi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi3.name = "on_sira_%d" % vi; ag.add_child(mi3); _fig.append(mi3)
+		on_sira += L[vi].size()
+	set_s.free()
+	for m in _f3_mat:
+		m.set_shader_parameter("a1", _r[0]); m.set_shader_parameter("a2", _r[1]); m.set_shader_parameter("b1", _r[2]); m.set_shader_parameter("b2", _r[3])
+		m.set_shader_parameter("kulup", 0.0 if tema == "notr" else 1.0); m.set_shader_parameter("isik", _isik[1]); m.set_shader_parameter("cosku", _cosku)
 
 static func _kisi_mesh() -> ArrayMesh:   # atlas karesi: 1,44 × 2,4 m dörtgen (ayak hizası alttan 0,07 m)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -279,7 +319,7 @@ var _r := [Color("#c8102e"), Color.WHITE, Color("#f2c230"), Color("#1a7a34")]
 func renk(a1: Color, a2: Color, b1: Color, b2: Color, kod_a := "", kod_b := ""):
 	_r = [a1, a2, b1, b2]
 	if kod_a != "": _kod = [kod_a, kod_b]
-	for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("a1", a1); m.set_shader_parameter("a2", a2); m.set_shader_parameter("b1", b1); m.set_shader_parameter("b2", b2)
+	for m in tribun_mat + [_fig_mat] + _f3_mat: m.set_shader_parameter("a1", a1); m.set_shader_parameter("a2", a2); m.set_shader_parameter("b1", b1); m.set_shader_parameter("b2", b2)
 	for m in [duz_mat, isik_mat]: m.set_shader_parameter("kulup", a1)
 	_atlas_ciz()
 	for i in _bayrak.size():
@@ -396,7 +436,7 @@ func _bayraklar():
 # Coşku: gol/şut sonrası tribün zıplar, yavaşça durulur (taraf: -1 x<0, 1 x>0, 0 hepsi)
 func coskula(miktar: float, sure := 5.0, taraf := 0.0):
 	_cosku = clampf(miktar, 0.15, 1.0); _cosku_t = sure
-	for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", taraf)
+	for m in tribun_mat + [_fig_mat] + _f3_mat: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", taraf)
 
 var gol_vp: SubViewport
 var led_gol
@@ -436,4 +476,4 @@ func _process(dt):
 	_yayin_adim()
 	if _cosku_t > 0.0:
 		_cosku_t -= dt
-		if _cosku_t <= 0.0: _cosku = 0.15; for m in tribun_mat + [_fig_mat]: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)
+		if _cosku_t <= 0.0: _cosku = 0.15; for m in tribun_mat + [_fig_mat] + _f3_mat: m.set_shader_parameter("cosku", _cosku); m.set_shader_parameter("cosku_taraf", 0.0)
