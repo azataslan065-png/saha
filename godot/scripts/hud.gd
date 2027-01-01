@@ -71,6 +71,7 @@ var pen_tablo := {}          # penaltı atışları tablosu: a, b (true/false li
 var egt_gorunur = null        # kontrol eğitimi: görünen düğmeler ("stick", "kos", "pas", "mud", "sut"); null = hepsi
 var egt_vurgu := []          # nabızla vurgulanan yeni tuş
 var skor_gizli := false      # eğitimde skorbord gizli
+var sahne_gizle := false     # oyuncu değişikliği sahnesi tam ekranda: düğmeler, harita ve adlar gizli, skorbord kalır
 var tekrar_gizle := false    # gol tekrarında dokunmatik düğmeler gizli (Pas/Şut ile geçilir)
 
 var _joy_id := -1
@@ -179,7 +180,7 @@ func _notification(w):
 func _input(e):
 	if duzen_modu:
 		_duzen_input(e); return
-	if e is InputEventScreenTouch and e.pressed and not acik_mi(): return
+	if e is InputEventScreenTouch and e.pressed and (not acik_mi() or sahne_gizle): return
 	if e is InputEventScreenTouch:
 		if e.pressed: kol_modu = false
 		if e.pressed:
@@ -383,8 +384,8 @@ func _radar_ciz():
 
 func _draw():
 	var o: float = clamp(size.y / 600.0, 0.8, 1.6)
-	if not duzen_modu and not tekrar_gizle and not var_ekran: _isimler(); _radar_ciz()
-	if not tekrar_gizle and not var_ekran and not duzen_modu: _ust_ciz()
+	if not duzen_modu and not tekrar_gizle and not sahne_gizle and not var_ekran: _isimler(); _radar_ciz()
+	if not tekrar_gizle and not sahne_gizle and not var_ekran and not duzen_modu: _ust_ciz()
 	# penaltı atışları tablosu (saha.html penTablo): ekranın üstünde ortada
 	if not pen_tablo.is_empty():
 		var n: int = max(5, max(pen_tablo.a.size(), pen_tablo.b.size()))
@@ -402,7 +403,7 @@ func _draw():
 				if i < l.size(): draw_circle(c, 7 * o, Color("#2fae7a") if l[i] else Color("#d8443a"))
 				else: draw_arc(c, 7 * o, 0, TAU, 20, Color(1, 1, 1, 0.35), 1.5 * o, true)
 			draw_string(_font, Vector2(pr.position.x + pw - 30 * o, y), str(l.count(true)), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * o), Color.WHITE)
-	if fps_goster and not tekrar_gizle: draw_string(_font, Vector2(size.x - 420 * _olc() / 1.4 - 60, 24 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(13 * o), Color(1, 1, 1, 0.7))
+	if fps_goster and not tekrar_gizle and not sahne_gizle: draw_string(_font, Vector2(size.x - 420 * _olc() / 1.4 - 60, 24 * o), fps_metin, HORIZONTAL_ALIGNMENT_RIGHT, 110 * o, int(13 * o), Color(1, 1, 1, 0.7))
 	# mesaj
 	if mesaj != "" and (kod[0] == "" or mesaj_zorla):
 		var ms := int((54 if mesaj.length() < 24 else 30) * o)   # uzun ipucu oyunu kapatmaz
@@ -417,7 +418,7 @@ func _draw():
 			draw_rect(b[0], Color(0.61, 0.88, 0.36) if b[1] == "kaydet" else Color(0.12, 0.15, 0.18))
 			draw_string(_font, b[0].position + Vector2(0, b[0].size.y * 0.64), b[2], HORIZONTAL_ALIGNMENT_CENTER, b[0].size.x, int(16 * o), Color("#06140b") if b[1] == "kaydet" else Color.WHITE)
 	if kol_modu and not duzen_modu: return   # kolla oynanıyor: dokunmatik düğmeler gizli, ekrana dokununca geri gelir
-	if var_bant != "" or tekrar_gizle: return   # VAR incelemesinde ve gol tekrarında dokunmatik kontroller gizli
+	if var_bant != "" or tekrar_gizle or sahne_gizle: return   # VAR incelemesinde ve gol tekrarında dokunmatik kontroller gizli
 	# çubuk
 	var sy: float = clamp(saydam, 0.15, 1.0)
 	var stick_gor: bool = not (egt_gorunur is Array) or egt_gorunur.has("stick") or duzen_modu

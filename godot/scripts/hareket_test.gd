@@ -167,22 +167,33 @@ func _ready():
 	for kc in cv.keys(): for n in cv[kc]: if absf(n.position.x) < ana.SAHA_X + 0.8 and absf(n.position.z) < ana.SAHA_Z + 0.8: icerde.append(String(n.name))
 	b("saha çevresindekiler sahanın dışında", icerde.is_empty(), icerde)
 	var stc = ana.stadyum; b("dördüncü hakem ve tabela", stc.dorduncu != null and stc._tabela != null and not stc._tabela.visible, [stc.dorduncu, stc._tabela, stc._tabela.visible if stc._tabela else null, stc._tabela_t])
-	var dp = ana.ev[9]; var eski_no: String = String(dp.forma_no); ana.durum = "duran"; var e: String = ana.degisim_iste(dp, ana.deg_uygun_yedek(dp)); await _k(3)
+	var dp = ana.ev[9]; var eski_no: String = String(dp.forma_no); var y_kop: Array = ana.yedekler[1].duplicate(true); ana.durum = "duran"; var e: String = ana.degisim_iste(dp, ana.deg_uygun_yedek(dp)); await _k(3)
 	b("değişiklikte tabela kalkar", e == "" and stc._tabela.visible and stc._tabela_yazi.text == eski_no and stc._tabela_yazi2.text != "", [e, stc._tabela_yazi.text, eski_no])
 	b("değişiklik sahnesi başlar, sahadaki oyuncu saklanır", ana.degs.faz == "cik" and not dp.visible and ana.degs.cikan != null and ana.degs.giren != null, [ana.degs.faz, dp.visible])
 	var el_y: float = stc._tabela.global_position.y; b("tabela elde, baş hizasında", el_y > 1.5 and el_y < 2.6, el_y)
 	for q in 260: await _k(1)
 	b("tabela 3,5 sn sonra iner", not stc._tabela.visible)
-	var cak_oldu := false; var en_el := 9.0; ana.durum = "duran"
-	if not ana.degs.suruyor(): ana.deg_hak[1] = 3; dp = ana.ev[8]; dp.position = Vector3(-4, 0, 20); ana.degisim_iste(dp, ana.deg_uygun_yedek(dp)); await _k(3)
+	var cak_oldu := false; var en_el := 9.0; ana.durum = "duran"; var tam := false; var dug := true; var kam_y := 99.0; var skor_var := false; var top_bekler := true
+	ana.degs.bitir(); ana.deg_hak[1] = 3; dp = ana.ev[8]; dp.position = Vector3(-4, 0, 20); ana.degisim_iste(dp, ana.deg_uygun_yedek(dp)); await _k(3)
 	for q in 1400:
 		ana.durum = "duran"; await _k(1)
+		if ana.degs.cekim: tam = true; dug = dug and ana.hud.sahne_gizle; kam_y = minf(kam_y, ana.kamera.position.y); skor_var = ana.hud.sb.gorunur(); top_bekler = top_bekler and ana.durum_sure > 0.0
 		if ana.degs.faz == "cak" and ana.degs._cakti and ana.degs.giren != null:
 			cak_oldu = true; var els := []
 			for kk in [ana.degs.cikan, ana.degs.giren]: var sk2: Skeleton3D = kk.model.find_children("*", "Skeleton3D", true, false)[0]; els.append((sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("RightHand"))).origin)
 			en_el = minf(en_el, (els[0] as Vector3).distance_to(els[1]))
 		if not ana.degs.suruyor(): break
 	b("iki oyuncu çakar, elleri buluşur", cak_oldu and en_el < 0.25, [cak_oldu, snappedf(en_el, 0.01)])
+	b("değişiklik tam ekranda: ana kamera çeker, köşe penceresi yok", tam and kam_y < 3.0 and ana.degs.find_children("*", "SubViewport", true, false).is_empty(), [tam, snappedf(kam_y, 0.1)])
+	b("sahnede düğmeler gizli, skorbord görünür, oyun bekler", dug and skor_var and top_bekler, [dug, skor_var, top_bekler])
+	await _k(3); b("sahne bitince maçın açısı ve düğmeler geri gelir", not ana.hud.sahne_gizle and ana.kamera.position.y > 4.0 and ana._kam_ad() == String(ana.ayarlar.al("kamera", "yayin")), [ana.hud.sahne_gizle, ana.kamera.position.y])
+	ana.deg_hak[1] = 3; ana.yedekler[1] = y_kop; ana.durum = "duran"; var dq = ana.ev[7]
+	for a7 in ana.ev: if a7.mevki != "K" and not a7.dis and a7 != ana.duran_oyuncu and ana.deg_uygun_yedek(a7) >= 0: dq = a7
+	dq.position = Vector3(0, 0, -20); var de: String = ana.degisim_iste(dq, ana.deg_uygun_yedek(dq))
+	for q in 60: ana.durum = "duran"; await _k(1); if ana.degs.cekim: break
+	var cz: float = ana.degs.cikan.position.distance_to(ana.degs.yer) if ana.degs.cikan else 99.0; ana.degs.gec(); var gsay := 0
+	while ana.degs.suruyor() and gsay < 60: ana.durum = "duran"; await _k(1); gsay += 1
+	b("uzaktaki oyuncu en çok 9 m yürür, Geç düğmesi sahneyi kapatır", cz < 9.3 and gsay < 30 and dq.visible and not ana.hud.sahne_gizle, [snappedf(cz, 0.1), gsay, dq.visible, de, dq == ana.duran_oyuncu, dq == ana._atici])
 	b("sahne biter, giren sahada görünür", not ana.degs.suruyor() and dp.visible and dp.ad != "", [ana.degs.faz, dp.visible])
 	# şut ve savunma hareketleri: aşırtma, vole, röveşata, dalarak kafa, kafayla uzaklaştırma, ayakla blok, topuk pas, omuz, fren dönüş, kaleci penaltı
 	await temiz(); var sv = ana.ev[9]; sv.position = Vector3(30, 0, 0); sv.rotation.y = PI / 2.0; ana.top.position = sv.position + Vector3(0.5, 0.11, 0)
@@ -311,7 +322,7 @@ func _ready():
 		if not dg[0]: ana.top.son_dokunan = ana.ev[8] if ana.ev[8] != for_o else ana.ev[7]; ana._dolayli = null
 		ana.top.position = Vector3(ana.hy(1) * 53.0, 0.5, 0.0); ana._gol_oldu(int(ana.hy(1))); b(dg[1], (ana.skor[0] == 0) == dg[0] or not ana.VAR.is_empty(), [ana.skor, ana.durum, ana.duran_tur]); await _k(4)
 	# SKORBORD (skorbord.gd): her olay kendi şeridini açar, kapanır; skor ve VAR doğru
-	await temiz(); var hd = ana.hud; var sb = hd.sb; hd.tekrar_gizle = false; hd.skor_gizli = false; hd.var_bant = ""; hd.var_kutu = "VAR"; hd.deg_bant = []; hd.gol_bant = {}; ana.skor = [0, 0]; ana.olaylar = []; ana.devre = 1; await _k(40); sb.kuyruk = []; sb.e = {}; await _k(40)
+	await temiz(); var hd = ana.hud; var sb = hd.sb; hd.tekrar_gizle = false; hd.skor_gizli = false; b("skorbord eski tabelanın boyunu aşmaz", sb._w() * 0.70 <= 225.0 and sb.UST * 0.70 <= 38.0, [sb._w() * 0.70]); hd.var_bant = ""; hd.var_kutu = "VAR"; hd.deg_bant = []; hd.gol_bant = {}; ana.skor = [0, 0]; ana.olaylar = []; ana.devre = 1; await _k(40); sb.kuyruk = []; sb.e = {}; await _k(40)
 	b("skorbord görünür, kodlar ve skor doğru", sb.gorunur() and sb._kod[0] != "" and sb._skor == [0, 0], [sb._kod, sb._skor])
 	b("boşta şerit yok", sb._serit().is_empty(), sb._serit())
 	ana.skor[0] = 1; hd.gol_bant = {"kod": hd.kod[0], "renk": hd.renk[0], "yazi": hd.yazi[0], "ad": "Mert Ateş", "dk": 12, "kk": false}; hd._gb_t = 0.0; await _k(60); var srt: Dictionary = sb._serit()

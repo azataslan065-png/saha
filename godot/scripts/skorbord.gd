@@ -63,7 +63,7 @@ func gorunur() -> bool: return not hud.skor_gizli and not hud.tekrar_gizle
 
 func _process(dt: float):
 	if hud == null or ana == null: return
-	u = hud._olc() * 0.93
+	u = hud._olc() * 0.70   # AZAT 2 Oca: eski tabelanın boyu (gövde 218 birim; eskisi 225)
 	if hud.kod != _kod:   # yeni maç ya da takım
 		if hud.kod[0] == "" or _kod[0] == "" or hud.kod[0] != _kod[0] or hud.kod[1] != _kod[1]: sifirla()
 		_kod = hud.kod.duplicate()
@@ -120,7 +120,7 @@ func _var_oku(dt: float):
 		_var.a = al; _var.t += dt; _var.dt += dt; _var.w = lerpf(_var.w, maxf(gen(m, 21.0) + 36.0, gen(_var.em, 21.0) + 36.0 if _var.dt < 0.4 else 0.0), 1.0 - exp(-dt * 12.0))
 
 # ── yerleşim ──
-var X0 := 10.0; var Y0 := 8.0
+var X0 := 8.0; var Y0 := 7.0
 func _sw() -> float: return SW + (34.0 if hud.ag_cubuk.size() == 2 else 0.0)
 func _w() -> float: return KW * 2 + _sw() + TW + 30.0 * io(_eka)
 func _serit_y() -> float: return Y0 + (UST + 5.0 if gorunur() and _var_govde() else 0.0)

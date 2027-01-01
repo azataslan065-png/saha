@@ -1519,6 +1519,9 @@ func _duran_ai(o, dt: float):
 func _kamera(dt: float):
 	if _serbest_kam.size() == 7: kamera.position = Vector3(_serbest_kam[0], _serbest_kam[1], _serbest_kam[2]); kamera.look_at(Vector3(_serbest_kam[3], _serbest_kam[4], _serbest_kam[5])); kamera.fov = _serbest_kam[6]; return
 	if _var_kamera(dt): return
+	if degs and degs.cekim:
+		if not durum in ["duran", "baslama"]: degs.bitir()   # VAR, devre, maç sonu: sahne hemen kapanır
+		elif degs.kamera(kamera, dt): return
 	match test_kam:
 		"kale": kamera.position = Vector3(43.0, 3.2, 10.5); kamera.look_at(Vector3(52.0, 0.8, 0.5)); return
 		"arka": kamera.position = Vector3(61.0, 3.4, 3.5); kamera.look_at(Vector3(48.0, 0.0, -1.0)); return
