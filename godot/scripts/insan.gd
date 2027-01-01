@@ -18,6 +18,16 @@ const DONEN := ["Atak_Bekleme", "Bekleme_Yeni", "Yuruyus", "Kosu", "Kosu_Hafif",
 const FUTBOLCU := ["h_asirtma", "h_ayak_blok", "h_ayakta_mudahale", "h_cak", "h_dalis_kafa", "h_dusus_one", "h_fren_donus", "h_gogus_kontrol", "h_kafa_uzaklastirma",
 	"h_kaleci_alcak_sag", "h_kaleci_alcak_sol", "h_kaleci_degaj", "h_kaleci_kapanma", "h_kaleci_penalti", "h_kaleci_yumruk", "h_kulube_oturma", "h_kulube_sevinc", "h_kupa_kaldirma",
 	"h_makas", "h_omuz", "h_roulette", "h_rovesata", "h_sevinc_diz", "h_sevinc_ucak", "h_sevinc_ziplama", "h_tokalasma", "h_topallama", "h_topuk_cekme", "h_topuk_pas", "h_vole", "h_yerde_agri"]
+# AÇILIŞ HIZI (1 Oca 2027): aktarım sonucu bir kez hesaplanıp dosyaya yazılır. Hareket ya da model değişirse yeniden: godot --headless -s res://araclar/hareket_pisir.gd
+const PISMIS := "res://assets/yeni/kutup/%s.res"
+static var _pisiriyor := false
+static func pisir(insanlar: Dictionary):
+	_pisiriyor = true; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/yeni/kutup"))
+	var F: Dictionary = futbolcu(); var once: Array = (F.kutup as AnimationLibrary).get_animation_list(); futbolcuya(FUTBOLCU); var y := AnimationLibrary.new()
+	for a in (F.kutup as AnimationLibrary).get_animation_list(): if not once.has(a): y.add_animation(a, (F.kutup as AnimationLibrary).get_animation(a))
+	print("futbolcu ", y.get_animation_list().size(), " ", ResourceSaver.save(y, PISMIS % "futbolcu", ResourceSaver.FLAG_COMPRESS))
+	for ad in insanlar: insan(ad, insanlar[ad]).free(); print(ad, " ", (_kutup[ad] as AnimationLibrary).get_animation_list().size(), " ", ResourceSaver.save(_kutup[ad], PISMIS % ad, ResourceSaver.FLAG_COMPRESS))
+	_pisiriyor = false
 static var _iskelet := {}   # anahtar → {ad: PackedStringArray, ebe: PackedInt32Array, rest: Array, bag: Dictionary}
 static var _kaynak := {}    # h_ad → {anim, isk}
 static var _f := {}         # futbolcu iskeleti ve kütüphanesi
@@ -114,6 +124,9 @@ static func futbolcu() -> Dictionary:
 # Futbolcu kütüphanesine Model Üretme hareketlerini ekler (bütün futbolcu modelleri aynı kütüphaneyi paylaşır)
 static func futbolcuya(adlar: Array) -> int:
 	var F: Dictionary = futbolcu(); var lib: AnimationLibrary = F.kutup; var say := 0
+	if ResourceLoader.exists(PISMIS % "futbolcu") and not _pisiriyor:   # önceden aktarılmış (araclar/hareket_pisir.gd): açılışta 6-7 sn'lik hesap yok
+		var hz: AnimationLibrary = load(PISMIS % "futbolcu")
+		for ad in adlar: if not lib.has_animation(ad) and hz.has_animation(ad): lib.add_animation(ad, hz.get_animation(ad)); say += 1
 	for ad in adlar:
 		if lib.has_animation(ad): continue
 		var k: Dictionary = kaynak(ad); if k.is_empty(): continue
@@ -126,6 +139,7 @@ static func insan(ad: String, hareketler: Array = []) -> Node3D:
 	var sk: Skeleton3D = s.find_children("*", "Skeleton3D", true, false)[0]; sk.name = "Skeleton3D"
 	var isk: Dictionary = iskelet_oku(sk, sk.find_children("*", "MeshInstance3D", true, false))
 	var anahtar := ad
+	if not _kutup.has(anahtar) and ResourceLoader.exists(PISMIS % ad) and not _pisiriyor: _kutup[anahtar] = load(PISMIS % ad)
 	if not _kutup.has(anahtar):
 		var lib := AnimationLibrary.new(); var F: Dictionary = futbolcu()
 		for a in F_INSANA:

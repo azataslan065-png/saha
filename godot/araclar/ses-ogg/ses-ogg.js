@@ -1,5 +1,5 @@
 // TASLAK (futbol-ligi/.github/scripts/ses-ogg.js olarak eklenecek; kullanıcı onayı bekliyor)
-// SAHA Godot sürümü için ses dönüştürme: test veritabanındaki ses adreslerini ve ortak/ses/kayit kliplerini ogg'a çevirir,
+// SAHA sürümü için ses dönüştürme: test veritabanındaki ses adreslerini ve ortak/ses/kayit kliplerini ogg'a çevirir,
 // medya kapısına yükler, eşlemeyi yazar: <ORTAM>sahaGorunum/sesOgg/<sha1(kaynak)[0..20]> = { u, k }. Mevcut kayıtlara dokunmaz.
 const admin = require('firebase-admin');
 const crypto = require('crypto');

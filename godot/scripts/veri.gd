@@ -1265,7 +1265,7 @@ func yorgunluk_yaz(liste: Array):
 
 # ───────── GERİ BİLDİRİM (adım 11b; saha.html sahaSorunBildir / sahaGbDinle) ─────────
 # Puan Tablosu'nun geri bildirim yoluna yazılır (admin panelindeki "Geri bildirimler" listesinde görünür); yönetici yanıtı adminReply.
-const SURUM := "Godot deneme"
+const SURUM := "SAHA 1.1.0"
 var teshis_eki := {}   # hizmet.gd teshis_topla: sürüm, durum, sekme, maç, ağ, son hatalar
 func geri_bildirim_gonder(tur: String, metin: String, ekler := {}) -> bool:
 	if durum == "ornek" or lig_id == "" or not await _oturum(): return false

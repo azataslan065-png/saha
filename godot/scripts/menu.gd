@@ -1352,7 +1352,7 @@ func yenilikler():
 		var a := T.yazi(str(x.get("date", "")) + (" · güncel sürüm" if i == 0 else ""), 17, METIN, T.Y7); a.size_flags_horizontal = SIZE_EXPAND_FILL; a.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(a); var ok := T.yazi("›", 24, SOLUK, T.Y7); ok.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(ok)
 		b.pressed.connect(func(): P[2].call(); _yenilik_detay(x, i))
 	var g := _dug("Geri Bildirim Gönder", func(): P[2].call(); _ac("geribildirim")); v.add_child(g)
-	v.add_child(T.yazi("Yüklü sürüm: %s (Godot %s)" % [preload("res://scripts/uyari.gd").YAPIM, String(ProjectSettings.get_setting("application/config/version", ""))], 15, SOLUK, T.Y6))
+	v.add_child(T.yazi("Yüklü sürüm: %s · %s" % [preload("res://scripts/uyari.gd").YAPIM, String(ProjectSettings.get_setting("application/config/version", ""))], 15, SOLUK, T.Y6))
 func _yenilik_detay(x: Dictionary, i: int):
 	var P := _pencere("Yenilikler", 760, "kitap"); var v: VBoxContainer = P[1]
 	v.add_child(T.yazi("%s   %s%s" % [str(x.get("v", "")), str(x.get("date", "")), " · güncel sürüm" if i == 0 else ""], 18, VURGU, T.Y8))

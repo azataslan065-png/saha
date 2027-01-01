@@ -16,6 +16,7 @@ varying flat vec3 ust_renk;
 varying flat vec3 alt_renk;
 varying flat float gol;
 varying flat float flas;
+varying flat float uzak;   // türev (fwidth) yerine kişi başı uzaklık: ön derinlik geçişi ile renk geçişi aynı eşiği kullanır, seyirci siyah kalmaz
 void vertex(){
 	vec4 r = INSTANCE_CUSTOM; vec3 yer = MODEL_MATRIX[3].xyz; bool b = kulup < 0.5 && yer.x > 0.0;
 	float et = cosku * ((cosku_taraf == 0.0 || sign(yer.x) == cosku_taraf) ? 1.0 : 0.15);
@@ -26,7 +27,7 @@ void vertex(){
 	if (r.z < et * 0.85) po = 6.0 + floor(r2 * 1.999); else if (r.z < et * 1.4 + 0.06) po = 4.0 + vur;
 	float zip = r.z < et * 0.85 ? abs(sin(TIME * (5.0 + r1 * 2.5) + r2 * 6.28)) * et * 0.26 : 0.0;
 	float boy = length(MODEL_MATRIX[1].xyz);
-	vec3 kam = CAMERA_POSITION_WORLD - yer; vec2 d = normalize(kam.xz); vec3 sag = vec3(d.y, 0.0, -d.x);
+	vec3 kam = CAMERA_POSITION_WORLD - yer; uzak = clamp(length(kam) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5) * 160.0 / (2.0 * 1.9) - 0.4, 0.0, 1.0); vec2 d = normalize(kam.xz); vec3 sag = vec3(d.y, 0.0, -d.x);
 	float ayna = r.y > 0.5 ? -1.0 : 1.0;
 	float salla = sin(TIME * (0.8 + r1) + r2 * 6.28) * 0.018 * VERTEX.y;
 	vec3 w = yer + sag * (VERTEX.x + salla) * boy + vec3(0.0, (VERTEX.y + zip) * boy, 0.0);
@@ -42,8 +43,8 @@ void vertex(){
 }
 void fragment(){
 	vec4 t = texture(atlas, UV); vec4 m = texture(atlas_b, UV);
-	float uz = clamp(fwidth(UV.y) * 1120.0 / 2.0 - 0.4, 0.0, 1.0);
-	ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = mix(0.45, 0.22, uz);
+	float uz = uzak;
+	ALPHA = clamp(t.a + uz * 0.23, 0.0, 1.0) * step(0.02, t.a); ALPHA_SCISSOR_THRESHOLD = 0.45;   // eşik SABİT kalmalı: değişken eşik Mobil işleyicide seyirciyi siyah bırakıyor; uzaklık payı ALPHA'ya eklenir
 	float ay = 1.0 - fract(UV.y * 7.0); float ao = mix(0.35, 1.0, smoothstep(0.10, 0.62, ay));   // bacaklar öndeki sıranın gölgesinde
 	float ms = m.r + m.g; vec3 boya = mix(vec3(1.0), (ust_renk * 0.90 * m.r + alt_renk * m.g) / max(ms, 0.001), clamp(ms * 1.15, 0.0, 1.0));   // bel: iki bölge karışır, beyaz kumaş açığa çıkmaz
 	vec3 cr = t.rgb * mix(0.62, 0.95, clamp(ms, 0.0, 1.0)) * boya; cr = mix(cr, mix(vec3(dot(cr, vec3(0.3, 0.6, 0.1))), cr, 1.35), uz); ALBEDO = max(cr, vec3(0.0)) * ao * isik * mix(1.0, 1.15, uz);

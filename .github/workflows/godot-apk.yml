@@ -1,6 +1,6 @@
-# SAHA Godot denemesi (godot/ klasörü) → Android APK. Sonuç "godot-deneme" sürüm etiketine yüklenir.
+# SAHA (godot/ klasörü) → Android APK. Sonuç "godot-deneme" sürüm etiketine yüklenir.
 # Yalnızca deneme içindir; asıl SAHA (saha.html, android/) bu işten etkilenmez.
-name: Godot deneme APK
+name: SAHA test APK
 on:
   push:
     branches: [main]
@@ -56,13 +56,13 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --import || true
           echo "--- ayar (içe aktarma sonrası)"; grep -n "android" "$HOME/.config/godot/editor_settings-4.6.tres" || true
           ls "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms" | tr '\n' ' '; echo
-          "$RUNNER_TEMP/godot" --headless --verbose --export-debug "Android" build/SAHA-Godot.apk > ../derle.log 2>&1 || true
+          "$RUNNER_TEMP/godot" --headless --verbose --export-debug "Android" build/SAHA.apk > ../derle.log 2>&1 || true
           grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -60
           ls -la build
-          test -f build/SAHA-Godot.apk
+          test -f build/SAHA.apk
       - name: Sürüme yükle
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view godot-deneme >/dev/null 2>&1 || gh release create godot-deneme --title "SAHA Godot denemesi" --notes "Godot 4.6 deneme APK'sı (godot/ klasörü)." --prerelease
-          gh release upload godot-deneme godot/build/SAHA-Godot.apk --clobber
+          gh release view godot-deneme >/dev/null 2>&1 || gh release create godot-deneme --title "SAHA test sürümü" --notes "SAHA test APK'sı (godot/ klasörü)." --prerelease
+          gh release upload godot-deneme godot/build/SAHA.apk --clobber

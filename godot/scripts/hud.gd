@@ -169,7 +169,7 @@ func acik_mi() -> bool:
 	return (ana.mac_katman == null or not ana.mac_katman.visible) and not (ana.durum in ["devre", "bitti"])
 # Parmak kalkmadan ekran değişirse (duraklatma, tören, devre arası, uygulamadan çıkma) hiçbir düğme ve çubuk basılı kalmaz
 func birak():
-	_joy_id = -1; _kay_id = -1; kaydir = 0.0; joy = Vector2.ZERO; _dugme_id = {}; _kam_dok = []; pas_basili = false; kos_basili = false; sut_basili = false; baski_basili = false; sut_birakti = -1.0; sut_tur = "normal"
+	_joy_id = -1; _kay_id = -1; kaydir = 0.0; joy = Vector2.ZERO; _dugme_id = {}; _kam_dok = []; pas_basili = false; kos_basili = false; sut_basili = false; baski_basili = false; _baski_sut = false; sut_birakti = -1.0; sut_tur = "normal"
 	pas_bas = false; mud_bas = false; kay_bas = false; uzun_bas = false; degistir_bas = false; kamera_bas = false; yeniden_bas = false; gec_bas = false
 func _notification(w):
 	if w == NOTIFICATION_PAUSED or w == NOTIFICATION_VISIBILITY_CHANGED or w == NOTIFICATION_APPLICATION_FOCUS_OUT: birak()
@@ -222,11 +222,19 @@ func _dugme_bul(p: Vector2) -> String:
 		if p.distance_to(D[k][0]) < D[k][1] * 1.25: return k
 	return ""
 
+var _baski_sut := false      # Şut düğmesi "Baskı" iken basıldı
+var rakip_topta := false     # top rakibin ayağında: düğme yakında "Şut" yazsa da basış müdahaledir, top kazanılınca şuta dönmez
+func baski_dugmesi() -> bool: return rakip_topta or String(etiket.get("sut", "")) == "Baskı"
 func _bas(ad: String, basili: bool):
 	if basili and not acik_mi(): return
 	match ad:
 		"sut":
-			if basili: sut_basili = true; sut_sure = 0.0
+			# BASKI / ŞUT (1 Oca, AZAT: "Baskı tuşu ile top alınınca şut düğmesi aktif oluyor, bırakınca şut çekiyor"): basış neyle başladıysa onunla biter
+			# (saha.html sutBas / sutBirak, OYN.baski). Topa baskıyla başlayan basış top kazanılsa da şuta dönmez; şut için yeniden basılır.
+			if basili:
+				if baski_dugmesi(): baski_basili = true; _baski_sut = true; sut_basili = false
+				else: sut_basili = true; sut_sure = 0.0
+			elif _baski_sut: baski_basili = false; _baski_sut = false; sut_tur = "normal"
 			elif sut_basili:
 				if not savunma and _kol_once.get("deg", false): sut_tur = "asirtma"   # LB + şut
 				sut_basili = false; sut_birakti = clamp(sut_sure / 0.9, 0.08, 1.0)
@@ -480,7 +488,7 @@ func _draw():
 	var D := _dugmeler()
 	for k in D:
 		var d = D[k]
-		var basili: bool = (k == "sut" and sut_basili) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
+		var basili: bool = (k == "sut" and (sut_basili or baski_basili)) or (k == "pas" and pas_basili) or (k == "kos" and kos_basili)
 		var a2: float = sy
 		_yuvarlak(d[0], d[1], k == "sut", basili, a2, d[4])
 		if k == "kos" and kond >= 0.0 and kond < 99.0:   # koşu gücü halkası (saha.html --kos)

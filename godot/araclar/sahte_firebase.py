@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SAHA Godot ağ testleri için sahte Firebase Realtime Database (yalnız yerel test).
+"""SAHA ağ testleri için sahte Firebase Realtime Database (yalnız yerel test).
 REST: GET / PUT / PATCH / DELETE  <yol>.json ; akış: Accept: text/event-stream (put olayları);
 koşullu yazma: X-Firebase-ETag: true ile okunan ETag, if-match ile PUT (uyuşmazsa 412).
 Kullanım: python3 sahte_firebase.py PORT [tohum.json]"""
