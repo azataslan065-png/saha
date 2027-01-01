@@ -1,4 +1,4 @@
-SIRA: Toprak (Claude) (2 Ocak 2027, 00:05 İstanbul) · v1.1.0 yeni skorbord test dalında; test APK'sı derleniyor.
+SIRA: Toprak (Claude) (2 Ocak 2027, 00:16 İstanbul) · v1.1.0 yeni skorbordlu test APK'sı hazır (f9d7654, SAHA.apk, 99 MB); AZAT'ın telefon denemesi bekleniyor. Yarım kod yok. Groq ONAY (ortak-oyun #2).
 
 # Yeni skorbord (1-2 Oca 2027, AZAT)
 - **Seçim:** tamamen yeni gövde; gol ve değişiklik 7. öneri; sarı/kırmızı kart, VAR, uzatma 3. öneri. Etiketlerin hepsi en solda. Baskı grafiği, maç çizgisi, simgeler ve seken top KALDIRILDI (AZAT 23:26, 23:49): geri koyma.
