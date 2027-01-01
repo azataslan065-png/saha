@@ -1,4 +1,4 @@
-SIRA: Claude Duet (1 Ocak 2027, 11:25) · sürüm 45'in beş işi bitti, APK derleniyor; yarım kod yok.
+SIRA: Claude Duet (1 Ocak 2027, 11:35) · sürüm 45 bitti, test APK'si hazır (97 MB); yarım kod yok.
 
 # DEVİR ÖZETİ (önce burayı oku, ayrıntı aşağıdaki adımlarda)
 **İş:** eski SAHA'yı (saha.html, Three.js) Godot 4.6.1'e taşımak. Klasör `godot/`, dal `wip/godot-saha`. Aynı oyun, aynı hesap ve veri; menü, düğme, pencere düzeni eski gibi. Taşıma bitti; şimdi AZAT'ın istekleri ve telefonda bulduğu hatalar.
@@ -12,7 +12,7 @@ SIRA: Claude Duet (1 Ocak 2027, 11:25) · sürüm 45'in beş işi bitti, APK der
   - 45e antrenman seti: `main.gd _ant_parca/_hrk_koni(…, ad)/_ant_istasyon`; slalom direkleri, koridorda huni+disk, kenarda merdiven+engel+disk.
   - Oyunda artık 24 modelin 24'ü, 42 hareketin 41'i (kalan: çak).
   - Sınama: `--hareket-test` 153/153 (üç kez üst üste). Nöbetçi metni 153'e, zaman aşımı 420 sn'ye çıktı. Fotoğraf/video `/mnt/project-files/saha/kareler/45*`, panoda kayıtlar var.
-  - Kalan: APK'yi indir, boyutunu yaz, denetçilere (ortak-oyun #2) ve SAHA Grubu'na yaz, "İş bitti" raporu.
+  - APK (6da5093) 97 MB, godot-deneme sürümünde; nöbetçi 6/6 temiz. Denetçi: Gemini ONAY; Groq RET (kodu bulamadığını ve iki telefonla denenmediğini söyledi; test dalındaki satırlar ona yazıldı, yorum 8276999041, cevap bekleniyor). SAHA Grubu'na yazıldı. Sırada: AZAT'ın telefon denemesi.
 - Son sürüm 44 (kod 5e2f974, adım 44a–44g): Model Üretme'nin SAHA modelleri ve hareketleri (model-uretme deposu, oyun-modelleri dalı) oyunda. Yarım kod YOK.
   - 44a: dokular inceltildi (81 MB → 14 MB), `godot/assets/yeni/{insan,nesne,hareket}`; hareket aktarıcı `scripts/insan.gd` (iskeletler arası, açılışta ~0,4 sn).
   - 44b: yeni hakem/yan hakem modeli, kulübe, tünel, kale, korner, VAR monitörü. 44c: 31 futbolcu hareketi maç anlarına bağlandı; kulübede gömülü ayak düzeldi (AZAT buldu). 44d: VAR monitöründe pozisyon canlı (AZAT istedi).
