@@ -34,7 +34,7 @@ func _ready():
 		for t in ["tac", "tacuzak", "korner", "korneruzak", "kale", "serbest"]:
 			var ad: String = m + "/" + t
 			for dn in 3:   # önceki vuruş bu arada gol ya da VAR'a gidebilir: durum temizlenip yeniden kurulur
-				ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.top.golde = false; ana.top.disarida = false; ana.hud.tekrar_gizle = false; ana.hud.var_ekran = false; ana.durum = "oyun"; await _k(4)
+				ana.TEK = {}; ana.VAR = {}; ana.PEN = {}; ana.top.sahip = null; ana.top.hiz = Vector3.ZERO; ana.top.position = Vector3(0, 0.11, 0); ana.top.son_dokunan = null; ana.top.golde = false; ana.top.disarida = false; ana.hud.tekrar_gizle = false; ana.hud.var_ekran = false; ana.durum = "oyun"; await _k(4)
 				await kur(t, 1); if ana.durum == "duran" and ana.duran_oyuncu != null: break
 			var o = ana.duran_oyuncu
 			if ana.durum != "duran" or o == null: b(ad + " kurulamadi", false, ana.durum); continue
