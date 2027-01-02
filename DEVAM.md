@@ -1,4 +1,4 @@
-SIRA: Toprak (Claude) (2 Ocak 2027, 02:25 İstanbul) · Skorbord eski boyuna indi (218 birim), oyuncu değişikliği tam ekran (köşe penceresi kalktı, Geç düğmesi, saat durur). Sınama 201/201. Test APK'sı derleniyor, denetim bekleniyor. Yarım kod yok.
+SIRA: Toprak (Claude) (2 Ocak 2027, 03:13 İstanbul) · Skorbord eski boyunda, oyuncu değişikliği tam ekran; test APK'sı hazır (5ab7b44, SAHA.apk, 99 MB). AZAT'ın telefon denemesi bekleniyor. Sınama 201/201, nöbetçi temiz, Gemini ONAY, Groq ONAY. Yarım kod yok.
 
 # Kalan işler (2 Oca 2027, AZAT: "Sana ait olanları bitir")
 - **Kamera:** `--kam-olc` dört açıda 20.482 kare; yayın açısı hiç ters dönmüyor, kod değişmedi.
